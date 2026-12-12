@@ -61,11 +61,11 @@ internal static partial class DesktopSmoke
                 opened = true;
                 dialog.PickFolderOverride = picker => { picker.FolderName = target; return true; };
                 ((Button)dialog.FindName("PickFolderButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                var apply = (Button)dialog.FindName("RestoreButton");
+                var apply = (Button)dialog.FindName("ReviewButton");
                 RequireRecovery(apply.IsEnabled, "Диалог не принял папку восстановления для прежнего хранилища.");
                 dialog.UpdateLayout();
                 screenshotDialog("files-former-unc-confirm-compact", dialog);
-                apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                ReviewAndRestore(dialog);
             });
             var accept = AnswerRecoveryConfirmationAsync(owner, "Открыть прежнее хранилище", accept: true,
                 formerUnc, "текущего пользователя Windows");
@@ -120,6 +120,8 @@ internal static partial class DesktopSmoke
                     var message = body.ToString();
                     var valid = expectedText.All(fragment => message.Contains(fragment, StringComparison.Ordinal));
                     var button = CertificateGetDlgItem(dialog, accept && valid ? 1 : 2);
+                    // IDYES / IDNO for confirmations without OK / Cancel.
+                    if (button == 0) button = CertificateGetDlgItem(dialog, accept && valid ? 6 : 7);
                     RequireRecovery(button != 0 && CertificatePostMessage(button, 0x00F5, 0, 0), "Не удалось закрыть подтверждение «" + caption + "».");
                     RequireRecovery(valid, "Подтверждение «" + caption + "» не показывает ожидаемый текст.");
                     return;

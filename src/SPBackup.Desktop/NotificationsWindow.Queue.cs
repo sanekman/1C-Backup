@@ -8,6 +8,14 @@ public partial class NotificationsWindow
 {
     private readonly BackupNotificationQueue queue;
     private bool queueBusy;
+    private int offset, total;
+
+    private async void Page_Click(object sender, RoutedEventArgs e)
+    {
+        if (queueBusy) return;
+        offset = Math.Max(0, offset + (sender == NextPage ? 1 : -1) * BackupNotificationQueue.PageSize);
+        await RefreshQueueAsync();
+    }
 
     private sealed record DeliveryRow(NotificationQueueEntry Entry)
     {
@@ -24,7 +32,9 @@ public partial class NotificationsWindow
             NotificationDeliveryState.Expired => "Срок истёк",
             _ => "Отменено"
         };
-        public string Timestamp => (Entry.AcceptedUtc ?? Entry.NextAttemptUtc ?? Entry.FinishedUtc).ToLocalTime().ToString("dd.MM HH:mm:ss");
+        public string Timestamp => Entry.AcceptedUtc is { } accepted ? $"Принято {accepted.ToLocalTime():dd.MM HH:mm:ss}"
+            : Entry.State == NotificationDeliveryState.Retry && Entry.NextAttemptUtc is { } next ? $"Повтор {next.ToLocalTime():dd.MM HH:mm:ss}"
+            : $"Завершение запуска {Entry.FinishedUtc.ToLocalTime():dd.MM HH:mm}";
     }
 
     private async void WorkspaceTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -50,11 +60,17 @@ public partial class NotificationsWindow
     private async Task LoadQueueAsync()
     {
         var previous = (DeliveryGrid.SelectedItem as DeliveryRow)?.Entry;
-        var view = await queue.ViewAsync();
+        var view = await queue.ViewPageAsync(offset);
+        if (offset > 0 && view.Entries.Count == 0)
+        {
+            offset = 0;
+            view = await queue.ViewAsync();
+        }
+        total = view.Total;
         var rows = view.Entries.Select(entry => new DeliveryRow(entry)).ToArray();
         DeliveryGrid.ItemsSource = rows;
         DeliveryGrid.SelectedItem = rows.FirstOrDefault(row => row.Entry.ChannelId == previous?.ChannelId && row.Entry.RunId == previous?.RunId);
-        QueueCount.Text = rows.Length == 0 ? "Очередь пуста." : $"Незавершённых доставок: {view.Outstanding} · показано: {rows.Length}";
+        QueueCount.Text = rows.Length == 0 ? "Очередь пуста." : $"Незавершённых доставок: {view.Outstanding} · показано: {offset + 1}–{offset + rows.Length} из {total}";
     }
 
     private void DeliveryGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateQueueControls();
@@ -62,6 +78,8 @@ public partial class NotificationsWindow
     private void UpdateQueueControls()
     {
         var selected = (DeliveryGrid.SelectedItem as DeliveryRow)?.Entry;
+        PreviousPage.IsEnabled = !queueBusy && offset > 0;
+        NextPage.IsEnabled = !queueBusy && offset + BackupNotificationQueue.PageSize < total;
         RefreshQueue.IsEnabled = !queueBusy;
         RetryDelivery.IsEnabled = !queueBusy && selected?.CanRetry == true;
         CancelDelivery.IsEnabled = !queueBusy && selected?.CanCancel == true;

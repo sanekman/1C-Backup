@@ -30,7 +30,7 @@ public partial class MainWindow
                 && !trayStopping && !persisting && !jobFileTransfer && !schedulerStopping && copyVerification is null
                 && activeRun is null && !manualPending && !backgroundStarting && !backgroundBusy && schedulingTask is null;
             RunButton.ToolTip = backgroundBusy || schedulingTask is not null
-                ? "Наблюдение уже выполняется фоновым агентом. Откройте «Результат» для просмотра; для ручной проверки остановите агент."
+                ? "Наблюдение уже выполняется фоновым агентом. Откройте «Подробнее» для просмотра; для ручной проверки остановите агент."
                 : "Прочитать журнал внешних копий выбранной базы. Новая резервная копия не создаётся.";
             return;
         }

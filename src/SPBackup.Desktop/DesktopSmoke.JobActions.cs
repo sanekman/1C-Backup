@@ -9,6 +9,7 @@ internal static partial class DesktopSmoke
     {
         var originalWidth = window.Width;
         var originalHeight = window.Height;
+        ((Button)window.FindName("PropertiesTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var panel = (WrapPanel)window.FindName("JobActions");
         var summary = (TextBlock)window.FindName("SelectedJobSummary");
         try
@@ -19,7 +20,25 @@ internal static partial class DesktopSmoke
                 window.Height = 580;
                 await window.Dispatcher.InvokeAsync(window.UpdateLayout,
                     System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                var checks = (MenuItem)window.FindName("CheckMenu");
+                if (!checks.IsVisible || checks.Items.Count != 3)
+                    throw new InvalidOperationException("Меню проверки недоступно или неполно.");
+                checks.IsSubmenuOpen = true;
+                try
+                {
+                    await window.Dispatcher.InvokeAsync(window.UpdateLayout,
+                        System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    foreach (var name in new[] { "CheckSourceButton", "CheckStorageButton", "CheckLatestCopiesButton" })
+                    {
+                        var command = (MenuItem)window.FindName(name);
+                        if (!checks.Items.Contains(command) || !command.IsVisible || command.ActualHeight < 12)
+                            throw new InvalidOperationException("Команда скрыта в меню проверки: " + name);
+                    }
+                }
+                finally { checks.IsSubmenuOpen = false; }
                 var buttons = panel.Children.OfType<Button>().Where(button => button.IsVisible).ToArray();
+                if (buttons.Length == 0 || !summary.IsVisible)
+                    throw new InvalidOperationException("Панель заданий или свойства не отображаются.");
                 var bounds = buttons.Select(button => button.TransformToAncestor(panel)
                     .TransformBounds(new Rect(0, 0, button.ActualWidth, button.ActualHeight))).ToArray();
                 for (var i = 0; i < bounds.Length; i++)

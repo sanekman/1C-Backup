@@ -11,13 +11,17 @@ public sealed record JobRunOverview(IReadOnlyDictionary<Guid, BackupRun>? Runs, 
     public static JobRunOverview Unavailable { get; } = new(null, false);
     internal IReadOnlyDictionary<Guid, BackupRun> Delivered { get; init; } = new Dictionary<Guid, BackupRun>();
 
-    public static JobRunOverview From(IEnumerable<BackupRun> runs)
+    public static JobRunOverview From(IEnumerable<BackupRun> runs, IEnumerable<BackupJob>? jobs = null)
     {
+        var sources = jobs?.Where(job => !job.IsFileSnapshot)
+            .ToDictionary(job => job.Id, BackupRecord.IdentifyDatabase);
+        bool Matches(BackupRun run) => sources is null || !sources.TryGetValue(run.JobId, out var identity)
+            || run.Destinations?.Any(target => target.Record?.DatabaseIdentity == identity) == true;
         var groups = runs.OrderByDescending(run => run.StartedUtc).ThenByDescending(run => run.RunId)
             .GroupBy(run => run.JobId).ToArray();
         return new(groups.ToDictionary(group => group.Key, group => group.First()))
         {
-            Delivered = groups.Select(group => group.Where(run => run.FinishedUtc is not null &&
+            Delivered = groups.Select(group => group.Where(run => Matches(run) && run.FinishedUtc is not null &&
                     (run.Destinations is { } targets ? targets.Any(target => target.Record is not null) : run.Backup is not null))
                 .MaxBy(run => run.FinishedUtc))
                 .OfType<BackupRun>().ToDictionary(run => run.JobId)
@@ -30,7 +34,7 @@ public sealed record JobRunOverview(IReadOnlyDictionary<Guid, BackupRun>? Runs, 
         + (target.Warnings is { Count: > 0 } warnings ? " · " + string.Join(" · ", warnings) : "");
 }
 
-public sealed record JobRunBadge(string Label, string Color, string Help);
+public sealed record JobRunBadge(string Label, StatusTone Tone, string Help);
 
 public sealed class JobRunOverviewConverter : IMultiValueConverter
 {
@@ -39,47 +43,47 @@ public sealed class JobRunOverviewConverter : IMultiValueConverter
         if (parameter is "copy")
         {
             if (values.Length != 2 || values[0] is not BackupJob copyJob || values[1] is not JobRunOverview copyOverview)
-                return new JobRunBadge("—", "#64748B", "");
+                return new JobRunBadge("—", StatusTone.Neutral, "");
             if (copyOverview.IsLoading || copyOverview.Runs is null)
-                return new JobRunBadge(copyOverview.IsLoading ? "Загрузка…" : "Нет данных", "#64748B", "История ещё недоступна.");
+                return new JobRunBadge(copyOverview.IsLoading ? "Загрузка…" : "Нет данных", StatusTone.Neutral, "История ещё недоступна.");
             if (!copyOverview.Delivered.TryGetValue(copyJob.Id, out var delivered))
-                return new JobRunBadge("—", "#64748B", "В истории нет подтверждённой доставки.");
+                return new JobRunBadge("—", StatusTone.Neutral, "В истории нет подтверждённой доставки для текущего источника. Прежние копии доступны в разделе «Резервные копии».");
             var locations = delivered.Destinations is { } targets
                 ? targets.Where(target => target.Record is not null).Select(target => target.Record!.Backup.Location)
                 : new[] { delivered.Backup!.Location };
             var date = delivered.FinishedUtc!.Value.ToLocalTime();
-            return new JobRunBadge(date.ToString("dd.MM HH:mm", culture), "#64748B",
+            return new JobRunBadge(date.ToString("dd.MM HH:mm", culture), StatusTone.Neutral,
                 "Последний завершённый запуск с подтверждённой доставкой · " + date.ToString("dd.MM.yyyy HH:mm", culture)
                 + "\n" + string.Join("\n", locations) + "\nНаличие файла сейчас можно проверить в разделе «Резервные копии».");
         }
         if (values.Length == 2 && values[0] is ExternalBackupTask task)
             return new JobRunBadge(task.ResultDescription, task.Poll?.Error is not null || task.Latest?.Observation.Outcome == ExternalBackupOutcome.Failed
-                ? "#B91C1C" : task.FreshnessWarning ? "#B45309" : task.Latest is null ? "#64748B" : "#15803D", task.ResultDetails);
+                ? StatusTone.Error : task.FreshnessWarning ? StatusTone.Warning : task.Latest is null ? StatusTone.Neutral : StatusTone.Success, task.ResultDetails);
         var identity = values.Length == 2 && values[0] is BackupJob job ? job.Id : values.FirstOrDefault();
         if (values.Length != 2 || identity is not Guid id || values[1] is not JobRunOverview overview || overview.IsLoading)
-            return new JobRunBadge("Загрузка…", "#64748B", "Загружается история запусков.");
+            return new JobRunBadge("Загрузка…", StatusTone.Neutral, "Загружается история запусков.");
         if (overview.Runs is null)
-            return new JobRunBadge("Нет данных", "#B45309", "Не удалось прочитать историю. Обновите её в разделе «История запусков»; прежний результат не подтверждён.");
+            return new JobRunBadge("Нет данных", StatusTone.Warning, "Не удалось прочитать историю. Обновите её в разделе «История запусков»; прежний результат не подтверждён.");
         if (!overview.Runs.TryGetValue(id, out var run))
-            return new JobRunBadge("Не запускалось", "#64748B", "Для этого задания нет записей в истории. Создайте пробную копию, чтобы проверить настройки.");
+            return new JobRunBadge("Не запускалось", StatusTone.Neutral, "Для этого задания нет записей в истории. Создайте пробную копию, чтобы проверить настройки.");
         var warnings = run.Status == BackupRunStatus.Succeeded && run.Warnings?.Count > 0;
         var label = run.Status == BackupRunStatus.PartiallySucceeded && run.Destinations is { } destinations
             ? $"Частично · {destinations.Count(target => target.Record is not null)} из {destinations.Count}"
             : warnings ? "Предупреждения" : run.StatusDescription;
-        var color = run.Status switch
+        var tone = run.Status switch
         {
-            BackupRunStatus.Succeeded when !warnings => "#15803D",
-            BackupRunStatus.Running => "#1D4ED8",
-            BackupRunStatus.Failed => "#B91C1C",
-            _ => "#B45309"
+            BackupRunStatus.Succeeded when !warnings => StatusTone.Success,
+            BackupRunStatus.Running => StatusTone.Active,
+            BackupRunStatus.Failed => StatusTone.Error,
+            _ => StatusTone.Warning
         };
         var help = label + "\nНачало: " + run.StartedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
         if (run.FinishedUtc is { } finished) help += "\nЗавершение: " + finished.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
         if (run.Destinations is { Count: > 0 } deliveries)
             help += "\n" + string.Join("\n", deliveries.Select(JobRunOverview.DestinationDetails));
         if (!string.IsNullOrWhiteSpace(run.Details)) help += "\n" + run.Details;
-        help += "\nВыберите задание и нажмите «Результат», чтобы открыть последний запуск. Проверка запуска не заменяет пробное восстановление базы.";
-        return new JobRunBadge(label, color, help);
+        help += "\nВыберите задание и нажмите «Подробнее», чтобы открыть последний запуск. Проверка запуска не заменяет пробное восстановление базы.";
+        return new JobRunBadge(label, tone, help);
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>

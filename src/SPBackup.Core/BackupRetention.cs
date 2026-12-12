@@ -79,7 +79,10 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         }
         var owned = records.Where(r => r.JobId == job.Id && r.StorageIdentity == identity).ToArray();
         var sourceIdentity = newest.Backup.FileSnapshot?.SourceIdentity;
-        var sameSource = owned.Where(record => record.Backup.FileSnapshot?.SourceIdentity == sourceIdentity);
+        bool SameSource(BackupRecord record) => sourceIdentity is not null
+            ? record.Backup.FileSnapshot?.SourceIdentity == sourceIdentity
+            : newest.DatabaseIdentity is not null && newest.DatabaseIdentity == record.DatabaseIdentity;
+        var sameSource = owned.Where(SameSource);
         var preceding = BackupPointOrder.NewestFirst(sameSource.Where(record =>
                 record.Id != newest.Id && record.Backup.FileSnapshot?.IsIncomplete != true),
                 records.Where(record => record.JobId == job.Id)).ToArray();
@@ -88,7 +91,7 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         var previousWithFiles = confirmedPoint is null && newest.Backup.FileCount == 0
             ? preceding.FirstOrDefault(record => record.Backup.FileCount != 0) : null;
         if (previousWithFiles is not null) keep.Add(previousWithFiles.Id);
-        var previousSources = owned.Where(record => record.Backup.FileSnapshot?.SourceIdentity != sourceIdentity).ToArray();
+        var previousSources = owned.Where(record => !SameSource(record) && record.Id != newest.Id).ToArray();
         keep.UnionWith(previousSources.Select(record => record.Id));
         // Partial archives do not consume the successful-copy quota; removal is explicit.
         foreach (var partial in owned.Where(r => r.Backup.FileSnapshot?.IsIncomplete == true)) keep.Add(partial.Id);
@@ -102,7 +105,7 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         if (previousWithFiles is not null)
             warnings.Add("В новом снимке 0 файлов. Предыдущая точка сохранена.");
         if (previousSources.Length > 0)
-            warnings.Add($"Копии прежнего источника сохранены: {previousSources.Length}.");
+            warnings.Add($"Копии прежнего или неизвестного источника сохранены: {previousSources.Length}.");
         if (keep.Count - partialCount > job.KeepLast && owned.Any(record => record.Backup.FileSnapshot is not null))
         {
             BackupRunIssueContext.Report("RetentionChainPreserved", "Retention", destinationIndex: destinationIndex);

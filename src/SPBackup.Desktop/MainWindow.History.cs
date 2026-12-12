@@ -54,7 +54,7 @@ public partial class MainWindow
         if (!ready || editorOpen || persisting || !OpenHistoryJobButton.IsEnabled || RunHistory.SelectedItem is not BackupRun run) return;
         var job = jobs.FirstOrDefault(job => job.Id == run.JobId);
         if (job is null) { UpdateRunGuidance(); return; }
-        JobSearch.Text = "";
+        ResetJobSearch();
         ShowPage("jobs");
         Jobs.SelectedItem = job;
         Jobs.ScrollIntoView(job);
@@ -64,7 +64,7 @@ public partial class MainWindow
     private async void OpenHistoryCopy_Click(object sender, RoutedEventArgs e)
     {
         if (!OpenHistoryCopyButton.IsEnabled || RunHistory.SelectedItem is not BackupRun run) return;
-        await RefreshCopiesAsync();
+        if (!await RefreshCopiesAsync()) return;
         if (RunHistory.SelectedItem is not BackupRun current || current.RunId != run.RunId || !HistoryView.IsVisible) return;
 
         var ids = run.Destinations?.Where(item => item.Record is not null).Select(item => item.Record!.Id).ToHashSet();

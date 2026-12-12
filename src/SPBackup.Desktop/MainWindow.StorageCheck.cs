@@ -46,28 +46,23 @@ public partial class MainWindow
             JobActionsScroll?.ScrollToTop();
     }
 
+    private void JobActions_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateJobActionsLayout();
+
     private void UpdateJobActionsLayout()
     {
         if (JobActionsContainer is null || JobActions is null || JobsView is null) return;
         var viewHeight = JobsView.ActualHeight;
-        var buttons = Math.Max(0, JobActions.ActualHeight);
-        var expanded = StorageCheckResults.Visibility == Visibility.Visible && StorageCheckResults.IsExpanded
-            || SelectedSchedulePanel.Visibility == Visibility.Visible && SelectedSchedulePanel.IsExpanded
-            || ManualQueuePanel.Visibility == Visibility.Visible && ManualQueuePanel.IsExpanded;
-        if (ActualHeight < 650)
-        {
-            // Collapsed details leave space for the header and two job rows. Expanded
-            // details temporarily receive more room, with primary actions still fixed.
-            JobActionsContainer.MaxHeight = expanded
-                ? Math.Max(buttons + 100, Math.Min(viewHeight * 0.65, viewHeight - 150))
-                : Math.Max(buttons + 32, Math.Min(viewHeight * 0.35, viewHeight - 210));
-        }
-        else JobActionsContainer.MaxHeight = Math.Max(buttons + 100, Math.Min(viewHeight * 0.55, viewHeight - 180));
+        // Keep the toolbar, search, headings and at least two rows above the details.
+        var deliveryVisible = StorageOverview.Visibility == Visibility.Visible;
+        var available = Math.Max(deliveryVisible ? 118 : 64, viewHeight - JobActions.ActualHeight - 184);
+        JobActionsContainer.MaxHeight = Math.Min(available, Math.Max(deliveryVisible ? 118 : 112, viewHeight * 0.52));
+        RecentEvents.Height = Math.Clamp(JobActionsContainer.MaxHeight - 38, 42, 118);
     }
 
     private async void CheckStorage_Click(object sender, RoutedEventArgs e)
     {
         if (!CheckStorageButton.IsEnabled || Jobs.SelectedItem is not BackupJob job) return;
+        ShowConsolePane(PropertiesTab);
         var throughAgent = BackgroundAcceptsStorageChecks;
         using var lease = throughAgent ? null : AcquireEngineOrReport();
         if (!throughAgent && lease is null) return;

@@ -27,7 +27,7 @@ public partial class MainWindow
         {
             copyRestoreChainError = error.Message;
             CopyRestoreReadiness.Text = "Цепочка недоступна. " + error.Message;
-            if (jobs.FirstOrDefault(job => job.Id == row.Record.JobId) is { } job
+            if (RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId) is { } job
                 && TryMultiStorageChain(row.Record, job, copyRows.Select(copy => copy.Record)) is not null)
             {
                 copyRestoreChainError = null;
@@ -40,7 +40,7 @@ public partial class MainWindow
     {
         if (!(files ? RestoreFilesButton.IsEnabled : ExtractOneCButton.IsEnabled) || Copies.SelectedItem is not BackupCopyRow row) return;
         var chain = files ? copyRestoreChain : new[] { row.Record };
-        var job = files ? jobs.FirstOrDefault(job => job.Id == row.Record.JobId) : null;
+        var job = files ? RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId) : null;
         var historical = job is null ? null : ReadFormerStorage(row.Record, job);
         if (historical is not null)
         {
@@ -75,7 +75,7 @@ public partial class MainWindow
         if (!(files ? RestoreFilesButton.IsEnabled : ExtractOneCButton.IsEnabled)) return;
         var dialog = new RestoreCopyWindow(row, files, alternate?.Count ?? chain.Count,
             alternate?.Select(record => record.StorageIdentity).Distinct().Count() ?? 0,
-            showFileSelection: ClassicRestoreView.IsChecked != true, canReadOtherDestinations: job?.StorageJobs.Count > 1,
+            canReadOtherDestinations: job?.StorageJobs.Count > 1,
             requireOtherDestinations: alternate is not null) { Owner = this };
         if (job is not null)
         {

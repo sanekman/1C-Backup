@@ -2,7 +2,28 @@ using System.Text.Json;
 
 namespace SPBackup.Core;
 
-public sealed record BackupRecord(Guid Id, Guid JobId, string StorageIdentity, DateTimeOffset CompletedUtc, StoredBackup Backup);
+public sealed record BackupRecord(Guid Id, Guid JobId, string StorageIdentity, DateTimeOffset CompletedUtc, StoredBackup Backup)
+{
+    // Absent in pre-migration catalogs. Never infer an old database from today's job.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? DatabaseIdentity { get; init; }
+
+    public static string? IdentifyDatabase(BackupJob job)
+    {
+        if (job.IsFileSnapshot) return null;
+        var source = job.Kind == DatabaseKind.OneCFile && OperatingSystem.IsWindows()
+            ? job.Source.ToUpperInvariant() : job.Source;
+        var endpoint = job.Kind switch
+        {
+            DatabaseKind.SqlServer => job.SqlServer?.Server ?? "",
+            DatabaseKind.PostgreSql => job.PostgreSql?.Host ?? "localhost",
+            _ => ""
+        };
+        var port = job.Kind == DatabaseKind.PostgreSql ? job.PostgreSql?.Port ?? 5432 : 0;
+        var key = JsonSerializer.SerializeToUtf8Bytes(new { job.Kind, endpoint, port, source });
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(key));
+    }
+}
 
 /// <summary>Persistent ownership ledger. Use one instance in the service process.</summary>
 public sealed class BackupCatalog(string path)
@@ -22,7 +43,8 @@ public sealed class BackupCatalog(string path)
         RegisterAsync(job, CreateRecord(job, backup, completedUtc), cancellationToken);
 
     internal static BackupRecord CreateRecord(BackupJob job, StoredBackup backup, DateTimeOffset completedUtc) =>
-        new(Guid.NewGuid(), job.Id, StorageAddress.Identity(job), completedUtc.ToUniversalTime(), backup);
+        new(Guid.NewGuid(), job.Id, StorageAddress.Identity(job), completedUtc.ToUniversalTime(), backup)
+        { DatabaseIdentity = BackupRecord.IdentifyDatabase(job) };
 
     internal async Task<BackupRecord> RegisterAsync(BackupJob job, BackupRecord record, CancellationToken cancellationToken)
     {

@@ -10,7 +10,10 @@ public sealed record NotificationQueueEntry(Guid ChannelId, Guid RunId, Notifica
     NotificationDeliveryState State, DateTimeOffset FinishedUtc, int Attempts, DateTimeOffset? NextAttemptUtc,
     DateTimeOffset? AcceptedUtc, NotificationFailure? Failure, bool CanRetry, bool CanCancel);
 
-public sealed record NotificationQueueView(int Outstanding, IReadOnlyList<NotificationQueueEntry> Entries);
+public sealed record NotificationQueueView(int Outstanding, IReadOnlyList<NotificationQueueEntry> Entries)
+{
+    public int Total { get; init; }
+}
 
 internal sealed record NotificationDelivery(
     Guid ChannelId, Guid RunId, Guid JobId, string Route, string Summary, DateTimeOffset FinishedUtc)
@@ -50,7 +53,10 @@ public sealed class BackupNotificationQueue(string directory)
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     internal static string Route(NotificationChannel channel) => Hash($"{channel.Provider}/{channel.MaxUser}/{channel.Recipient}");
 
-    public async Task<NotificationQueueView> ViewAsync(CancellationToken token = default)
+    public Task<NotificationQueueView> ViewAsync(CancellationToken token = default) => ViewPageAsync(0, token);
+
+    public const int PageSize = 100;
+    public async Task<NotificationQueueView> ViewPageAsync(int offset, CancellationToken token = default)
     {
         var snapshot = await ReadAsync(token);
         var settings = await new NotificationSettingsStore(directory).LoadAsync(token);
@@ -62,7 +68,7 @@ public sealed class BackupNotificationQueue(string directory)
             .Select(item => item.ChannelId).ToHashSet();
         var entries = snapshot.Deliveries.Where(item => item.IsOpen).OrderBy(item => item.FinishedUtc).ThenBy(item => item.RunId)
             .Concat(snapshot.Deliveries.Where(item => !item.IsOpen).OrderByDescending(item => item.FinishedUtc).ThenBy(item => item.RunId))
-            .Take(100)
+            .Skip(Math.Max(0, offset)).Take(PageSize)
             .Select(item =>
             {
                 active.TryGetValue(item.ChannelId, out var channel);
@@ -72,7 +78,7 @@ public sealed class BackupNotificationQueue(string directory)
                     item.FinishedUtc, item.Attempts, item.NextAttemptUtc, item.AcceptedUtc, item.Failure,
                     actionable && !rateLimited && CanRetry(item), actionable && item.IsOpen && item.State != NotificationDeliveryState.Sending);
             }).ToArray();
-        return new(snapshot.Deliveries.Count(item => item.IsOpen), entries);
+        return new(snapshot.Deliveries.Count(item => item.IsOpen), entries) { Total = snapshot.Deliveries.Count };
     }
 
     public Task RetryAsync(Guid channelId, Guid runId, CancellationToken token = default) =>

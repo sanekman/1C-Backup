@@ -84,6 +84,9 @@ public partial class App : Application
         }
         DesktopTheme.Initialize();
         base.OnStartup(e);
+        // Simulate an upgrade from a profile that hid selective restore and recovery kits.
+        if (smokeOutput is not null)
+            File.WriteAllText(Path.Combine(DesktopPaths.DataDirectory, "desktop-restore-view.txt"), "classic");
         var window = new MainWindow { SmokeMode = smokeOutput is not null };
         MainWindow = window;
         if (StartInTray) { window.ShowActivated = false; window.ShowInTaskbar = false; }

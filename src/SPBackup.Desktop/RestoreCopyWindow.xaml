@@ -1,12 +1,13 @@
 <Window x:Class="SPBackup.Desktop.RestoreCopyWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Восстановление копии" Width="540" Height="430" MinWidth="420" MinHeight="340"
+ Title="Восстановление копии" Width="540" Height="490" MinWidth="420" MinHeight="340"
  WindowStartupLocation="CenterOwner">
  <Grid Margin="18" FocusManager.FocusedElement="{Binding ElementName=PickFolderButton}">
   <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <ScrollViewer x:Name="Options" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel>
+    <TextBlock Text="1 из 2. Выберите параметры восстановления" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" />
     <TextBlock x:Name="CopyName" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
     <TextBlock x:Name="CopySource" TextWrapping="Wrap" Margin="0,4,0,8" />
     <TextBlock x:Name="ChainStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
@@ -35,9 +36,17 @@
     </StackPanel>
    </StackPanel>
   </ScrollViewer>
+  <Grid x:Name="Review" Visibility="Collapsed">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <TextBlock Text="2 из 2. Проверьте параметры" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+   <TextBox Grid.Row="1" x:Name="ReviewDetails" IsReadOnly="True" TextWrapping="Wrap"
+     AutomationProperties.Name="Параметры восстановления" VerticalScrollBarVisibility="Auto" />
+  </Grid>
   <WrapPanel Grid.Row="1" HorizontalAlignment="Right" Margin="0,12,0,0">
    <Button Content="Отмена" IsCancel="True" Margin="0,0,8,0" />
-   <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource PrimaryButton}" IsDefault="True"
+   <Button x:Name="BackButton" Content="Назад" Click="Back_Click" Margin="0,0,8,0" Visibility="Collapsed"/>
+   <Button x:Name="ReviewButton" Content="Далее →" Click="Review_Click" Style="{StaticResource PrimaryButton}" IsDefault="True" />
+   <Button x:Name="RestoreButton" Content="Восстановить" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"
     IsEnabled="False" Click="Restore_Click" />
   </WrapPanel>
  </Grid>

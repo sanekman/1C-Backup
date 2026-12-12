@@ -22,7 +22,14 @@ public partial class MainWindow
     }
     private string EffectiveWorkDirectory => agentSettings?.Mode == AgentMode.Managed
         ? new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings).WorkDirectory : Path.Combine(DesktopPaths.DataDirectory, "work");
-    private sealed record CopyJobChoice(Guid? Id, string Label);
+    private sealed record CopyJobChoice(Guid? Id, string Label, string Category = "Обзор");
+    private IReadOnlyList<BackupRecord> copyCatalogOrder = [];
+
+    private void CopyBrowser_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!updatingCopyFilters && CopyBrowser.SelectedItem is CopyJobChoice choice)
+            CopyJobFilter.SelectedItem = choice;
+    }
     private List<BackupCopyRow> copyRows = [];
     private bool updatingCopyFilters;
     private string? copyCheckReadError;
@@ -35,8 +42,12 @@ public partial class MainWindow
     private void UpdateCopyFilterChoices()
     {
         var selectedId = (CopyJobFilter.SelectedItem as CopyJobChoice)?.Id;
-        var names = jobs.Select(job => new CopyJobChoice(job.Id, job.Name))
-            .Concat(copyRows.Select(row => new CopyJobChoice(row.Record.JobId, row.JobName)))
+        var names = jobs.Select(job => new CopyJobChoice(job.Id, job.Name, job.Kind switch
+            {
+                DatabaseKind.SqlServer => "MS SQL", DatabaseKind.PostgreSql => "PostgreSQL",
+                DatabaseKind.OneCFile => "Файловая 1С", DatabaseKind.WebDav => "WebDAV", _ => "Файлы и папки"
+            }))
+            .Concat(copyRows.Select(row => new CopyJobChoice(row.Record.JobId, row.JobName, "Архив и прочие")))
             .DistinctBy(choice => choice.Id).ToList();
         var duplicates = names.GroupBy(choice => choice.Label, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -53,13 +64,22 @@ public partial class MainWindow
         {
             CopyJobFilter.ItemsSource = choices;
             CopyJobFilter.SelectedItem = choices.FirstOrDefault(choice => choice.Id == selectedId) ?? choices[0];
+            var browser = new ListCollectionView(choices);
+            browser.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CopyJobChoice.Category)));
+            CopyBrowser.ItemsSource = browser;
+            CopyBrowser.SelectedItem = CopyJobFilter.SelectedItem;
             CopyDateFilter.ItemsSource = dates;
             CopyDateFilter.SelectedItem = dates.FirstOrDefault(choice => choice.Key == selectedDate, dates[0]);
         }
         finally { updatingCopyFilters = false; }
     }
 
-    private void CopyFilter_Changed(object sender, RoutedEventArgs e) => ApplyCopyFilter();
+    private void CopyFilter_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!updatingCopyFilters && sender == CopyJobFilter && CopyBrowser is not null)
+            CopyBrowser.SelectedItem = CopyJobFilter.SelectedItem;
+        ApplyCopyFilter();
+    }
 
     private void ApplyCopyFilter()
     {

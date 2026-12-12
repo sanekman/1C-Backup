@@ -40,6 +40,21 @@ internal static partial class DesktopSmoke
             grid.SelectedItem = jobs[1];
             window.LatestJobRuns = overview;
             window.UpdateLayout();
+            void Click(string name) => ((Button)window.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click("ProblemJobs");
+            if (grid.Items.Count != 5 || grid.Items.Contains(jobs[7]))
+                throw new InvalidOperationException("Быстрый фильтр не отделил проблемные запуски.");
+            Click("AllJobs");
+            grid.SelectedItem = jobs[1];
+            Click("StorageTab");
+            var storage = (ScrollViewer)window.FindName("StorageOverview");
+            var deliveries = (ItemsControl)window.FindName("StorageDeliveries");
+            if (!storage.IsVisible || !deliveries.Items.OfType<StorageDelivery>()
+                .Any(item => item.Detail.Contains("NAS") && item.Tone == StatusTone.Error)) throw new InvalidOperationException("Не видна частичная доставка.");
+            Click("FoldPane");
+            if (storage.IsVisible) throw new InvalidOperationException("Панель не свернулась.");
+            Click("LogTab");
+            if (!((DataGrid)window.FindName("RecentEvents")).IsVisible) throw new InvalidOperationException("Журнал не открылся.");
             var column = grid.Columns.Single(column => Equals(column.Header, "Последний запуск"));
             JobRunBadge Cell(int index, DataGridColumn? target = null)
             {
@@ -56,7 +71,7 @@ internal static partial class DesktopSmoke
                 var cell = Cell(index);
                 if (cell.Label != labels[index]) throw new InvalidOperationException("Результаты одинаково названных заданий перепутаны: " + cell.Label);
                 if (index != 3 && !cell.Help.Contains("Начало: ")) throw new InvalidOperationException("Результат не показывает время в подсказке.");
-                if (cell.Color == "#15803D" && index != 7) throw new InvalidOperationException("Ошибка или предупреждение показаны зелёным успехом.");
+                if ((cell.Tone == StatusTone.Success) != (index == 7)) throw new InvalidOperationException("Ошибка или предупреждение показаны зелёным успехом.");
             }
             if (!Cell(0).Help.Contains("Ошибка только первой базы") || !Cell(2).Help.Contains("Не удалена старая копия"))
                 throw new InvalidOperationException("Подсказка потеряла ошибку или предупреждение.");

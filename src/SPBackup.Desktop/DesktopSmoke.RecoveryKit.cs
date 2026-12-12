@@ -16,6 +16,23 @@ public partial class MainWindow
 
 internal static partial class DesktopSmoke
 {
+    private static void ReviewAndRestore(RestoreCopyWindow dialog)
+    {
+        Button ButtonNamed(string name) => (Button)dialog.FindName(name);
+        var review = ButtonNamed("ReviewButton");
+        var restore = ButtonNamed("RestoreButton");
+        RequireRecovery(!restore.IsVisible && !restore.IsEnabled && review.IsEnabled, "Восстановление доступно до проверки.");
+        review.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var text = ((TextBox)dialog.FindName("ReviewDetails")).Text;
+        RequireRecovery(restore.IsVisible && text.Contains(dialog.ParentDirectory!) &&
+            (dialog.SelectedPaths?.All(path => text.Contains(path)) ?? true), "Подтверждение потеряло папку или файлы.");
+        ButtonNamed("BackButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        RequireRecovery(review.IsVisible && !restore.IsEnabled, "Нельзя изменить параметры восстановления.");
+        review.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        RequireRecovery(text == ((TextBox)dialog.FindName("ReviewDetails")).Text, "Параметры восстановления изменились после возврата.");
+        restore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
     private sealed record PortableFixture(string Kit, string Password, string Increment);
     private const string ExpectedChangedFile = "new version in the increment";
     private const string ExpectedFolderFile = "retained from the full archive";
@@ -71,7 +88,7 @@ internal static partial class DesktopSmoke
             window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
             {
                 var consent = (CheckBox)dialog.FindName("AllowOtherDestinations");
-                var restore = (Button)dialog.FindName("RestoreButton");
+                var restore = (Button)dialog.FindName("ReviewButton");
                 var choose = (Button)dialog.FindName("ChooseFilesButton");
                 dialog.PickFolderOverride = picker => { picker.FolderName = target; return true; };
                 ((Button)dialog.FindName("PickFolderButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -100,7 +117,7 @@ internal static partial class DesktopSmoke
                         {
                             RequireRecovery(dialog.SelectedPaths is { Count: 2 } paths &&
                                 paths.Contains("change.txt") && paths.Contains("selected"), "Диалог не сохранил выбор файла и папки.");
-                            restore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            ReviewAndRestore(dialog);
                         });
                 });
                 choose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

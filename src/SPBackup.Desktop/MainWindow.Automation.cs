@@ -20,12 +20,13 @@ public partial class MainWindow
     private void UpdateAutomationLayout()
     {
         if (NextAutomaticRun is null || BackgroundStatus is null) return;
+        if (CopyRail is not null) CopyRail.Visibility = ActualWidth >= 1050 ? Visibility.Visible : Visibility.Collapsed;
         var jobsPage = JobsView?.Visibility == Visibility.Visible;
         var backgroundPage = AgentView?.Visibility == Visibility.Visible
             && BackgroundSettingsSection?.Visibility == Visibility.Visible;
         var showActions = jobsPage || backgroundPage;
         AutomationActions.Visibility = showActions ? Visibility.Visible : Visibility.Collapsed;
-        AutomationHeading.Visibility = jobsPage ? Visibility.Visible : Visibility.Collapsed;
+        AutomationHeading.Visibility = jobsPage && ActualHeight >= 650 ? Visibility.Visible : Visibility.Collapsed;
         var compact = !showActions || ActualHeight < 650 && editorOpen;
         NextAutomaticRun.Visibility = compact && !automationHasWarning ? Visibility.Collapsed : Visibility.Visible;
         BackgroundStatus.TextWrapping = compact ? TextWrapping.NoWrap : TextWrapping.Wrap;

@@ -30,14 +30,16 @@ def main():
         # Leave startup margin even when this fixture begins just before a minute boundary.
         # The product intentionally skips past slots after a fresh start.
         due = (datetime.now(timezone.utc) + timedelta(seconds=10)).replace(second=0, microsecond=0) + timedelta(minutes=1)
+        # LocalAgentHost interprets DailyAt in the host's time zone, including on non-UTC runners.
+        local_due = due.astimezone()
         jobs = [{"Id": job_id, "Name": "Agent smoke", "Source": str(source), "Kind": "OneCFile",
                  "OneCMethod": "FileArchive", "DestinationDirectory": str(data / "copies"),
                  "TemporaryDirectory": str(temporary),
-                 "ScheduleKind": "Daily", "DailyAt": due.strftime("%H:%M:%S"), "TimeZoneId": "UTC", "KeepLast": 1}]
+                 "ScheduleKind": "Daily", "DailyAt": local_due.strftime("%H:%M:%S"), "TimeZoneId": "Local", "KeepLast": 1}]
         (data / "jobs.json").write_text(json.dumps(jobs))
         base = [args.dotnet, str(assembly), "--data-dir", str(data)]
         process = subprocess.Popen(base + ["--run", "--poll-seconds", "1"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        print("Agent process started; scheduled slot:", due.isoformat(), flush=True)
+        print("Agent process started; scheduled slot:", local_due.isoformat(), flush=True)
         try:
             deadline = time.monotonic() + 10
             while not (data / "local-agent.json").exists():

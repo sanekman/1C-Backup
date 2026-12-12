@@ -8,7 +8,7 @@ public partial class RestoreCopyWindow : Window
 {
     private CancellationTokenSource? readingContents;
     private readonly bool mixedChain;
-    internal RestoreCopyWindow(BackupCopyRow copy, bool files, int archives, int storages = 0, bool showFileSelection = true,
+    internal RestoreCopyWindow(BackupCopyRow copy, bool files, int archives, int storages = 0,
         bool canReadOtherDestinations = false, bool requireOtherDestinations = false)
     {
         InitializeComponent();
@@ -26,7 +26,7 @@ public partial class RestoreCopyWindow : Window
             ? "Пароль архива из Windows будет использован автоматически."
             : "Пароль архива не требуется по данным каталога.";
         AlternatePassword.Visibility = encrypted ? Visibility.Visible : Visibility.Collapsed;
-        FileSelection.Visibility = files && showFileSelection ? Visibility.Visible : Visibility.Collapsed;
+        FileSelection.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
         mixedChain = requireOtherDestinations;
         AllowOtherDestinations.Visibility = mixedChain || canReadOtherDestinations ? Visibility.Visible : Visibility.Collapsed;
         RestoreButton.Content = files ? "Восстановить файлы" : "Извлечь файл базы";
@@ -58,9 +58,9 @@ public partial class RestoreCopyWindow : Window
         PasswordError.Text = "";
     }
 
-    private void Restore_Click(object sender, RoutedEventArgs e)
+    private void Review_Click(object sender, RoutedEventArgs e)
     {
-        if (ParentDirectory is null) return;
+        if (!ReviewButton.IsEnabled || ParentDirectory is null) return;
         if (AlternatePassword.IsExpanded)
         {
             try { ArchivePasswords.Validate(OverridePassword.Password); }
@@ -70,8 +70,41 @@ public partial class RestoreCopyWindow : Window
                 OverridePassword.Focus();
                 return;
             }
-            PasswordOverride = OverridePassword.Password;
         }
+        var lines = new List<string>
+        {
+            CopyName.Text, CopySource.Text, "", ChainStatus.Text,
+            UseOtherDestinations ? "Разрешено чтение из других хранилищ задания." : "",
+            "", "Папка назначения", ParentDirectory, FolderHint.Text, "",
+            AlternatePassword.IsExpanded ? "Будет использован введённый пароль." : PasswordHint.Text
+        };
+        if (FileSelection.Visibility == Visibility.Visible)
+        {
+            lines.Add(SelectionLabel());
+            if (SelectedPaths is not null) lines.AddRange(SelectedPaths);
+        }
+        ReviewDetails.Text = string.Join(Environment.NewLine, lines);
+        ReviewDetails.ScrollToHome();
+        ReviewButton.IsDefault = false;
+        Options.Visibility = ReviewButton.Visibility = Visibility.Collapsed;
+        Review.Visibility = RestoreButton.Visibility = BackButton.Visibility = Visibility.Visible;
+        RestoreButton.IsEnabled = true;
+        ReviewDetails.Focus();
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        RestoreButton.IsEnabled = false;
+        Review.Visibility = BackButton.Visibility = RestoreButton.Visibility = Visibility.Collapsed;
+        Options.Visibility = ReviewButton.Visibility = Visibility.Visible;
+        ReviewButton.IsDefault = true;
+        ReviewButton.Focus();
+    }
+
+    private void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        if (Review.Visibility != Visibility.Visible || !ReviewButton.IsEnabled || ParentDirectory is null) return;
+        PasswordOverride = AlternatePassword.IsExpanded ? OverridePassword.Password : null;
         DialogResult = true;
     }
 
@@ -80,7 +113,7 @@ public partial class RestoreCopyWindow : Window
         if (ReadContents is null || readingContents is not null) return;
         using var cancellation = new CancellationTokenSource();
         readingContents = cancellation;
-        ChooseFilesButton.IsEnabled = RestoreButton.IsEnabled = RestoreAllButton.IsEnabled = false;
+        ChooseFilesButton.IsEnabled = ReviewButton.IsEnabled = RestoreAllButton.IsEnabled = false;
         SelectionStatus.Text = "Загружается и проверяется индекс выбранной копии…";
         try
         {
@@ -114,7 +147,7 @@ public partial class RestoreCopyWindow : Window
     {
         var canRead = readingContents is null && (!mixedChain || UseOtherDestinations);
         ChooseFilesButton.IsEnabled = canRead;
-        RestoreButton.IsEnabled = canRead && ParentDirectory is not null;
+        ReviewButton.IsEnabled = canRead && ParentDirectory is not null;
     }
 
     private void RestoreAll_Click(object sender, RoutedEventArgs e)

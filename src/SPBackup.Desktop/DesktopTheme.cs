@@ -13,17 +13,20 @@ internal static class DesktopTheme
 {
     private static readonly (string Key, string Light, string Dark)[] Palette =
     [
+        ("ActionBrush", "#1D56C7", "#93BDFF"),
+        ("ActionTextBrush", "#FFFFFF", "#0C2546"),
+        ("HoverBrush", "#EDF4FF", "#2B4059"),
         ("LinkBrush", "#1D4ED8", "#9EC5FF"),
-        ("CanvasBrush", "#F4F7FB", "#121820"),
-        ("MutedBrush", "#64748B", "#A8B6C9"),
+        ("CanvasBrush", "#F2F5F9", "#121820"),
+        ("MutedBrush", "#53647A", "#A8B6C9"),
         ("LineBrush", "#E2E8F0", "#3A475A"),
-        ("TextBrush", "#1E293B", "#E6EDF5"),
+        ("TextBrush", "#18283F", "#E6EDF5"),
         ("SurfaceBrush", "White", "#1C2633"),
-        ("ControlBrush", "#F1F5F9", "#273448"),
+        ("ControlBrush", "#F8FAFD", "#273448"),
         ("BorderBrush", "#CBD5E1", "#506078"),
         ("AlternateBrush", "#FAFCFE", "#202D3C"),
-        ("PanelBrush", "#F8FAFC", "#243142"),
-        ("SelectionBrush", "#DBEAFE", "#244B78"),
+        ("PanelBrush", "#EDF2F8", "#243142"),
+        ("SelectionBrush", "#E0EDFF", "#244B78"),
         ("SelectionTextBrush", "#1E3A8A", "#EDF6FF"),
         ("WarningSurfaceBrush", "#FFFBEB", "#40341C"),
         ("WarningBrush", "#92400E", "#F8CD72"),
@@ -64,8 +67,8 @@ internal static class DesktopTheme
     public static void Shutdown() => SystemEvents.UserPreferenceChanged -= SystemChanged;
     private static void SystemChanged(object sender, UserPreferenceChangedEventArgs args)
     {
-        if (Preference == DesktopThemePreference.System)
-            Application.Current.Dispatcher.BeginInvoke(new Action(Apply));
+        if (Preference == DesktopThemePreference.System || args.Category is UserPreferenceCategory.Accessibility or UserPreferenceCategory.Color)
+            Application.Current?.Dispatcher.BeginInvoke(new Action(Apply));
     }
 
     public static void Select(DesktopThemePreference value)
@@ -88,11 +91,20 @@ internal static class DesktopTheme
     private static void Apply()
     {
         var dark = Preference == DesktopThemePreference.Dark || Preference == DesktopThemePreference.System && SystemIsDark();
-        isDark = dark;
+        var contrast = SystemParameters.HighContrast;
+        isDark = contrast ? SystemColors.WindowColor.R < 128 : dark;
         var resources = Application.Current.Resources;
         foreach (var (key, lightColor, darkColor) in Palette)
         {
-            var color = (Color)ColorConverter.ConvertFromString(dark ? darkColor : lightColor);
+            var color = !contrast ? (Color)ColorConverter.ConvertFromString(dark ? darkColor : lightColor) : key switch
+            {
+                "ActionBrush" or "SelectionBrush" => SystemColors.HighlightColor,
+                "ActionTextBrush" or "SelectionTextBrush" => SystemColors.HighlightTextColor,
+                "LineBrush" or "BorderBrush" or "MutedBrush" or "TextBrush" or "StatusTextBrush"
+                    or "WarningBrush" or "ErrorBrush" or "SuccessBrush" => SystemColors.WindowTextColor,
+                "LinkBrush" => SystemColors.HotTrackColor,
+                _ => SystemColors.WindowColor
+            };
             if (resources[key] is SolidColorBrush brush && !brush.IsFrozen) brush.Color = color;
             else resources[key] = new SolidColorBrush(color);
         }

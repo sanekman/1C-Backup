@@ -55,7 +55,6 @@ public partial class MainWindow
             var active = key == selected;
             panel.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             button.Tag = active ? "Active" : null;
-            button.Style = active ? (Style)FindResource("PrimaryButton") : (Style)FindResource(typeof(Button));
         }
         SettingsContentScroll.ScrollToTop();
         UpdateAutomationLayout();

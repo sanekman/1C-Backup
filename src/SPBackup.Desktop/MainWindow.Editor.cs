@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using SPBackup.Core;
 
@@ -23,8 +24,17 @@ public partial class MainWindow
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (editorOpen && e.Key == Key.Escape && !persisting)
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && !e.Handled)
+        {
+            var search = JobSearch.IsVisible ? JobSearch : CopySearch.IsVisible ? CopySearch : HistorySearch.IsVisible ? HistorySearch : null;
+            if (search is not null) { search.Focus(); search.SelectAll(); e.Handled = true; }
+            return;
+        }
+        if (e.Key != Key.Escape || persisting || e.Handled) return;
+        if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
+        if (editorOpen && EditorCard.IsVisible)
         { CancelEditor_Click(sender, e); e.Handled = true; }
+        else if (CopiesView.IsVisible) { ShowPage("jobs"); Jobs.Focus(); e.Handled = true; }
     }
 
     private void OpenEditor()
@@ -101,9 +111,10 @@ public partial class MainWindow
 
     private void Jobs_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        // Ignore headers and unused table space: only a row opens the editor.
-        if (ItemsControl.ContainerFromElement(Jobs, e.OriginalSource as DependencyObject) is DataGridRow)
-            EditJob_Click(sender, e);
+        if (ItemsControl.ContainerFromElement(Jobs, e.OriginalSource as DependencyObject) is not DataGridRow row) return;
+        Jobs.SelectedItem = row.Item;
+        if (row.Item is BackupJob) ShowLatestCopy_Click(sender, e);
+        else EditJob_Click(sender, e);
     }
 
     private async void ToggleJobSchedule_Click(object sender, RoutedEventArgs e)
@@ -164,7 +175,19 @@ public partial class MainWindow
         SaveButton.Visibility = step == 3 ? Visibility.Visible : Visibility.Collapsed;
         UpdateEditorSpacing();
         var labels = new[] { "Источник", "Хранилище", "Расписание", "Проверка" };
-        WizardProgress.Text = $"Шаг {step + 1} из 4 · " + string.Join("  →  ", labels.Select((label, index) => index == step ? "[" + label + "]" : label));
+        WizardProgress.Inlines.Clear();
+        WizardProgress.Inlines.Add(new Run($"Шаг {step + 1} из {labels.Length}   ·   "));
+        for (var i = 0; i < labels.Length; i++)
+        {
+            if (i > 0) WizardProgress.Inlines.Add(new Run("   →   "));
+            var label = new Run(labels[i]);
+            if (i == step)
+            {
+                label.FontWeight = FontWeights.Bold;
+                label.SetResourceReference(ForegroundProperty, "LinkBrush");
+            }
+            WizardProgress.Inlines.Add(label);
+        }
         (WizardHeading.Text, WizardHint.Text) = step switch
         {
             0 => ("Что будем копировать?", BackupSetupGuidance.SourceExample(Kind.SelectedItem is DatabaseKind kind ? kind : DatabaseKind.OneCFile)),
@@ -520,16 +543,17 @@ public partial class MainWindow
         try
         {
             ShowPage("copies");
-            await RefreshCopiesAsync();
+            if (!await RefreshCopiesAsync() || !CopiesView.IsVisible) return;
             SelectCopiesForJob(job.Id);
-            var latest = Copies.Items.OfType<BackupCopyRow>().FirstOrDefault(row => row.Record.JobId == job.Id);
+            var point = LatestBackupAudit.CurrentPoints(job, copyCatalogOrder).FirstOrDefault();
+            var latest = Copies.Items.OfType<BackupCopyRow>().FirstOrDefault(row => row.Record.Id == point?.Id);
             Copies.SelectedItem = latest;
             if (latest is not null)
             {
                 Copies.ScrollIntoView(latest);
                 CopyVerificationStatus.Text = "Выбрана последняя копия задания. Для проверки файла нажмите «Проверить целостность».";
             }
-            else CopyVerificationStatus.Text = "Для этого задания нет зарегистрированных копий. Создайте копию в разделе «Задания».";
+            else CopyVerificationStatus.Text = "Для текущего источника и хранилищ нет подтверждённой точки. Проверьте прежние копии в списке. Создайте копию в разделе «Задания».";
         }
         catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось открыть копию: " + ex.Message; }
     }
@@ -544,6 +568,7 @@ public partial class MainWindow
             ShowPage("history");
             HistorySearch.Clear();
             HistoryStatusFilter.SelectedIndex = 0;
+            HistoryPeriod.SelectedIndex = 0;
             await RefreshHistoryAsync();
             var latest = historyRuns.FirstOrDefault(run => run.JobId == job.Id);
             RunHistory.SelectedItem = latest;

@@ -176,6 +176,16 @@ public partial class MainWindow
         { ShowFromTray(); Status.Text = "Сначала закройте окно настроек или мониторинга, затем повторите остановку из трея."; return; }
         // Resolve the draft before stopping any running work or handing off an update.
         if (exit && !await ConfirmLeavingEditorAsync()) return;
+        if (beforeClose is null && (backgroundBusy || backgroundStarting || schedulingTask is not null ||
+            exit && (activeRun is not null || manualPending || copyVerification is not null)))
+        {
+            ShowFromTray();
+            var action = exit ? "Полностью выйти из программы?" : "Остановить автоматическое копирование?";
+            var effect = exit ? "Текущие операции будут отменены. Задания по расписанию остановятся."
+                : "Фоновое задание может быть прервано. Новые запуски по расписанию прекратятся.";
+            if (MessageBox.Show(this, action + "\n\n" + effect, "SP Backup", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        }
         if (exit) updateCancellation?.Cancel();
         trayStopping = true;
         IsEnabled = false;

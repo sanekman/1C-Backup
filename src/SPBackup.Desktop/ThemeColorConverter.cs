@@ -2,18 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 namespace SPBackup.Desktop;
-public sealed class ThemeColorConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => Application.Current.Resources[(value as string) switch
-    {
-        "#15803D" or "#166534" => "SuccessBrush",
-        "#B91C1C" => "ErrorBrush",
-        "#B45309" or "#92400E" => "WarningBrush",
-        "#1D4ED8" => "LinkBrush",
-        _ => "MutedBrush"
-    }];
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
-}
+public enum StatusTone { Neutral, Success, Warning, Error, Active }
 
 public sealed class ObservationLocalTimeConverter : IValueConverter
 {

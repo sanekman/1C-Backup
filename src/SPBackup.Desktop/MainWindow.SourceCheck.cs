@@ -13,6 +13,7 @@ public partial class MainWindow
     private async void CheckSource_Click(object sender, RoutedEventArgs e)
     {
         if (!CheckSourceButton.IsEnabled || Jobs.SelectedItem is not BackupJob job) return;
+        ShowConsolePane(PropertiesTab);
         var throughAgent = BackgroundAcceptsSourceChecks;
         using var lease = throughAgent ? null : AcquireEngineOrReport();
         if (!throughAgent && lease is null) return;

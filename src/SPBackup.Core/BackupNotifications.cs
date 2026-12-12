@@ -18,6 +18,20 @@ public sealed record NotificationChannel
 }
 public sealed record NotificationSettings
 {
+    // Recipient identity scopes queued deliveries. Filter dates only govern new capture.
+    public DateTimeOffset? SuccessSince { get; init; }
+    public DateTimeOffset? WarningsSince { get; init; }
+    public DateTimeOffset? ErrorsSince { get; init; }
+    public DateTimeOffset? CancelledSince { get; init; }
+
+    public NotificationSettings ApplyFiltersFrom(NotificationSettings previous, DateTimeOffset now) => this with
+    {
+        SuccessSince = Success && !previous.Success ? now : previous.SuccessSince,
+        WarningsSince = Warnings && !previous.Warnings ? now : previous.WarningsSince,
+        ErrorsSince = Errors && !previous.Errors ? now : previous.ErrorsSince,
+        CancelledSince = Cancelled && !previous.Cancelled ? now : previous.CancelledSince
+    };
+
     public bool Success { get; init; }
     public bool Warnings { get; init; } = true;
     public bool Errors { get; init; } = true;
@@ -38,9 +52,11 @@ public sealed record NotificationSettings
         && (c.Provider != NotificationProvider.Max || !c.MaxUser || id > 0);
     public bool Includes(BackupRun run) => run.Status switch
     {
-        BackupRunStatus.Succeeded => run.Warnings?.Count > 0 ? Warnings : Success,
-        BackupRunStatus.Cancelled => Cancelled,
-        BackupRunStatus.Failed or BackupRunStatus.PartiallySucceeded or BackupRunStatus.Interrupted => Errors,
+        BackupRunStatus.Succeeded => run.Warnings?.Count > 0
+            ? Warnings && (WarningsSince is null || run.FinishedUtc >= WarningsSince)
+            : Success && (SuccessSince is null || run.FinishedUtc >= SuccessSince),
+        BackupRunStatus.Cancelled => Cancelled && (CancelledSince is null || run.FinishedUtc >= CancelledSince),
+        BackupRunStatus.Failed or BackupRunStatus.PartiallySucceeded or BackupRunStatus.Interrupted => Errors && (ErrorsSince is null || run.FinishedUtc >= ErrorsSince),
         _ => false
     };
 }

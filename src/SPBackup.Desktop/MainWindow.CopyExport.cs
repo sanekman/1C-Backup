@@ -12,7 +12,7 @@ public partial class MainWindow
     private async void ExportCopy_Click(object sender, RoutedEventArgs e)
     {
         if (!ExportCopyButton.IsEnabled || Copies.SelectedItem is not BackupCopyRow row) return;
-        var job = jobs.FirstOrDefault(job => job.Id == row.Record.JobId);
+        var job = RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId);
         if (job is null) { CopyVerificationStatus.Text = "Настройки задания недоступны. Сохранить копию нельзя."; return; }
         try
         {

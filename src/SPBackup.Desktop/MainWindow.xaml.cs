@@ -74,7 +74,6 @@ public partial class MainWindow : Window
         JobEditor.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, new RoutedEventHandler(EditorFieldChanged));
         JobEditor.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent, new RoutedEventHandler(EditorFieldChanged));
         var dataDirectory = DesktopPaths.DataDirectory;
-        ClassicRestoreView.IsChecked = ReadClassicRestoreView(dataDirectory);
         engine = new BackupEngineCoordinator(dataDirectory);
         backgroundControl = new LocalAgentControlStore(dataDirectory);
         backupStorage = new RoutedBackupStorage(ftpCredentials, Path.Combine(dataDirectory, "ftp-verification"));
@@ -254,10 +253,25 @@ public partial class MainWindow : Window
         if (errors.Count > 0) { Status.Text = string.Join(" ", errors); return false; }
         if (EncryptArchive.IsChecked == true && archivePasswordKey is null)
         { Status.Text = "Сначала задайте пароль архива."; return false; }
+        if (jobs.FirstOrDefault(j => j.Id == job.Id) is { } old &&
+            (old.Kind != job.Kind || old.Source != job.Source || BackupRecord.IdentifyDatabase(old) != BackupRecord.IdentifyDatabase(job)))
+        {
+            static string DescribeSource(BackupJob value) => value.Kind switch
+            {
+                DatabaseKind.SqlServer => $"MS SQL · {value.SqlServer?.Server} · {value.Source}",
+                DatabaseKind.PostgreSql => $"PostgreSQL · {value.PostgreSql?.Host ?? "localhost"}:{value.PostgreSql?.Port ?? 5432} · {value.Source}",
+                _ => value.Source
+            };
+            var choice = MessageBox.Show(this,
+                $"Источник «{old.Name}» изменён.\nБыло: {DescribeSource(old)}\nСтало: {DescribeSource(job)}\n\nСоздать отдельное задание с выключенным расписанием?\n«Нет» изменит существующее задание. Старые копии останутся в журнале.",
+                "Смена источника", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+            if (choice == MessageBoxResult.Yes) job = job with { Id = Guid.NewGuid(), Enabled = false };
+            else if (choice != MessageBoxResult.No) return false;
+        }
         var updated = jobs.Where(j => j.Id != job.Id).Append(job).ToList();
         if (await PersistAsync(updated))
         {
-            JobSearch.Clear(); Jobs.SelectedItem = job; CloseEditor();
+            ResetJobSearch(); Jobs.SelectedItem = job; CloseEditor();
             Status.Text = "Задание сохранено. Проверьте источник и хранилища, затем создайте пробную копию. Пошаговая инструкция: меню «Файл → Первый запуск задания…».";
             return true;
         }
@@ -308,6 +322,7 @@ public partial class MainWindow : Window
             else
                 await new JobStore(Path.Combine(DesktopPaths.DataDirectory, "jobs.json"), useLocalTime: true, coordinator: engine).SaveAsync(updated);
             jobs = updated;
+            if (LatestJobRuns.Runs is not null) LatestJobRuns = JobRunOverview.From(historyRuns, jobs);
             BindAgentTasks();
             ApplyJobFilter();
             await RefreshCopiesAsync();
@@ -330,8 +345,11 @@ public partial class MainWindow : Window
         canSave = false;
         JobEditor.IsEnabled = SaveButton.IsEnabled = DeleteButton.IsEnabled = false;
         jobs = []; BindAgentTasks(); editingId = null;
-        copyRows = []; Copies.ItemsSource = copyRows; Copies.SelectedItem = null;
-        historyRuns = []; RunHistory.ItemsSource = historyRuns; LatestJobRuns = JobRunOverview.Unavailable;
+        archivedJobs = [];
+        copyCatalogOrder = []; copyRows = []; Copies.ItemsSource = copyRows; Copies.SelectedItem = null;
+        UpdateCopyFilterChoices();
+        ResetJobSearch();
+        historyRuns = []; RunHistory.ItemsSource = historyRuns; LatestJobRuns = JobRunOverview.Unavailable; UpdateConsoleHistory([]);
         ApplyHistoryFilter();
         AgentConfiguration configuration;
         if (agentSettings!.Mode == AgentMode.Managed)
@@ -378,6 +396,7 @@ public partial class MainWindow : Window
     private void Jobs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (editorOpen) { UpdateRunControls(); return; }
+        UpdateStorageOverview();
         JobActionsScroll?.ScrollToTop();
         UpdateReadinessReportVisibility();
         if (Jobs.SelectedItem is not BackupJob job) { UpdateRunControls(); return; }
@@ -470,7 +489,7 @@ public partial class MainWindow : Window
     {
         if (!NewJobButton.IsEnabled) return;
         selectionBeforeEdit = Jobs.SelectedItem as BackupJob;
-        JobSearch.Clear();
+        ResetJobSearch();
         Jobs.SelectedItem = null; editingId = null;
         webDavCredentialKey = webDavCredentialSource = webDavUsername = null;
         webDavAccessEdited = false;
@@ -576,6 +595,7 @@ public partial class MainWindow : Window
         FirstJobButton.Visibility = FirstCopyGuideButton.Visibility = firstJob ? Visibility.Visible : Visibility.Collapsed;
         NewJobButton.Visibility = NewBackupTaskMenuItem.Visibility = firstJob ? Visibility.Collapsed : Visibility.Visible;
         JobSearchPanel.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        JobActionsContainer.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         JobActions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         UpdateJobScheduleTime();
         EditJobButton.IsEnabled = ready && idle && !editorOpen && (canSave && Jobs.SelectedItem is BackupJob || Jobs.SelectedItem is ExternalBackupTask);
@@ -641,6 +661,7 @@ public partial class MainWindow : Window
         ShowLatestRunButton.IsEnabled = ready && !historyRefreshing && (Jobs.SelectedItem is ExternalBackupTask || Jobs.SelectedItem is BackupJob runJob
             && historyRuns.Any(run => run.JobId == runJob.Id));
         JobEditor.IsEnabled = SaveButton.IsEnabled = ready && canSave && idle;
+        DeleteButton.Header = Jobs.SelectedItem is ExternalBackupTask ? "Удалить наблюдение…" : "В архив…";
         DeleteButton.IsEnabled = ready && idle && (canSave && Jobs.SelectedItem is BackupJob || Jobs.SelectedItem is ExternalBackupTask);
         AgentModePicker.IsEnabled = SaveAgentSettingsButton.IsEnabled = ready && idle && engineAvailable && schedulingTask is null && !editorOpen;
         SaveAgentSettingsButton.ToolTip = editorOpen ? "Сначала сохраните задание или закройте его редактор." : null;
@@ -664,23 +685,22 @@ public partial class MainWindow : Window
         StopScheduleButton.IsEnabled = schedulingTask is not null && !schedulerStopping;
         RefreshCopiesButton.IsEnabled = ready && !copiesRefreshing;
         VerifyCopyButton.IsEnabled = ready && idle && engineAvailable && schedulingTask is null &&
-            Copies.SelectedItem is BackupCopyRow selected && jobs.Any(job => job.Id == selected.Record.JobId);
+            Copies.SelectedItem is BackupCopyRow selected && RecoveryJobs.Any(job => job.Id == selected.Record.JobId);
         ExportCopyButton.IsEnabled = VerifyCopyButton.IsEnabled;
         ExportCopyButton.ToolTip = !engineAvailable || schedulingTask is not null
             ? "Остановите автоматическое копирование, чтобы сохранить выбранную копию на компьютер."
             : "Скачать копию с FTP или скопировать локальный / сетевой файл в выбранную папку. Размер и SHA-256 проверяются; существующие файлы не перезаписываются.";
         ExtractOneCButton.IsEnabled = ready && idle && engineAvailable && schedulingTask is null &&
-            Copies.SelectedItem is BackupCopyRow extractable && jobs.Any(job => job.Id == extractable.Record.JobId &&
+            Copies.SelectedItem is BackupCopyRow extractable && RecoveryJobs.Any(job => job.Id == extractable.Record.JobId &&
                 CanExtractCopy(extractable.Record, job));
         var isFileSnapshot = Copies.SelectedItem is BackupCopyRow fileCopy && fileCopy.Record.Backup.FileSnapshot is not null;
         RestoreFilesButton.Visibility = isFileSnapshot ? Visibility.Visible : Visibility.Collapsed;
         ExtractOneCButton.Visibility = Copies.SelectedItem is BackupCopyRow oneCCopy
-            && jobs.Any(job => job.Id == oneCCopy.Record.JobId && CanExtractCopy(oneCCopy.Record, job))
+            && RecoveryJobs.Any(job => job.Id == oneCCopy.Record.JobId && CanExtractCopy(oneCCopy.Record, job))
             ? Visibility.Visible : Visibility.Collapsed;
         var restoreAvailable = !preparingCopyRestore && !copiesRefreshing;
         ExtractOneCButton.IsEnabled &= restoreAvailable;
         RestoreFilesButton.IsEnabled = isFileSnapshot && restoreAvailable && VerifyCopyButton.IsEnabled && copyRestoreChainError is null;
-        RecoveryKitsButton.Visibility = ClassicRestoreView.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
         RecoveryKitsButton.IsEnabled = ready && idle && restoreAvailable && engineAvailable && schedulingTask is null;
         RestoreFilesButton.ToolTip = copyRestoreChainError ?? (!engineAvailable || schedulingTask is not null
             ? "Остановите фоновую работу, чтобы восстановить выбранную копию."
@@ -690,8 +710,8 @@ public partial class MainWindow : Window
         if (isIncrement) ExportCopyButton.ToolTip += " Это только изменения: для восстановления нужны полная основа и все предшествующие архивы. Кнопка «Восстановить файлы…» собирает цепочку автоматически.";
         CancelCopyVerificationButton.IsEnabled = copyVerification is { IsCancellationRequested: false };
         CancelCopyVerificationButton.Visibility = copyVerification is not null && !checkingStorages ? Visibility.Visible : Visibility.Collapsed;
-        ConfirmEmptySourceCleanupButton.Visibility = Copies.SelectedItem is BackupCopyRow { Record.Backup.FileCount: 0 }
-            ? Visibility.Visible : Visibility.Collapsed;
+        ConfirmEmptySourceCleanupButton.Visibility = Copies.SelectedItem is BackupCopyRow { Record.Backup.FileCount: 0 } emptyCopy
+            && jobs.Any(job => job.Id == emptyCopy.Record.JobId) ? Visibility.Visible : Visibility.Collapsed;
         ConfirmEmptySourceCleanupButton.IsEnabled = VerifyCopyButton.IsEnabled && !copiesRefreshing;
         OpenCopyDirectoryButton.IsEnabled = ready && Copies.SelectedItem is BackupCopyRow { CanOpenDirectory: true };
         StartBackgroundButton.IsEnabled = ready && configurationReady && idle && engineAvailable && schedulingTask is null && !editorOpen && !backgroundStarting
@@ -842,11 +862,13 @@ public partial class MainWindow : Window
 
     private void ApplyJobFilter()
     {
+        UpdateFilterLabels();
         var query = JobSearch.Text.Trim();
+        var filtered = query.Length > 0 || (jobFilter != null && jobFilter != AllJobs && Jobs.ItemsSource?.Cast<object>().Any() == true);
         var view = CollectionViewSource.GetDefaultView(Jobs.ItemsSource);
         if (view is not null)
         {
-            view.Filter = item => item switch
+            view.Filter = item => MatchesConsoleFilter(item, jobFilter) && item switch
             {
                 BackupJob job => MatchesTask(job.Name, job.Source, query),
                 ExternalBackupTask task => MatchesTask(task.Name, task.Source + " · " + task.Kind, query),
@@ -855,9 +877,9 @@ public partial class MainWindow : Window
             view.Refresh();
         }
         var managed = agentSettings?.Mode == AgentMode.Managed;
-        JobsEmptyTitle.Text = query.Length != 0 ? "Задания не найдены"
+        JobsEmptyTitle.Text = filtered ? "Задания не найдены"
             : managed ? "Нет серверных заданий" : "Добавьте первое задание";
-        JobsEmptyHint.Text = query.Length != 0 ? "Измените или очистите строку поиска."
+        JobsEmptyHint.Text = filtered ? "Выберите «Все» и очистите строку поиска."
             : managed ? "Назначенные задания появятся после получения настроек с сервера."
             : "Начните с пробной копии обычной папки.";
         UpdateRunControls();
@@ -938,13 +960,23 @@ public partial class MainWindow : Window
             historyRuns = (await history.ReadAsync()).Where(run => connectionId is null
                 ? run.Configuration is null : run.Configuration?.ConnectionId == connectionId)
                 .OrderByDescending(r => r.StartedUtc).ToList();
-            LatestJobRuns = JobRunOverview.From(historyRuns);
+            LatestJobRuns = JobRunOverview.From(historyRuns, jobs);
+            UpdateConsoleHistory(historyRuns);
             var selectedId = (RunHistory.SelectedItem as BackupRun)?.RunId;
             RunHistory.ItemsSource = historyRuns;
             ApplyHistoryFilter();
             RunHistory.SelectedItem = RunHistory.Items.OfType<BackupRun>().FirstOrDefault(run => run.RunId == selectedId);
         }
-        catch { LatestJobRuns = JobRunOverview.Unavailable; throw; }
+        catch
+        {
+            LatestJobRuns = JobRunOverview.Unavailable;
+            historyRuns = [];
+            RunHistory.ItemsSource = historyRuns;
+            UpdateConsoleHistory([]);
+            ApplyHistoryFilter();
+            HistorySummary.Text = "Не удалось прочитать историю. Нажмите «Обновить», чтобы повторить.";
+            throw;
+        }
         finally { historyRefreshing = false; UpdateRunControls(); }
     }
 
@@ -955,13 +987,23 @@ public partial class MainWindow : Window
     {
         if (RunHistory is null || HistorySummary is null || HistorySearch is null) return;
         var query = HistorySearch.Text.Trim();
+        var today = DateTime.Today;
+        int.TryParse((HistoryPeriod.SelectedItem as ComboBoxItem)?.Tag as string, out var days);
+        bool InPeriod(BackupRun run)
+        {
+            if (days == 0) return true;
+            var age = (today - run.StartedUtc.ToLocalTime().Date).Days;
+            return age >= 0 && age < days;
+        }
         var filter = (HistoryStatusFilter.SelectedItem as ComboBoxItem)?.Tag as string;
         var view = CollectionViewSource.GetDefaultView(RunHistory.ItemsSource);
         if (view is not null)
         {
-            view.Filter = item => item is BackupRun run && (filter switch
+            view.Filter = item => item is BackupRun run
+                && InPeriod(run)
+                && (filter switch
             {
-                "problems" => run.Warnings?.Count > 0 || run.Status is BackupRunStatus.Failed or BackupRunStatus.Cancelled or BackupRunStatus.Interrupted or BackupRunStatus.PartiallySucceeded,
+                "problems" => NeedsAttention(run),
                 "succeeded" => run.Status == BackupRunStatus.Succeeded,
                 "running" => run.Status == BackupRunStatus.Running,
                 _ => true
@@ -1043,7 +1085,12 @@ public partial class MainWindow : Window
         catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось открыть рабочую папку: " + ex.Message; }
     }
 
-    private async Task RefreshCopiesAsync()
+    private readonly JobStore archivedStore = new(Path.Combine(DesktopPaths.DataDirectory, "archive", "jobs.json"), useLocalTime: true);
+    private IReadOnlyList<BackupJob> archivedJobs = [];
+    private IEnumerable<BackupJob> RecoveryJobs => agentSettings?.Mode == AgentMode.Standalone
+        ? jobs.Concat(archivedJobs).DistinctBy(job => job.Id) : jobs;
+
+    private async Task<bool> RefreshCopiesAsync()
     {
         var version = ++copiesRefreshVersion;
         copiesRefreshing = true;
@@ -1056,25 +1103,42 @@ public partial class MainWindow : Window
             string? checkReadError = null;
             try { checks = await verificationState.ReadAsync(); }
             catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); checkReadError = ex.Message; }
-            if (version != copiesRefreshVersion) return;
+            if (version != copiesRefreshVersion) return false;
+            IReadOnlyList<BackupJob> archived = [];
+            string? archiveError = null;
+            if (agentSettings?.Mode == AgentMode.Standalone)
+            {
+                try { archived = await archivedStore.LoadAsync(); }
+                catch (Exception ex) { archiveError = "Не удалось прочитать архив заданий. " + ex.Message; }
+            }
+            if (version != copiesRefreshVersion) return false;
+            archivedJobs = archived;
+            var names = archived.ToDictionary(job => job.Id, job => job.Name + " (архив)");
+            foreach (var active in jobs) names[active.Id] = active.Name;
             copyCheckReadError = checkReadError;
             var rows = records.OrderByDescending(record => record.CompletedUtc).Select(record =>
-                new BackupCopyRow(record, jobs.FirstOrDefault(job => job.Id == record.JobId)?.Name
+                new BackupCopyRow(record, names.GetValueOrDefault(record.JobId)
                     ?? $"Задание недоступно ({record.JobId.ToString("N")[..8]})",
                     checks.FirstOrDefault(check => check.Matches(record)), copyCheckReadError is not null)).ToList();
             var selectedId = (Copies.SelectedItem as BackupCopyRow)?.Record.Id;
+            copyCatalogOrder = records;
             copyRows = rows;
             Copies.ItemsSource = rows;
             UpdateCopyFilterChoices();
             ApplyCopyFilter();
             Copies.SelectedItem = Copies.Items.OfType<BackupCopyRow>().FirstOrDefault(row => row.Record.Id == selectedId);
+            if (archiveError is not null) CopiesSummary.Text += " " + archiveError;
+            return true;
         }
         catch (Exception ex)
         { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex);
-            if (version != copiesRefreshVersion) return;
+            if (version != copiesRefreshVersion) return false;
             Copies.ItemsSource = null;
-            copyRows = [];
+            copyCatalogOrder = []; copyRows = [];
+            UpdateCopyFilterChoices();
             CopiesSummary.Text = "Не удалось прочитать журнал копий: " + ex.Message;
+            Status.Text = CopiesSummary.Text;
+            return false;
         }
         finally
         {
@@ -1105,7 +1169,7 @@ public partial class MainWindow : Window
     {
         if (!ready || activeRun is not null || manualPending || schedulingTask is not null ||
             copyVerification is not null || Copies.SelectedItem is not BackupCopyRow row) return;
-        var job = jobs.FirstOrDefault(job => job.Id == row.Record.JobId);
+        var job = RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId);
         if (job is null) { CopyVerificationStatus.Text = "Настройки задания недоступны. Проверить копию нельзя."; return; }
         using var lease = AcquireEngineOrReport();
         if (lease is null) { CopyVerificationStatus.Text = Status.Text; return; }
@@ -1122,7 +1186,7 @@ public partial class MainWindow : Window
             outcome = BackupVerificationOutcome.Verified;
             CopyVerificationStatus.Text = row.Record.Backup.FileSnapshot is null
                 ? "Размер и SHA256 совпадают с журналом: " + row.DisplayLocation + ". Проверка не заменяет пробное восстановление базы."
-                : $"Файловая цепочка проверена: архивов {checkedArchives}, размер и SHA-256 совпадают. Для проверки содержимого используйте «Восстановить файлы…».";
+                : $"Файловая цепочка проверена: {row.JobName} · {row.DisplayLocation} · архивов {checkedArchives}, размер и SHA-256 совпадают. Для проверки содержимого используйте «Восстановить файлы…».";
             if (row.Record.Backup.FileSnapshot?.IsIncomplete == true)
                 CopyVerificationStatus.Text += "\n" + BackupCopyRow.IncompleteWarning;
         }
@@ -1155,7 +1219,7 @@ public partial class MainWindow : Window
     internal async Task ExtractSelectedCopyAsync(string parentDirectory, string? passwordOverride = null)
     {
         if (!ExtractOneCButton.IsEnabled || Copies.SelectedItem is not BackupCopyRow row) return;
-        var job = jobs.FirstOrDefault(job => job.Id == row.Record.JobId);
+        var job = RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId);
         if (job is null) return;
         using var lease = AcquireEngineOrReport();
         if (lease is null) { CopyVerificationStatus.Text = Status.Text; return; }
@@ -1195,6 +1259,7 @@ public partial class MainWindow : Window
         if (Jobs.SelectedItem is not BackupJob job) return;
         if (job.Kind == DatabaseKind.OneCFile && job.OneCMethod == OneCBackupMethod.PlatformDump && job.OneC is null)
         { Status.Text = "Укажите путь к 1cv8.exe и сохраните задание перед запуском."; return; }
+        ShowConsolePane(PropertiesTab);
         await RunManualAsync(job);
     }
 
@@ -1407,8 +1472,29 @@ public partial class MainWindow : Window
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (Jobs.SelectedItem is ExternalBackupTask task) { await DeleteObservationTaskAsync(task); return; }
-        if (!canSave || editingId is not Guid id) return;
-        if (MessageBox.Show("Удалить настройки задания?", "SP Backup", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        if (await PersistAsync(jobs.Where(j => j.Id != id).ToList())) { Jobs.SelectedItem = null; editingId = null; CloseEditor(); Status.Text = "Задание удалено. Резервные копии и история сохранены."; }
+        if (!canSave || persisting || Jobs.SelectedItem is not BackupJob selected) return;
+        var id = selected.Id;
+        if (MessageBox.Show(this, $"Перенести «{selected.Name}» в архив? Расписание остановится. Настройки доступа, история и копии сохранятся. Восстановление доступно в разделе «Резервные копии».",
+            "Архивирование задания", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        // Publish recovery settings before removing the runnable job. A failed save leaves the active job authoritative.
+        var original = jobs;
+        persisting = true;
+        UpdateRunControls();
+        try
+        {
+            var previous = await archivedStore.LoadAsync();
+            await archivedStore.SaveAsync(previous.Where(j => j.Id != id).Append(selected with { Enabled = false }).ToList());
+        }
+        catch (Exception ex) { Status.Text = "Задание оставлено в списке. Архив недоступен. " + ex.Message; return; }
+        finally { persisting = false; UpdateRunControls(); }
+        if (jobs != original || !canSave) { Status.Text = "Настройки изменились. Повторите архивирование."; return; }
+        if (await PersistAsync(jobs.Where(j => j.Id != id).ToList()))
+        {
+            if (jobs.Count == 0 && observationTasks.Count == 0) ResetJobSearch();
+            Jobs.SelectedItem = null;
+            editingId = null;
+            CloseEditor();
+            Status.Text = $"Задание «{selected.Name}» в архиве. Копии доступны для восстановления.";
+        }
     }
 }

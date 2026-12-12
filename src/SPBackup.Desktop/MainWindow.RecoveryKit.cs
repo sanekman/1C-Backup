@@ -9,39 +9,10 @@ namespace SPBackup.Desktop;
 
 public partial class MainWindow
 {
-    private const string RestoreViewPreference = "desktop-restore-view.txt";
     internal Func<OpenFolderDialog, bool>? RecoveryKitExportFolderOverride { get; set; }
     internal Func<OpenFileDialog, bool>? RecoveryKitOpenFileOverride { get; set; }
     internal Action<ContextMenu>? RecoveryKitMenuOpened { get; set; }
     internal Action<RecoveryKitWindow>? RecoveryKitDialogOpened { get; set; }
-
-    private static bool ReadClassicRestoreView(string directory)
-    {
-        try { return File.ReadAllText(Path.Combine(directory, RestoreViewPreference)) == "classic"; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
-    }
-
-    private void ClassicRestoreView_Click(object sender, RoutedEventArgs e)
-    {
-        var path = Path.Combine(DesktopPaths.DataDirectory, RestoreViewPreference);
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(temporary, ClassicRestoreView.IsChecked == true ? "classic" : "current");
-            File.Move(temporary, path, overwrite: true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            ClassicRestoreView.IsChecked = ReadClassicRestoreView(DesktopPaths.DataDirectory);
-            Status.Text = "Не удалось сохранить вид восстановления.";
-        }
-        finally
-        {
-            try { File.Delete(temporary); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
-        UpdateRunControls();
-    }
 
     private void RecoveryKits_Click(object sender, RoutedEventArgs e)
     {
@@ -60,7 +31,7 @@ public partial class MainWindow
     private async void ExportRecoveryKit_Click(object sender, RoutedEventArgs e)
     {
         if (!RestoreFilesButton.IsEnabled || Copies.SelectedItem is not BackupCopyRow row
-            || jobs.FirstOrDefault(job => job.Id == row.Record.JobId) is not { } job) return;
+            || RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId) is not { } job) return;
         var historical = ReadFormerStorage(row.Record, job);
         if (historical is not null)
         {

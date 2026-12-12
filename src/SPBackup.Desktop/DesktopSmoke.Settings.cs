@@ -47,6 +47,17 @@ internal static partial class DesktopSmoke
         {
             window.Width = 900; window.Height = 580;
             Click("AgentNavigation");
+            foreach (var name in new[] { "JobsNavigation", "CopiesNavigation", "HistoryNavigation", "ExternalMonitoringButton", "AgentNavigation" })
+            {
+                var item = Control<Button>(name);
+                if (item.CommandParameter is not System.Windows.Media.Geometry icon || icon.IsEmpty()
+                    || item.Template.FindName("Label", item) is not TextBlock label
+                    || label.Text != item.Content?.ToString() || label.ActualHeight <= 0
+                    || label.TranslatePoint(new Point(), item).Y < 0
+                    || label.TranslatePoint(new Point(label.ActualWidth, label.ActualHeight), item) is var end
+                        && (end.Y > item.ActualHeight || end.X > item.ActualWidth))
+                    throw new InvalidOperationException("Значок или подпись раздела недоступны: " + name);
+            }
             var sections = new[] { "General", "Background", "Updates", "Connections", "Help" };
             if (!Control<StackPanel>("GeneralSettingsSection").IsVisible)
                 throw new InvalidOperationException("Настройки начинаются с технического раздела.");
@@ -69,17 +80,21 @@ internal static partial class DesktopSmoke
                 foreach (var category in sections)
                 {
                     var button = Control<Button>(category + "SettingsButton");
+                    if (Equals(button.Tag, "Active") != (section == category))
+                        throw new InvalidOperationException("Неверно выделен раздел настроек: " + category);
                     var position = button.TranslatePoint(new Point(), Control<Grid>("AgentView"));
                     if (!button.IsVisible || position.Y < 0 || position.Y + button.ActualHeight > scroll.TranslatePoint(new Point(), Control<Grid>("AgentView")).Y + 1)
                         throw new InvalidOperationException("Навигация настроек скрыта: " + category);
                 }
                 if (Control<ComboBox>("AgentModePicker").IsVisible != (section == "Connections") || Control<PasswordBox>("GitHubUpdateToken").IsVisible
-                    || Control<ComboBox>("ServiceAccount").IsVisible)
+                    || Control<ComboBox>("ServiceAccount").IsVisible || Control<TextBox>("SyncInterval").IsVisible
+                    || Control<TextBlock>("HubStatus").IsVisible)
                     throw new InvalidOperationException("Технические настройки открыты по умолчанию.");
                 if (section == "Background" && (!Control<StackPanel>("AutomationActions").IsVisible
                     || Control<Button>("SaveStartupButton").IsVisible))
                     throw new InvalidOperationException("Управление расписанием или параметры автозапуска показаны неверно.");
-                if (section == "Connections" && (Control<StackPanel>("AutomationActions").IsVisible
+                if (section == "Connections" && (!Control<Button>("NotificationSettingsButton").IsVisible
+                    || Control<StackPanel>("AutomationActions").IsVisible
                     || Control<Button>("CheckServerConnectionButton").IsVisible
                     || Control<TextBlock>("ServerMonitoringStatus").IsVisible
                     || !Control<TextBox>("ServerAddress").IsVisible))

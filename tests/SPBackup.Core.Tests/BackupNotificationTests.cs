@@ -390,6 +390,25 @@ public sealed class BackupNotificationTests : IDisposable
     }
 
     [Fact]
+    public async Task AddingSuccessPreservesPendingErrorsAndDoesNotReplayOldSuccess()
+    {
+        var channel = Channel();
+        var settings = new NotificationSettings { Channels = [channel] };
+        var queue = new BackupNotificationQueue(directory);
+        var runs = Enumerable.Range(0, 101).Select(_ => Run()).ToList();
+        runs.Add(Run(BackupRunStatus.Succeeded) with { Warnings = null });
+        await queue.PrepareAsync(settings, runs, Now, default);
+        var updated = (settings with { Success = true }).ApplyFiltersFrom(settings, Now.AddSeconds(1));
+        await queue.PrepareAsync(updated, runs, Now.AddSeconds(2), default);
+        var first = await queue.ViewAsync();
+        var last = await queue.ViewPageAsync(100);
+        Assert.Equal(101, first.Outstanding);
+        Assert.Equal(101, last.Total);
+        Assert.DoesNotContain(Assert.Single(last.Entries).RunId, first.Entries.Select(e => e.RunId));
+        Assert.True(updated.Includes(runs.Last() with { FinishedUtc = Now.AddSeconds(2) }));
+    }
+
+    [Fact]
     public async Task QueueLimitLeavesExcessRunsAvailableForLaterCapture()
     {
         var channel = Channel();

@@ -6,6 +6,7 @@
  SizeChanged="AutomationWindow_SizeChanged" PreviewKeyDown="Window_PreviewKeyDown" Title="SP Backup" Width="1100" Height="620" MinWidth="900" MinHeight="520"
  Icon="Assets/sp-backup.ico" WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}">
  <Window.Resources>
+  <local:JobCopyVisibilityConverter x:Key="JobCopyVisibility" />
   <local:LocalTimeConverter x:Key="LocalTimeConverter" />
   <local:JobRunOverviewConverter x:Key="JobRunOverviewConverter" />
   <local:JobNextRunConverter x:Key="JobNextRunConverter" />
@@ -34,47 +35,100 @@
   </Style>
   <Style x:Key="NavigationButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Background" Value="Transparent" />
-   <Setter Property="Foreground" Value="#CBD5E1" />
-   <Setter Property="BorderThickness" Value="0" />
-   <Setter Property="HorizontalContentAlignment" Value="Left" />
-   <Setter Property="Padding" Value="16,12" />
-   <Setter Property="Margin" Value="0,0,0,6" />
-   <Style.Triggers><Trigger Property="Tag" Value="Active">
-    <Setter Property="Background" Value="#334155" /><Setter Property="Foreground" Value="White" />
-   </Trigger></Style.Triggers>
+   <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+   <Setter Property="BorderBrush" Value="Transparent" />
+   <Setter Property="Margin" Value="0,0,2,0" />
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Item" CornerRadius="2" Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="9,7">
+       <DockPanel>
+        <Path Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"
+              Data="{Binding CommandParameter, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{TemplateBinding Foreground}"
+              StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        <TextBlock x:Name="Label" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" TextWrapping="Wrap" />
+       </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+       <Trigger Property="Tag" Value="Active">
+        <Setter TargetName="Item" Property="Background" Value="{DynamicResource SelectionBrush}" />
+        <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+        <Setter Property="AutomationProperties.ItemStatus" Value="Выбран" />
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource LinkBrush}" /></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource SelectionBrush}" /></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Item" Property="Opacity" Value="0.6" /></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="CheckAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent" />
+   <Setter Property="BorderBrush" Value="Transparent" />
+   <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
+   <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="OverviewTable" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+   <Setter Property="RowHeight" Value="30" />
+   <Setter Property="ColumnHeaderHeight" Value="30" />
+  </Style>
+  <Style x:Key="ConsoleTab" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Margin" Value="0,0,4,0" />
+   <Setter Property="Background" Value="Transparent" />
+   <Setter Property="BorderBrush" Value="Transparent" />
+   <Setter Property="Padding" Value="8,4" />
+   <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+    <Trigger Property="Tag" Value="Active">
+     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+     <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+     <Setter Property="AutomationProperties.ItemStatus" Value="Выбран" />
+    </Trigger>
+   </Style.Triggers>
   </Style>
  </Window.Resources>
- <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-  <Border Background="#0F172A" Padding="12,20,12,16">
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,3">
    <DockPanel>
-    <StackPanel DockPanel.Dock="Top" Margin="8,0,0,20">
-     <TextBlock Text="SP Backup" Foreground="White" FontSize="22" FontWeight="Bold" />
-     <TextBlock Text="Резервное копирование" Foreground="#94A3B8" FontSize="12" Margin="0,6,0,0" />
-     <TextBlock x:Name="AppVersion" Foreground="#94A3B8" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" />
-    </StackPanel>
-    <StackPanel>
-     <Button x:Name="JobsNavigation" Content="Задания" Tag="Active" Style="{StaticResource NavigationButton}" Click="JobsNavigation_Click" />
-     <Button x:Name="CopiesNavigation" Content="Резервные копии" Style="{StaticResource NavigationButton}" Click="CopiesNavigation_Click" />
-     <Button x:Name="HistoryNavigation" Content="История запусков" Style="{StaticResource NavigationButton}" Click="HistoryNavigation_Click" />
-     <Button x:Name="ExternalMonitoringButton" Content="Мониторинг SQL" Style="{StaticResource NavigationButton}" Click="ExternalMonitoring_Click" IsEnabled="False" ToolTip="Настройка источников и проверка внешних резервных копий SQL" />
-     <Button x:Name="AgentNavigation" Content="Настройки" Style="{StaticResource NavigationButton}" Click="AgentNavigation_Click" />
-    </StackPanel>
+    <TextBlock x:Name="AppVersion" DockPanel.Dock="Right" VerticalAlignment="Center" MaxWidth="112" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" Margin="4,0"/>
+    <WrapPanel>
+     <Button x:Name="JobsNavigation" Content="Задания" Tag="Active" Style="{StaticResource NavigationButton}" Click="JobsNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,3 L3,5 6,1 M8,3 H15 M1,10 L3,12 6,8 M8,10 H15" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="CopiesNavigation" Content="Резервные копии" Style="{StaticResource NavigationButton}" Click="CopiesNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,4 L8,1 15,4 8,7 Z M1,8 L8,11 15,8 M1,12 L8,15 15,12" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="HistoryNavigation" Content="История запусков" Style="{StaticResource NavigationButton}" Click="HistoryNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,2 V6 H5 M1,6 A7,7 0 1 1 2,12 M8,4 V8 L11,10" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="ExternalMonitoringButton" Content="Мониторинг SQL" Style="{StaticResource NavigationButton}" Click="ExternalMonitoring_Click" IsEnabled="False" ToolTip="Настройка источников и проверка внешних резервных копий SQL">
+      <Button.CommandParameter><PathGeometry Figures="M1,4 C1,0 15,0 15,4 C15,8 1,8 1,4 V12 C1,16 15,16 15,12 V4 M1,8 C1,12 15,12 15,8" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="AgentNavigation" Content="Настройки" Style="{StaticResource NavigationButton}" Click="AgentNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,4 H4 M8,4 H15 M1,12 H8 M12,12 H15 M4,4 A2,2 0 1 0 8,4 A2,2 0 1 0 4,4 M8,12 A2,2 0 1 0 12,12 A2,2 0 1 0 8,12" /></Button.CommandParameter>
+     </Button>
+    </WrapPanel>
    </DockPanel>
   </Border>
-  <Grid Grid.Column="1" Margin="18,12,18,12">
+  <Grid Margin="6,4">
    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-   <StackPanel Margin="0,0,0,8">
-    <TextBlock x:Name="PageTitle" Text="Задания" FontSize="22" FontWeight="SemiBold" />
-    <TextBlock x:Name="PageDescription" Text="Резервное копирование и наблюдение за внешними SQL-копиями" Foreground="{DynamicResource MutedBrush}" Margin="0,7,0,0" />
+   <StackPanel Visibility="Collapsed">
+    <TextBlock x:Name="PageTitle" Text="Задания" FontSize="24" FontWeight="SemiBold" />
+    <TextBlock x:Name="PageDescription" Text="Резервное копирование и наблюдение за внешними SQL-копиями" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
    </StackPanel>
-   <Border Grid.Row="1" Style="{StaticResource Card}" Padding="8" Margin="0,0,0,8">
+   <Border Grid.Row="1" Style="{StaticResource Card}" Padding="9,4" Margin="0,0,0,4">
     <DockPanel>
      <StackPanel x:Name="AutomationActions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
-      <Button x:Name="StartBackgroundButton" Content="Включить автоматически" Style="{StaticResource PrimaryButton}" Click="StartBackground_Click" IsEnabled="False" ToolTip="Выполнять сохранённые задания по расписанию даже после закрытия окна" />
+      <Button x:Name="StartBackgroundButton" Content="Включить автоматически" Foreground="{DynamicResource LinkBrush}" Click="StartBackground_Click" IsEnabled="False" ToolTip="Выполнять сохранённые задания по расписанию даже после закрытия окна" />
       <Button x:Name="StopBackgroundButton" Content="Остановить автоматическое копирование" Click="StopBackground_Click" IsEnabled="False" Visibility="Collapsed" />
      </StackPanel>
-     <StackPanel><TextBlock x:Name="AutomationHeading" Text="Автоматическое копирование" FontWeight="SemiBold" /><TextBlock x:Name="BackgroundStatus" Text="Проверка состояния…" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+     <StackPanel><TextBlock x:Name="AutomationHeading" Text="Автоматическое копирование" FontWeight="SemiBold" /><TextBlock x:Name="BackgroundStatus" AutomationProperties.LiveSetting="Polite" Text="Проверка состояния…" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
       <TextBlock x:Name="NextAutomaticRun" Text="" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" />
      </StackPanel>
     </DockPanel>
@@ -82,9 +136,8 @@
    <Grid x:Name="JobsView" Grid.Row="2" SizeChanged="JobsView_SizeChanged">
     <Border x:Name="JobListCard" Style="{StaticResource Card}">
      <DockPanel>
-      <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-       <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,5,0,0">
+       <WrapPanel>
          <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" IsMainMenu="False" ToolTip="Перенос настроек задания через файл">
           <MenuItem Header="Файл" Padding="8,6">
            <MenuItem Header="Доступ серверного задания…" Click="ManagedAccess_Click"
@@ -95,40 +148,85 @@
           </MenuItem>
          </Menu>
          <Button x:Name="JobScheduleButton" Content="Включить расписание" Click="ToggleJobSchedule_Click" IsEnabled="False" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
-         <Button x:Name="NewJobButton" Content="+ Новое задание" Style="{StaticResource PrimaryButton}" Click="New_Click" IsEnabled="False" />
+         <Button x:Name="NewJobButton" Content="+ Новое задание" Foreground="{DynamicResource LinkBrush}" Click="New_Click" IsEnabled="False" />
          <Button x:Name="NewTaskOptionsButton" Content="▾" Click="NewTaskOptions_Click" IsEnabled="False" Margin="2,0,0,0" Padding="8,6" ToolTip="Выбрать тип задания: резервное копирование или наблюдение SQL" AutomationProperties.Name="Выбрать тип нового задания">
           <Button.ContextMenu><ContextMenu>
            <MenuItem x:Name="NewBackupTaskMenuItem" Header="Резервное копирование" Click="New_Click" />
            <MenuItem x:Name="NewObservationTaskButton" Header="Наблюдение SQL" Click="NewObservationTask_Click" IsEnabled="False" />
           </ContextMenu></Button.ContextMenu>
          </Button>
-        </StackPanel>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="Мои задания" FontSize="17" FontWeight="SemiBold" ToolTip="{Binding Text, ElementName=JobsSummary}" /><TextBlock x:Name="JobsSummary" Text="Загрузка…" Foreground="{DynamicResource MutedBrush}" Margin="12,0,12,0" VerticalAlignment="Center" /></StackPanel>
-       </DockPanel>
+       </WrapPanel>
       </Border>
-      <Border DockPanel.Dock="Bottom" Padding="8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
-       <Grid x:Name="JobActionsContainer"><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-       <WrapPanel Grid.Row="0" x:Name="JobActions" Margin="0,0,0,2">
+      <WrapPanel DockPanel.Dock="Top" x:Name="JobActions" SizeChanged="JobActions_SizeChanged" Margin="6,4,0,0">
         <Button x:Name="RunButton" Margin="0,0,8,6" Content="Создать копию" Style="{StaticResource PrimaryButton}" IsEnabled="False" Click="Run_Click" />
         <Button x:Name="ManagedAccessButton" Content="Настроить доступ…" Click="ManagedAccess_Click" Visibility="Collapsed" IsEnabled="False" Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True" />
         <Button x:Name="EditJobButton" Content="Изменить" Click="EditJob_Click" IsEnabled="False" Margin="0,0,8,6" />
         <Button x:Name="CancelRunButton" Content="Остановить текущее задание" Margin="0,0,8,6" IsEnabled="False" Click="CancelRun_Click" />
         <Button x:Name="ShowLatestCopyButton" Content="Открыть копию" Margin="0,0,8,6" IsEnabled="False" Click="ShowLatestCopy_Click" ToolTip="Открыть последнюю сохранённую копию выбранного задания" />
         <Button x:Name="ShowLatestRunButton" Content="Подробнее" Margin="0,0,8,6" IsEnabled="False" Click="ShowLatestRun_Click" ToolTip="Открыть последний запуск выбранного задания, включая ошибки и предупреждения" />
-        <Button x:Name="CheckSourceButton" Content="Проверить источник" Margin="0,0,8,6" IsEnabled="False" Click="CheckSource_Click" ToolTipService.ShowOnDisabled="True" />
-        <Button x:Name="CheckStorageButton" Content="Проверить хранилища" Margin="0,0,8,6" IsEnabled="False" Click="CheckStorage_Click" ToolTipService.ShowOnDisabled="True" ToolTip="Проверить временную папку и запись, чтение и удаление тестового файла во всех хранилищах" />
-        <Button x:Name="CheckLatestCopiesButton" Content="Проверить последние копии" Margin="0,0,8,6" IsEnabled="False" Click="CheckLatestCopies_Click" ToolTipService.ShowOnDisabled="True" />
+        <Menu Margin="0,0,8,6" IsMainMenu="False" Background="Transparent" Foreground="{DynamicResource TextBrush}">
+         <MenuItem x:Name="CheckMenu" Header="Проверить" Padding="9,6" AutomationProperties.Name="Проверить задание">
+          <MenuItem x:Name="CheckSourceButton" Header="Проверить источник" IsEnabled="False" Click="CheckSource_Click" ToolTipService.ShowOnDisabled="True" />
+          <MenuItem x:Name="CheckStorageButton" Header="Проверить хранилища" IsEnabled="False" Click="CheckStorage_Click" ToolTipService.ShowOnDisabled="True" ToolTip="Проверить временную папку и запись, чтение и удаление тестового файла во всех хранилищах" />
+          <MenuItem x:Name="CheckLatestCopiesButton" Header="Проверить последние копии" IsEnabled="False" Click="CheckLatestCopies_Click" ToolTipService.ShowOnDisabled="True" />
+         </MenuItem>
+        </Menu>
         <Button x:Name="CancelStorageCheckButton" Content="Отменить проверку" Margin="0,0,8,6" Visibility="Collapsed" Click="CancelCopyVerification_Click" />
         <Menu Margin="0,0,0,6" IsMainMenu="False" Background="Transparent">
          <MenuItem Header="Ещё" Padding="8,6">
           <MenuItem x:Name="DuplicateJobButton" Header="Создать на основе…" Click="DuplicateJob_Click" IsEnabled="False" />
            <MenuItem x:Name="ExportJobSettingsMenuItem" Header="Сохранить настройки выбранного задания…" Click="ExportJobSettings_Click" IsEnabled="False" />
           <Separator />
-          <MenuItem x:Name="DeleteButton" Header="Удалить" Click="Delete_Click" IsEnabled="False" />
+          <MenuItem x:Name="DeleteButton" Header="В архив…" Click="Delete_Click" IsEnabled="False" />
          </MenuItem>
         </Menu>
        </WrapPanel>
-       <ScrollViewer Grid.Row="1" x:Name="JobActionsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+       <Grid x:Name="JobActionsContainer">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Background="{DynamicResource PanelBrush}" LastChildFill="False">
+         <Button x:Name="FoldPane" DockPanel.Dock="Right" Style="{StaticResource ConsoleTab}" Content="Свернуть" Click="FoldPane_Click" />
+         <Button x:Name="LogTab" Style="{StaticResource ConsoleTab}" Tag="Active" Content="Журнал событий" Click="Pane_Click" />
+         <Button x:Name="PropertiesTab" Style="{StaticResource ConsoleTab}" Content="Свойства задания" Click="Pane_Click" />
+         <Button x:Name="StorageTab" Style="{StaticResource ConsoleTab}" Content="Хранилища" Click="Pane_Click" />
+        </DockPanel>
+        <DataGrid x:Name="RecentEvents" Grid.Row="1" Height="118" AutoGenerateColumns="False" IsReadOnly="True"
+                  RowHeight="27" ColumnHeaderHeight="28" CanUserAddRows="False" SelectionMode="Single" MouseDoubleClick="RecentEvents_DoubleClick"
+                  AutomationProperties.Name="Журнал событий. Дважды щёлкните для перехода в историю">
+         <DataGrid.RowStyle>
+          <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+           <Setter Property="ToolTip" Value="{Binding Message}"/>
+           <Style.Triggers><DataTrigger Binding="{Binding Problem}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger></Style.Triggers>
+          </Style>
+         </DataGrid.RowStyle>
+         <DataGrid.Columns>
+          <DataGridTextColumn Header="Время" Binding="{Binding Time}" Width="125"/>
+          <DataGridTextColumn Header="Задание" Binding="{Binding Run.JobName}" Width="180"/>
+          <DataGridTextColumn Header="Результат" Binding="{Binding Run.StatusDescription}" Width="158"/>
+          <DataGridTextColumn Header="Сообщение" Binding="{Binding Message}" Width="*"/>
+         </DataGrid.Columns>
+        </DataGrid>
+        <ScrollViewer x:Name="StorageOverview" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Хранилища выбранного задания">
+         <StackPanel Margin="8,0">
+          <TextBlock x:Name="StorageResult" Style="{StaticResource StatusLabel}" FontWeight="Bold" Margin="0,2" />
+          <ItemsControl x:Name="StorageDeliveries" AutomationProperties.Name="Доставка по хранилищам за последний запуск">
+           <ItemsControl.ItemTemplate><DataTemplate>
+            <Grid MinHeight="21">
+             <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="160"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+             <TextBlock Text="{Binding Destination}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Destination}" VerticalAlignment="Center"/>
+             <TextBlock x:Name="DeliveryState" Grid.Column="1" Text="{Binding Result}" Tag="{Binding Tone}" Style="{StaticResource StatusLabel}" VerticalAlignment="Center"/>
+             <TextBlock Grid.Column="2" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+              <TextBlock.ToolTip><ToolTip MaxWidth="520"><TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/></ToolTip></TextBlock.ToolTip>
+             </TextBlock>
+            </Grid>
+           </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBox x:Name="StorageSettings" TextWrapping="Wrap" IsReadOnly="True" BorderThickness="0"
+                   AutomationProperties.Name="Текущие хранилища задания" Margin="0,4,0,0" />
+         </StackPanel>
+        </ScrollViewer>
+       <ScrollViewer Grid.Row="1" Margin="8,3" Visibility="Collapsed" x:Name="JobActionsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
        <TextBlock x:Name="SelectedJobSummary" Text="Выберите задание, чтобы создать копию или изменить настройки." TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
        <Expander x:Name="SelectedSchedulePanel" Header="Расписание выбранного задания" Visibility="Collapsed" Margin="0,4,0,0" Expanded="SelectedSchedule_Expanded" Collapsed="JobDetailsExpansion_Changed">
         <StackPanel><TextBox x:Name="SelectedScheduleDetails" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" BorderThickness="0" AutomationProperties.Name="Прогноз расписания и состояние исполнителя" />
@@ -170,10 +268,17 @@
       </StackPanel></ScrollViewer></Grid></Border>
       <Grid>
        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-       <DockPanel x:Name="JobSearchPanel" Margin="12,4"><TextBlock Text="Поиск" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+       <DockPanel x:Name="JobSearchPanel" Margin="10,3,10,5">
+        <TextBlock Text="Задания" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" ToolTip="{Binding Text, ElementName=JobsSummary}"/>
+        <TextBlock x:Name="JobsSummary" Visibility="Collapsed"/>
+        <Button x:Name="AllJobs" Content="Все" Tag="Active" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <Button x:Name="ProblemJobs" Content="Ошибки" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <Button x:Name="ScheduledJobs" Content="По расписанию" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <Button x:Name="ManualJobs" Content="Вручную" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <TextBlock Text="Поиск" Foreground="{DynamicResource MutedBrush}" Margin="14,0,8,0" VerticalAlignment="Center" />
         <TextBox x:Name="JobSearch" TextChanged="JobSearch_TextChanged" ToolTip="Поиск по названию задания или источнику" AutomationProperties.Name="Поиск по названию задания или источнику" />
        </DockPanel>
-  <DataGrid Grid.Row="1" x:Name="Jobs" RowHeight="30" ColumnHeaderHeight="30" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+  <DataGrid Grid.Row="1" x:Name="Jobs" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
    SelectionChanged="Jobs_SelectionChanged" MouseDoubleClick="Jobs_DoubleClick" CanUserAddRows="False">
    <DataGrid.Columns>
     <DataGridTextColumn Header="Название" Binding="{Binding Name}" Width="*" MinWidth="128">
@@ -214,12 +319,21 @@
         <Binding /><Binding Path="LatestJobRuns" RelativeSource="{RelativeSource AncestorType={x:Type local:MainWindow}}" />
        </MultiBinding></ContentControl.Content>
        <ContentControl.ContentTemplate><DataTemplate>
-        <TextBlock Text="{Binding Label}" Foreground="{Binding Color, Converter={StaticResource ThemeColorConverter}}" FontSize="12" TextTrimming="CharacterEllipsis">
+        <TextBlock Text="{Binding Label}" Tag="{Binding Tone}" Style="{StaticResource StatusLabel}" FontSize="12" TextTrimming="CharacterEllipsis">
          <TextBlock.ToolTip><ToolTip MaxWidth="520"><TextBlock Text="{Binding Help}" TextWrapping="Wrap" /></ToolTip></TextBlock.ToolTip>
         </TextBlock>
        </DataTemplate></ContentControl.ContentTemplate>
       </ContentControl>
      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+    </DataGridTemplateColumn>
+    <DataGridTemplateColumn Header="Архив" Width="90">
+     <DataGridTemplateColumn.CellTemplate>
+      <DataTemplate>
+       <Button Content="Копии ›" Padding="2,0" Style="{StaticResource CheckAction}" Click="JobCopies_Click" AutomationProperties.Name="{Binding Name, StringFormat='Копии задания {0}'}">
+        <Button.Visibility><Binding Path="." Converter="{StaticResource JobCopyVisibility}"/></Button.Visibility>
+       </Button>
+      </DataTemplate>
+     </DataGridTemplateColumn.CellTemplate>
     </DataGridTemplateColumn>
    </DataGrid.Columns>
   </DataGrid>
@@ -245,7 +359,7 @@
       <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
       <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="18,12">
        <StackPanel><TextBlock x:Name="EditorTitle" Text="Новое задание" FontSize="18" FontWeight="SemiBold" />
-        <TextBlock x:Name="WizardProgress" Text="1. Источник  →  2. Хранилище  →  3. Расписание  →  4. Проверка" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
+        <TextBlock x:Name="WizardProgress" TextWrapping="Wrap" Text="1. Источник  →  2. Хранилище  →  3. Расписание  →  4. Проверка" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
        </StackPanel>
       </Border>
       <ScrollViewer x:Name="EditorScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -554,7 +668,14 @@
      <StackPanel>
       <DockPanel>
        <Button x:Name="RefreshHistoryButton" DockPanel.Dock="Right" Content="Обновить" Click="RefreshHistory_Click" IsEnabled="False" Margin="8,0,0,0" />
-       <ComboBox x:Name="HistoryStatusFilter" DockPanel.Dock="Right" Width="160" SelectionChanged="HistoryFilter_Changed" Margin="8,0,0,0" SelectedIndex="0">
+       <ComboBox x:Name="HistoryPeriod" DockPanel.Dock="Right" Width="132" Margin="8,0,0,0" SelectedIndex="0"
+                 SelectionChanged="HistoryFilter_Changed" AutomationProperties.Name="Период по дате запуска">
+        <ComboBoxItem Content="Всё время" Tag="0" />
+        <ComboBoxItem Content="Сегодня" Tag="1" />
+        <ComboBoxItem Content="За 7 дней" Tag="7" />
+        <ComboBoxItem Content="За 30 дней" Tag="30" />
+       </ComboBox>
+       <ComboBox AutomationProperties.Name="Результат запуска" x:Name="HistoryStatusFilter" DockPanel.Dock="Right" Width="160" SelectionChanged="HistoryFilter_Changed" Margin="8,0,0,0" SelectedIndex="0">
         <ComboBoxItem Content="Все результаты" Tag="all" />
         <ComboBoxItem Content="Требуют внимания" Tag="problems" />
         <ComboBoxItem Content="Успешные" Tag="succeeded" />
@@ -578,7 +699,7 @@
       <TextBox x:Name="RunDetails" Text="Выберите запуск в таблице." IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Height="120" VerticalScrollBarVisibility="Auto" />
      </StackPanel>
     </Border>
-   <DataGrid x:Name="RunHistory" RowHeight="30" ColumnHeaderHeight="30" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="RunHistory_SelectionChanged">
+   <DataGrid x:Name="RunHistory" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="RunHistory_SelectionChanged">
     <DataGrid.Columns>
      <DataGridTextColumn Header="Начало" Binding="{Binding StartedUtc, Converter={StaticResource LocalTimeConverter}}" Width="145" />
      <DataGridTextColumn Header="Задание" Binding="{Binding JobName}" Width="170" />
@@ -593,6 +714,24 @@
    </Border>
    <Border x:Name="CopiesView" Grid.Row="2" Style="{StaticResource Card}" Visibility="Collapsed" SizeChanged="CopiesView_SizeChanged">
     <DockPanel>
+     <Border x:Name="CopyRail" DockPanel.Dock="Left" Width="212" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource LineBrush}" Background="{DynamicResource PanelBrush}">
+      <DockPanel Margin="6">
+       <Button DockPanel.Dock="Top" Content="← Все задания" Click="JobsNavigation_Click" Margin="0,0,0,6" />
+       <ListBox x:Name="CopyBrowser" Background="Transparent" BorderThickness="0" DisplayMemberPath="Label"
+                Foreground="{DynamicResource TextBrush}" SelectionChanged="CopyBrowser_Changed" AutomationProperties.Name="Копии по заданиям"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+        <ListBox.GroupStyle><GroupStyle>
+         <GroupStyle.HeaderTemplate><DataTemplate>
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,12,0,4"/>
+         </DataTemplate></GroupStyle.HeaderTemplate>
+        </GroupStyle></ListBox.GroupStyle>
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+         <Setter Property="Padding" Value="6,6"/><Setter Property="ToolTip" Value="{Binding Label}"/>
+         <Setter Property="TextBlock.TextWrapping" Value="Wrap"/>
+        </Style></ListBox.ItemContainerStyle>
+       </ListBox>
+      </DockPanel>
+     </Border>
      <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
       <StackPanel><DockPanel>
        <Button x:Name="RefreshCopiesButton" Content="Обновить" DockPanel.Dock="Right" Click="RefreshCopies_Click" IsEnabled="False" />
@@ -643,144 +782,230 @@
        </Expander>
       </StackPanel>
      </Border>
-     <DataGrid x:Name="Copies" RowHeight="30" ColumnHeaderHeight="30" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="Copies_SelectionChanged">
+     <DataGrid x:Name="Copies" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="Copies_SelectionChanged">
       <DataGrid.Columns>
        <DataGridTextColumn Header="Создана" Binding="{Binding CompletedUtc, Converter={StaticResource LocalTimeConverter}}" Width="140" />
        <DataGridTemplateColumn Header="Задание" Width="*" MinWidth="125" SortMemberPath="JobName"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding JobName}" ToolTip="{Binding JobName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        <DataGridTemplateColumn Header="Хранилище" Width="110" SortMemberPath="StorageCategory"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CompactStorage}" ToolTip="{Binding StorageHelp}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
        <DataGridTextColumn Header="Защита" Binding="{Binding EncryptionDescription}" Width="100" />
-       <DataGridTemplateColumn Header="Последняя проверка" Width="150"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CheckSummary}" Foreground="{Binding CheckColor, Converter={StaticResource ThemeColorConverter}}" ToolTip="{Binding CheckHelp}" FontSize="12" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+       <DataGridTemplateColumn Header="Последняя проверка" Width="150"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CheckSummary}" Tag="{Binding CheckTone}" Style="{StaticResource StatusLabel}" ToolTip="{Binding CheckHelp}" FontSize="12" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
       </DataGrid.Columns>
      </DataGrid>
     </DockPanel>
    </Border>
    <Grid x:Name="AgentView" Grid.Row="2" Visibility="Collapsed">
+    <Grid.Resources>
+     <Style x:Key="SettingsCard" TargetType="Border" BasedOn="{StaticResource Card}">
+      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+     </Style>
+     <Style x:Key="SettingsHeading" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+     </Style>
+    </Grid.Resources>
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
     <WrapPanel Margin="0,0,0,4" AutomationProperties.Name="Разделы настроек">
-     <Button x:Name="GeneralSettingsButton" Content="Основное" CommandParameter="general" Tag="Active" Style="{StaticResource PrimaryButton}" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
+     <WrapPanel.Resources>
+      <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+       <Setter Property="Background" Value="Transparent" />
+       <Setter Property="BorderBrush" Value="Transparent" />
+       <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        </Trigger>
+        <Trigger Property="Tag" Value="Active">
+         <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+         <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+         <Setter Property="FontWeight" Value="SemiBold" />
+         <Setter Property="AutomationProperties.ItemStatus" Value="Выбран" />
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+         <Setter Property="BorderBrush" Value="{DynamicResource LinkBrush}" />
+        </Trigger>
+       </Style.Triggers>
+      </Style>
+     </WrapPanel.Resources>
+     <Button x:Name="GeneralSettingsButton" Content="Основное" CommandParameter="general" Tag="Active" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
      <Button x:Name="BackgroundSettingsButton" Content="Фоновая работа" CommandParameter="background" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
      <Button x:Name="UpdatesSettingsButton" Content="Обновления" CommandParameter="updates" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
      <Button x:Name="ConnectionsSettingsButton" Content="Подключения" CommandParameter="connections" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
      <Button x:Name="HelpSettingsButton" Content="Помощь" CommandParameter="help" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,0,8" />
     </WrapPanel>
     <ScrollViewer x:Name="SettingsContentScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-     <Border Style="{StaticResource Card}" MaxWidth="760" HorizontalAlignment="Stretch">
-      <Grid Margin="12" TextBlock.FontSize="14">
+      <Grid TextBlock.FontSize="14" MaxWidth="760" HorizontalAlignment="Stretch">
        <StackPanel x:Name="GeneralSettingsSection">
-        <TextBlock Text="Тема оформления" FontSize="16" FontWeight="SemiBold" />
-        <ComboBox x:Name="ThemePicker" SelectedValuePath="Tag" SelectionChanged="Theme_Changed" Margin="0,8,0,20" MaxWidth="340" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Тема оформления">
-         <ComboBoxItem Content="Как в Windows" Tag="System" /><ComboBoxItem Content="Светлая" Tag="Light" /><ComboBoxItem Content="Тёмная" Tag="Dark" />
-        </ComboBox>
-        <CheckBox x:Name="ClassicRestoreView" Content="Прежний вид восстановления файлов" Click="ClassicRestoreView_Click" />
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Тема оформления" FontSize="16" FontWeight="SemiBold" />
+          <ComboBox x:Name="ThemePicker" SelectedValuePath="Tag" SelectionChanged="Theme_Changed" Margin="0,8,0,0" MaxWidth="340" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Тема оформления">
+           <ComboBoxItem Content="Как в Windows" Tag="System" /><ComboBoxItem Content="Светлая" Tag="Light" /><ComboBoxItem Content="Тёмная" Tag="Dark" />
+          </ComboBox>
+         </StackPanel>
+        </Border>
        </StackPanel>
        <StackPanel x:Name="BackgroundSettingsSection" Visibility="Collapsed">
-        <TextBlock x:Name="ServiceStatus" FontSize="16" FontWeight="SemiBold" Text="Состояние проверяется…" TextWrapping="Wrap" Margin="0,4,0,8" />
-        <WrapPanel Margin="0,0,0,4">
-         <Button x:Name="StartServiceButton" Content="Запустить службу" IsEnabled="False" Click="StartService_Click" Margin="0,0,8,6" />
-         <Button x:Name="StopServiceButton" Content="Остановить службу" IsEnabled="False" Click="StopService_Click" Margin="0,0,0,6" />
-        </WrapPanel>
-        <Expander x:Name="ServiceSetupPanel" Header="Установить или настроить службу" Margin="0,0,0,12"><StackPanel Margin="0,8,0,0">
-         <TextBlock Text="Пользователь Windows" />
-         <ComboBox x:Name="ServiceAccount" IsEditable="True" IsTextSearchEnabled="False" Margin="0,6,0,10" AutomationProperties.Name="Выберите или введите пользователя службы Windows" />
-         <TextBlock Text="Пароль пользователя Windows" />
-         <PasswordBox x:Name="ServicePassword" MaxLength="512" Margin="0,6,0,12" AutomationProperties.Name="Пароль учётной записи Windows для службы" />
-         <Button x:Name="InstallServiceButton" Content="Установить службу…" IsEnabled="False" HorizontalAlignment="Left" Click="InstallService_Click" />
-         <Button x:Name="RemoveServiceButton" Content="Удалить службу…" IsEnabled="False" Click="RemoveService_Click" HorizontalAlignment="Left" Margin="0,8,0,0" />
-         <Expander Header="Требования к пользователю и доступу" Margin="0,8,0,0"><StackPanel Margin="0,8,0,0">
-          <TextBlock Text="Укажите пароль Windows, не PIN. Установка потребует прав администратора. Можно выбрать местного пользователя или ввести ДОМЕН\пользователь. Ему нужны права на базы, MS SQL и сетевые папки. Для сети используйте UNC-путь, например \\server\backups." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-          <TextBlock x:Name="ServiceAccountHint" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
-          <TextBlock Text="При смене пароля переустановите службу. Перед удалением программы удалите службу здесь. Сохранённые пароли защищены средствами Windows." TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" />
-         </StackPanel></Expander>
-        </StackPanel></Expander>
-        <Expander x:Name="StartupSettingsPanel" Header="Автозапуск при входе в Windows"><StackPanel Margin="0,8,0,0">
-         <CheckBox x:Name="AgentStartup" Content="Запускать агент при входе в Windows" Margin="0,0,0,8" />
-         <Button x:Name="SaveStartupButton" Content="Сохранить автозапуск" HorizontalAlignment="Left" Click="SaveStartup_Click" IsEnabled="False" />
-         <TextBlock x:Name="StartupStatus" Text="Настройка действует при следующем входе в Windows." TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
-        </StackPanel></Expander>
-        <Expander Header="Копировать только при открытом окне" Margin="0,8,0,0"><StackPanel Margin="0,10,0,0">
-         <TextBlock Text="Этот режим работает вместо фонового агента и останавливается при закрытии окна." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-         <WrapPanel Margin="0,10,0,0"><Button x:Name="StartScheduleButton" Content="Запустить в окне" Click="StartSchedule_Click" IsEnabled="False" /><Button x:Name="StopScheduleButton" Content="Остановить" Margin="8,0,0,0" Click="StopSchedule_Click" IsEnabled="False" /></WrapPanel>
-         <TextBlock x:Name="SchedulerStatus" Text="Расписание в окне выключено." TextWrapping="Wrap" Margin="0,8,0,0" />
-        </StackPanel></Expander>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Служба Windows без входа пользователя" Style="{StaticResource SettingsHeading}" />
+          <TextBlock x:Name="ServiceStatus" Text="Состояние проверяется…" TextWrapping="Wrap" Margin="0,4,0,8" />
+          <WrapPanel Margin="0,0,0,4">
+           <Button x:Name="StartServiceButton" Content="Запустить службу" IsEnabled="False" Click="StartService_Click" Margin="0,0,8,6" />
+           <Button x:Name="StopServiceButton" Content="Остановить службу" IsEnabled="False" Click="StopService_Click" Margin="0,0,0,6" />
+          </WrapPanel>
+          <Expander x:Name="ServiceSetupPanel" Header="Установить или настроить службу" Margin="0,0,0,0"><StackPanel Margin="0,8,0,0">
+           <TextBlock Text="Пользователь Windows" />
+           <ComboBox x:Name="ServiceAccount" IsEditable="True" IsTextSearchEnabled="False" Margin="0,6,0,10" AutomationProperties.Name="Выберите или введите пользователя службы Windows" />
+           <TextBlock Text="Пароль пользователя Windows" />
+           <PasswordBox x:Name="ServicePassword" MaxLength="512" Margin="0,6,0,12" AutomationProperties.Name="Пароль учётной записи Windows для службы" />
+           <Button x:Name="InstallServiceButton" Content="Установить службу…" IsEnabled="False" HorizontalAlignment="Left" Click="InstallService_Click" />
+           <Button x:Name="RemoveServiceButton" Content="Удалить службу…" IsEnabled="False" Click="RemoveService_Click" HorizontalAlignment="Left" Margin="0,8,0,0" />
+           <Expander Header="Требования к пользователю и доступу" Margin="0,8,0,0"><StackPanel Margin="0,8,0,0">
+            <TextBlock Text="Укажите пароль Windows, не PIN. Установка потребует прав администратора. Можно выбрать местного пользователя или ввести ДОМЕН\пользователь. Ему нужны права на базы, MS SQL и сетевые папки. Для сети используйте UNC-путь, например \\server\backups." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock x:Name="ServiceAccountHint" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
+            <TextBlock Text="При смене пароля переустановите службу. Перед удалением программы удалите службу здесь. Сохранённые пароли защищены средствами Windows." TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" />
+           </StackPanel></Expander>
+          </StackPanel></Expander>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Другие способы запуска" Style="{StaticResource SettingsHeading}" />
+          <Expander x:Name="StartupSettingsPanel" Header="Автозапуск при входе в Windows"><StackPanel Margin="0,8,0,0">
+           <CheckBox x:Name="AgentStartup" Content="Запускать агент при входе в Windows" Margin="0,0,0,8" />
+           <Button x:Name="SaveStartupButton" Content="Сохранить автозапуск" HorizontalAlignment="Left" Click="SaveStartup_Click" IsEnabled="False" />
+           <TextBlock x:Name="StartupStatus" Text="Настройка действует при следующем входе в Windows." TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
+          </StackPanel></Expander>
+          <Expander Header="Копировать только при открытом окне" Margin="0,8,0,0"><StackPanel Margin="0,10,0,0">
+           <TextBlock Text="Этот режим работает вместо фонового агента и останавливается при закрытии окна." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+           <WrapPanel Margin="0,10,0,0"><Button x:Name="StartScheduleButton" Content="Запустить в окне" Click="StartSchedule_Click" IsEnabled="False" /><Button x:Name="StopScheduleButton" Content="Остановить" Margin="8,0,0,0" Click="StopSchedule_Click" IsEnabled="False" /></WrapPanel>
+           <TextBlock x:Name="SchedulerStatus" Text="Расписание в окне выключено." TextWrapping="Wrap" Margin="0,8,0,0" />
+          </StackPanel></Expander>
+         </StackPanel>
+        </Border>
        </StackPanel>
        <StackPanel x:Name="UpdatesSettingsSection" Visibility="Collapsed">
-        <TextBlock x:Name="InstalledVersion" FontSize="16" FontWeight="SemiBold" />
-        <TextBlock x:Name="UpdateStatus" Text="Обновления ещё не проверялись." TextWrapping="Wrap" Margin="0,10,0,14" />
-        <WrapPanel><Button x:Name="CheckUpdatesButton" IsEnabled="False" Content="Проверить обновления" Click="CheckUpdates_Click" Margin="0,0,8,8" />
-         <Button x:Name="InstallUpdateButton" Content="Обновить и перезапустить" Click="InstallUpdate_Click" IsEnabled="False" Margin="0,0,8,8" />
-         <Button x:Name="UpdateReleaseButton" Content="Что нового" Click="OpenUpdateRelease_Click" IsEnabled="False" Margin="0,0,8,8" />
-         <Button x:Name="CancelUpdateButton" Content="Отменить" Click="CancelUpdate_Click" Visibility="Collapsed" Margin="0,0,0,8" /></WrapPanel>
-        <ProgressBar x:Name="UpdateProgress" Height="8" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,4,0,8" />
-        <TextBlock x:Name="UpdateResultStatus" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,10" />
-        <CheckBox x:Name="AutomaticUpdateChecks" Content="Проверять новые версии автоматически" IsChecked="True" Click="UpdatePreference_Click" Margin="0,10,0,10" />
-        <CheckBox x:Name="UpdateOnExit" Content="Устанавливать обновление при полном выходе" Click="UpdatePreference_Click" Margin="0,0,0,12" />
-        <Expander Header="Дополнительные параметры"><StackPanel Margin="0,10,0,0">
-         <CheckBox x:Name="IncludePreviewUpdates" Content="Получать предварительные версии" IsChecked="True" Click="UpdatePreference_Click" Margin="0,0,0,12" />
-         <TextBlock Text="Обновление сохраняет задания и копии. Перед установкой агент останавливается; Windows запросит права администратора." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" />
-         <Expander x:Name="UpdateAccessPanel" Header="Доступ к закрытому GitHub" IsEnabled="False"><StackPanel Margin="0,8,0,0">
-          <TextBlock Text="Только для закрытого репозитория: токен GitHub с правом Contents: Read для sanekman/1C-Backup. Он хранится в диспетчере учётных данных Windows." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-          <Button Content="Создать токен на GitHub" Click="CreateUpdateToken_Click" HorizontalAlignment="Left" Margin="0,10,0,10" />
-          <PasswordBox x:Name="GitHubUpdateToken" Margin="0,0,0,10" MaxLength="1024" AutomationProperties.Name="Токен GitHub для обновлений" />
-          <WrapPanel><Button Content="Сохранить токен" Click="SaveUpdateToken_Click" Margin="0,0,8,6" /><Button Content="Удалить токен" Click="DeleteUpdateToken_Click" Margin="0,0,0,6" /></WrapPanel>
-          <TextBlock x:Name="UpdateTokenStatus" Text="Токен не сохранён." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
-         </StackPanel></Expander>
-        </StackPanel></Expander>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock x:Name="InstalledVersion" FontSize="16" FontWeight="SemiBold" />
+          <TextBlock x:Name="UpdateStatus" Text="Обновления ещё не проверялись." TextWrapping="Wrap" Margin="0,10,0,14" />
+          <WrapPanel><Button x:Name="CheckUpdatesButton" IsEnabled="False" Style="{StaticResource PrimaryButton}" Content="Проверить обновления" Click="CheckUpdates_Click" Margin="0,0,8,8" />
+           <Button x:Name="InstallUpdateButton" Content="Обновить и перезапустить" Click="InstallUpdate_Click" IsEnabled="False" Margin="0,0,8,8" />
+           <Button x:Name="UpdateReleaseButton" Content="Что нового" Click="OpenUpdateRelease_Click" IsEnabled="False" Margin="0,0,8,8" />
+           <Button x:Name="CancelUpdateButton" Content="Отменить" Click="CancelUpdate_Click" Visibility="Collapsed" Margin="0,0,0,8" /></WrapPanel>
+          <ProgressBar x:Name="UpdateProgress" Height="8" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,4,0,8" />
+          <TextBlock x:Name="UpdateResultStatus" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,10" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Автоматическое обновление" Style="{StaticResource SettingsHeading}" />
+          <CheckBox x:Name="AutomaticUpdateChecks" Content="Проверять новые версии автоматически" IsChecked="True" Click="UpdatePreference_Click" Margin="0,10,0,10" />
+          <CheckBox x:Name="UpdateOnExit" Content="Устанавливать обновление при полном выходе" Click="UpdatePreference_Click" Margin="0,0,0,12" />
+          <Expander Header="Предварительные версии и доступ к GitHub"><StackPanel Margin="0,10,0,0">
+           <CheckBox x:Name="IncludePreviewUpdates" Content="Получать предварительные версии" IsChecked="True" Click="UpdatePreference_Click" Margin="0,0,0,12" />
+           <TextBlock Text="Обновление сохраняет задания и копии. Перед установкой агент останавливается; Windows запросит права администратора." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" />
+           <Expander x:Name="UpdateAccessPanel" Header="Доступ к закрытому GitHub" IsEnabled="False"><StackPanel Margin="0,8,0,0">
+            <TextBlock Text="Только для закрытого репозитория: токен GitHub с правом Contents: Read для sanekman/1C-Backup. Он хранится в диспетчере учётных данных Windows." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <Button Content="Создать токен на GitHub" Click="CreateUpdateToken_Click" HorizontalAlignment="Left" Margin="0,10,0,10" />
+            <PasswordBox x:Name="GitHubUpdateToken" Margin="0,0,0,10" MaxLength="1024" AutomationProperties.Name="Токен GitHub для обновлений" />
+            <WrapPanel><Button Content="Сохранить токен" Click="SaveUpdateToken_Click" Margin="0,0,8,6" /><Button Content="Удалить токен" Click="DeleteUpdateToken_Click" Margin="0,0,0,6" /></WrapPanel>
+            <TextBlock x:Name="UpdateTokenStatus" Text="Токен не сохранён." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
+           </StackPanel></Expander>
+          </StackPanel></Expander>
+         </StackPanel>
+        </Border>
        </StackPanel>
        <StackPanel x:Name="ConnectionsSettingsSection" Visibility="Collapsed">
-        <TextBlock Text="Сервер управления" FontSize="16" FontWeight="SemiBold" />
-        <TextBox x:Name="ServerAddress" IsReadOnly="True" Text="Подключение проверяется…" Margin="0,4,0,6" AutomationProperties.Name="Адрес сервера управления" />
-        <TextBlock x:Name="ServerConnectionLastSuccess" Style="{StaticResource ConnectionStatusText}" Margin="0,0,0,4" />
-        <WrapPanel Margin="0,0,0,6">
-         <Button x:Name="CheckServerConnectionButton" Content="Проверить ответ сервера" Style="{StaticResource PrimaryButton}" IsEnabled="False" Visibility="Collapsed" Click="CheckServerConnection_Click" Margin="0,0,8,4" />
-         <Button x:Name="ConnectServerMonitoringButton" Content="Подключить по приглашению…" Click="ConnectServerMonitoring_Click" Margin="0,0,8,4" />
-         <Button x:Name="DisconnectServerMonitoringButton" Content="Отключить" IsEnabled="False" Visibility="Collapsed" Click="DisconnectServerMonitoring_Click" Margin="0,0,0,4" />
-        </WrapPanel>
-        <TextBlock x:Name="ServerConnectionCheckStatus" Style="{StaticResource ConnectionStatusText}" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock x:Name="ServerMonitoringStatus" Style="{StaticResource ConnectionStatusText}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
-        <Button x:Name="RecoveryKitExportButton" Content="Разрешить скачивание копий через сервер…" Click="RecoveryKitExport_Click"
-            HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed" />
-        <TextBlock Text="Откуда получать задания" FontSize="16" FontWeight="SemiBold" />
-        <ComboBox x:Name="AgentModePicker" MaxWidth="360" HorizontalAlignment="Left" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="AgentMode_Changed" Margin="0,4,0,6" AutomationProperties.Name="Откуда получать задания" />
-        <StackPanel x:Name="ServerPanel" Visibility="Collapsed">
-         <TextBlock Text="Серверные задания меняет администратор. После применения режима включите расписание в «Фоновой работе»." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6" />
-        </StackPanel>
-        <Button x:Name="SaveAgentSettingsButton" Content="Применить режим" HorizontalAlignment="Left" Click="SaveAgentSettings_Click" IsEnabled="False" />
-        <TextBlock Text="Локальные задания и копии сохраняются при смене режима. Для переключения остановите автоматическую работу." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,20" />
-        <TextBlock Text="Оповещения в Telegram и MAX" FontSize="16" FontWeight="SemiBold" />
-        <Button Content="Настроить оповещения" Click="Notifications_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
-        <TextBlock x:Name="NotificationsStatus" TextWrapping="Wrap" Margin="0,10,0,20"/>
-        <Expander Header="Для опытных пользователей"><StackPanel Margin="0,10,0,0">
-         <Expander Header="Публичный узел для шлюзов хранилища"><StackPanel Margin="0,10,0,0">
-          <TextBlock Text="Нужны публичный HTTPS-адрес, сертификат и WebSocket. Основная программа или агент обслуживают подключения шлюзов." TextWrapping="Wrap" />
-          <WrapPanel Margin="0,10,0,0"><Button Content="Импортировать hub.json…" Click="HubImport_Click"/><Button Content="Выключить узел" Margin="8,0,0,0" Click="HubDisable_Click"/></WrapPanel>
-          <Button Content="Инструкция по подключению шлюзов" Click="StorageBridgeHelp_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
-          <TextBlock x:Name="HubStatus" Text="Узел выключен по умолчанию." TextWrapping="Wrap" Margin="0,10,0,0"/>
-         </StackPanel></Expander>
-         <Expander Header="Связь с сервером и диагностика" Margin="0,12,0,0"><StackPanel Margin="0,10,0,0">
-          <TextBlock x:Name="AgentIdentity" Margin="0,0,0,10" />
-          <TextBlock Text="Интервал связи, секунд" /><TextBox x:Name="SyncInterval" Text="60" Width="120" HorizontalAlignment="Left" Margin="0,6,0,10" />
-          <TextBlock Text="Изменение интервала сохраняется кнопкой «Применить режим»." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
-         </StackPanel></Expander>
-        </StackPanel></Expander>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Сервер управления" FontSize="16" FontWeight="SemiBold" />
+          <TextBox x:Name="ServerAddress" IsReadOnly="True" Text="Подключение проверяется…" Margin="0,4,0,6" AutomationProperties.Name="Адрес сервера управления" />
+          <TextBlock x:Name="ServerConnectionLastSuccess" Style="{StaticResource ConnectionStatusText}" Margin="0,0,0,4" />
+          <WrapPanel Margin="0,0,0,6">
+           <Button x:Name="CheckServerConnectionButton" Content="Проверить ответ сервера" Style="{StaticResource PrimaryButton}" IsEnabled="False" Visibility="Collapsed" Click="CheckServerConnection_Click" Margin="0,0,8,4" />
+           <Button x:Name="ConnectServerMonitoringButton" Content="Подключить по приглашению…" Click="ConnectServerMonitoring_Click" Margin="0,0,8,4" />
+           <Button x:Name="DisconnectServerMonitoringButton" Content="Отключить" IsEnabled="False" Visibility="Collapsed" Click="DisconnectServerMonitoring_Click" Margin="0,0,0,4" />
+          </WrapPanel>
+          <TextBlock x:Name="ServerConnectionCheckStatus" Style="{StaticResource ConnectionStatusText}" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="ServerMonitoringStatus" Style="{StaticResource ConnectionStatusText}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
+          <Button x:Name="RecoveryKitExportButton" Content="Разрешить скачивание копий через сервер…" Click="RecoveryKitExport_Click"
+              HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Откуда получать задания" FontSize="16" FontWeight="SemiBold" />
+          <ComboBox x:Name="AgentModePicker" MaxWidth="360" HorizontalAlignment="Left" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="AgentMode_Changed" Margin="0,4,0,6" AutomationProperties.Name="Откуда получать задания" />
+          <StackPanel x:Name="ServerPanel" Visibility="Collapsed">
+           <TextBlock Text="Серверные задания меняет администратор. После применения режима включите расписание в «Фоновой работе»." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6" />
+          </StackPanel>
+           <Expander Header="Интервал связи и идентификатор агента" Margin="0,6,0,12"><StackPanel Margin="0,10,0,0">
+            <TextBlock x:Name="AgentIdentity" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <TextBlock Text="Интервал связи, секунд" /><TextBox x:Name="SyncInterval" AutomationProperties.Name="Интервал связи с сервером в секундах" Text="60" Width="120" HorizontalAlignment="Left" Margin="0,6,0,10" />
+            <TextBlock Text="Изменение интервала сохраняется кнопкой «Применить режим»." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+           </StackPanel></Expander>
+          <Button x:Name="SaveAgentSettingsButton" Content="Применить режим" HorizontalAlignment="Left" Click="SaveAgentSettings_Click" IsEnabled="False" />
+          <TextBlock Text="Перед сменой режима остановите автоматическое копирование. Локальные задания и копии сохранятся." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Оповещения в Telegram и MAX" FontSize="16" FontWeight="SemiBold" />
+          <Button x:Name="NotificationSettingsButton" Content="Настроить оповещения" Click="Notifications_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+          <TextBlock x:Name="NotificationsStatus" Style="{StaticResource ConnectionStatusText}" Margin="0,6,0,0"/>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+           <Expander Header="Публичный узел для шлюзов хранилища"><StackPanel Margin="0,10,0,0">
+            <TextBlock Text="Нужны публичный HTTPS-адрес, сертификат и WebSocket. Основная программа или агент обслуживают подключения шлюзов." TextWrapping="Wrap" />
+            <WrapPanel Margin="0,10,0,0"><Button Content="Импортировать hub.json…" Click="HubImport_Click"/><Button Content="Выключить узел" Margin="8,0,0,0" Click="HubDisable_Click"/></WrapPanel>
+            <Button Content="Инструкция по подключению шлюзов" Click="StorageBridgeHelp_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+            <TextBlock x:Name="HubStatus" Text="Узел выключен по умолчанию." TextWrapping="Wrap" Margin="0,10,0,0"/>
+           </StackPanel></Expander>
+         </StackPanel>
+        </Border>
        </StackPanel>
        <StackPanel x:Name="HelpSettingsSection" Visibility="Collapsed">
-        <WrapPanel><Button x:Name="OpenUserGuideButton" Content="Пошаговая инструкция" Click="OpenUserGuide_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
-         <Button x:Name="ExportDiagnosticsButton" Content="Сохранить диагностику…" Click="ExportDiagnostics_Click" Margin="0,0,8,8" />
-         <Button x:Name="OpenLogsButton" Content="Открыть логи" Click="OpenLogs_Click" Margin="0,0,0,8" /></WrapPanel>
-        <TextBlock x:Name="DiagnosticsStatus" TextWrapping="Wrap" Margin="0,0,0,8" />
-        <Expander Header="Что входит в отчёт" Margin="0,0,0,14"><TextBlock Text="Версия программы, сведения о системе и логи. Пароли, настройки подключения, исходные файлы и копии не входят. Отправка выполняется вами вручную. Логи хранятся до 14 дней и 50 МБ." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" /></Expander>
-        <WrapPanel><Button x:Name="CopyBuildInfoButton" Content="Скопировать версию для поддержки" Click="CopyBuildInfo_Click" Margin="0,0,0,8" /></WrapPanel>
-        <TextBlock x:Name="BuildInfoStatus" TextWrapping="Wrap" Margin="0,0,0,8" />
-        <Expander Header="Версия и сведения о сборке" Margin="0,0,0,14"><TextBox x:Name="BuildInfo" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0" Margin="0,10,0,0" AutomationProperties.Name="Версия и сведения о сборке" /></Expander>
-        <Expander Header="Завершение работы"><Button x:Name="ExitFullyButton" Content="Выйти полностью" Click="ExitFully_Click" HorizontalAlignment="Left" Margin="0,10,0,0" /></Expander>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <Button x:Name="OpenUserGuideButton" Content="Пошаговая инструкция" Click="OpenUserGuide_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="Диагностика" Style="{StaticResource SettingsHeading}" />
+          <WrapPanel>
+            <Button x:Name="ExportDiagnosticsButton" Content="Сохранить диагностику…" Click="ExportDiagnostics_Click" Margin="0,0,8,8" />
+           <Button x:Name="OpenLogsButton" Content="Открыть логи" Click="OpenLogs_Click" Margin="0,0,0,8" /></WrapPanel>
+          <TextBlock x:Name="DiagnosticsStatus" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <Expander Header="Что входит в отчёт" Margin="0"><TextBlock Text="Версия программы, сведения о системе и логи. Пароли, настройки подключения, исходные файлы и копии не входят. Отправка выполняется вами вручную. Логи хранятся до 14 дней и 50 МБ." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" /></Expander>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="О программе" Style="{StaticResource SettingsHeading}" />
+          <WrapPanel><Button x:Name="CopyBuildInfoButton" Content="Скопировать версию для поддержки" Click="CopyBuildInfo_Click" Margin="0,0,0,8" /></WrapPanel>
+          <TextBlock x:Name="BuildInfoStatus" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <Expander Header="Версия и сведения о сборке" Margin="0,0,0,14"><TextBox x:Name="BuildInfo" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0" Margin="0,10,0,0" AutomationProperties.Name="Версия и сведения о сборке" /></Expander>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <Expander Header="Завершение работы"><StackPanel>
+          <TextBlock Text="Полный выход остановит автоматическое копирование и отменит текущие операции." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+           <Button x:Name="ExitFullyButton" Content="Выйти полностью" Click="ExitFully_Click" HorizontalAlignment="Left" Margin="0,10,0,0" /></StackPanel></Expander>
+         </StackPanel>
+        </Border>
        </StackPanel>
       </Grid>
-     </Border>
     </ScrollViewer>
    </Grid>
-   <Border Grid.Row="3" Background="{DynamicResource StatusSurfaceBrush}" CornerRadius="6" Padding="8" Margin="0,10,0,0">
+   <Border Grid.Row="3" Background="{DynamicResource StatusSurfaceBrush}" CornerRadius="6" Padding="8,4" Margin="0,4,0,0">
     <ScrollViewer MaxHeight="64" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><TextBlock x:Name="Status" Text="Загрузка настроек…" TextWrapping="Wrap" Foreground="{DynamicResource StatusTextBrush}" /></ScrollViewer>
    </Border>
   </Grid>
- </Grid>
+ </DockPanel>
 </Window>

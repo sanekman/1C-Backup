@@ -1,0 +1,94 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SPBackup.Core;
+
+namespace SPBackup.Desktop;
+
+internal static partial class DesktopSmoke
+{
+    // Run after a real partial delivery in the isolated --smoke-ui profile.
+    private static async Task VerifyConsoleAsync(MainWindow window, Action<string> click, Action<string> screenshot)
+    {
+        T Find<T>(string name) where T : FrameworkElement => (T)window.FindName(name);
+        var theme = Find<ComboBox>("ThemePicker");
+        var original = (window.Width, window.Height, theme.SelectedValue);
+        var jobs = Find<DataGrid>("Jobs");
+        var job = (BackupJob)jobs.SelectedItem;
+        var storage = Find<ScrollViewer>("StorageOverview");
+        var deliveries = Find<ItemsControl>("StorageDeliveries");
+        var title = Find<TextBlock>("StorageResult");
+        async Task Layout() => await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+
+        static bool HasColor(TextBlock label, string key) => label.Foreground is SolidColorBrush brush
+            && brush.Color == ((SolidColorBrush)label.FindResource(key)).Color;
+
+        try
+        {
+            foreach (var (width, height) in new[] { (900, 580), (1100, 740) })
+            {
+                window.Width = width;
+                window.Height = height;
+                await Layout();
+                click("StorageTab");
+                foreach (var mode in new[] { "Light", "Dark" })
+                {
+                    var prefix = $"console-1g-{width}x{height}-{mode.ToLowerInvariant()}";
+                    theme.SelectedValue = mode;
+                    await Layout();
+                    screenshot(prefix + "-delivery");
+                    if (DesktopTheme.Preference.ToString() != mode || jobs.SelectedItem is not BackupJob selected
+                        || selected.Id != job.Id || !storage.IsVisible || !title.Text.Contains("2 из 3")
+                        || !HasColor(title, "WarningBrush") || deliveries.Items.Count != 3)
+                        throw new InvalidOperationException(prefix + ": потерян выбор задания или общий итог доставки.");
+                    var errors = 0;
+                    for (var index = 0; index < deliveries.Items.Count; index++)
+                    {
+                        var delivery = (StorageDelivery)deliveries.Items[index];
+                        var row = (ContentPresenter)deliveries.ItemContainerGenerator.ContainerFromIndex(index);
+                        var label = (TextBlock)deliveries.ItemTemplate.FindName("DeliveryState", row);
+                        var location = row.TranslatePoint(new Point(), storage);
+                        if (delivery.Tone == StatusTone.Error) errors++;
+                        if (!label.IsVisible || label.ActualHeight < 10 || location.Y < -1
+                            || location.Y + row.ActualHeight > storage.ViewportHeight + 1
+                            || !HasColor(label, delivery.Tone switch
+                            {
+                                StatusTone.Error => "ErrorBrush", StatusTone.Warning => "WarningBrush", _ => "SuccessBrush"
+                            }))
+                            throw new InvalidOperationException($"{prefix}: проверьте строку хранилища {index + 1} и цвет результата.");
+                    }
+                    if (errors != 1) throw new InvalidOperationException(prefix + ": сбой одного хранилища показан неверно.");
+                    click("LogTab");
+                    await Layout();
+                    screenshot(prefix + "-jobs");
+                    if (Find<DataGrid>("RecentEvents").Items.Count == 0 || jobs.ActualHeight < 60)
+                        throw new InvalidOperationException(prefix + ": журнал пуст или скрыта строка задания.");
+                    click("HistoryNavigation");
+                    await Layout();
+                    screenshot(prefix + "-history");
+                    click("CopiesNavigation");
+                    await WaitUntil(() => window.SmokeReady, "Каталог не загрузился при смене темы.");
+                    await Layout();
+                    screenshot(prefix + "-copies");
+                    if (Find<Border>("CopyRail").IsVisible != (width >= 1050)
+                        || !Find<ComboBox>("CopyJobFilter").IsVisible || Find<DataGrid>("Copies").Items.Count != 4)
+                        throw new InvalidOperationException(prefix + ": список копий или выбор задания недоступны.");
+                    click("AgentNavigation");
+                    click("GeneralSettingsButton");
+                    await Layout();
+                    screenshot(prefix + "-settings");
+                    click("JobsNavigation");
+                    click("StorageTab");
+                    await Layout();
+                }
+            }
+        }
+        finally
+        {
+            (window.Width, window.Height, theme.SelectedValue) = original;
+            if (Find<Button>("PropertiesTab").IsVisible) click("PropertiesTab");
+            await Layout();
+        }
+    }
+}

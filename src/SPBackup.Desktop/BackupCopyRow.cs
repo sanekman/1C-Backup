@@ -12,9 +12,9 @@ public sealed record BackupCopyRow(BackupRecord Record, string JobName,
         : (check.Outcome switch { BackupVerificationOutcome.Verified when Record.Backup.FileSnapshot?.IsIncomplete == true => "С пропусками",
                 BackupVerificationOutcome.Verified => "Успех", BackupVerificationOutcome.Failed => "Ошибка", _ => "Отмена" })
             + " · " + check.CheckedUtc.ToLocalTime().ToString("dd.MM HH:mm");
-    public string CheckColor => VerificationUnavailable ? "#92400E" : CurrentCheck?.Outcome switch
-    { BackupVerificationOutcome.Verified when Record.Backup.FileSnapshot?.IsIncomplete == true => "#92400E",
-        BackupVerificationOutcome.Verified => "#166534", BackupVerificationOutcome.Failed => "#B91C1C", _ => "#64748B" };
+    public StatusTone CheckTone => VerificationUnavailable ? StatusTone.Warning : CurrentCheck?.Outcome switch
+    { BackupVerificationOutcome.Verified when Record.Backup.FileSnapshot?.IsIncomplete == true => StatusTone.Warning,
+        BackupVerificationOutcome.Verified => StatusTone.Success, BackupVerificationOutcome.Failed => StatusTone.Error, _ => StatusTone.Neutral };
     public string CheckHelp => VerificationUnavailable ? "Не удалось прочитать сохранённые результаты проверок. Проверить файл можно отдельно."
         : CurrentCheck is not { } check ? "Эту копию ещё не проверяли кнопками проверки целостности."
         : $"Последняя проверка: {check.CheckedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}\n"

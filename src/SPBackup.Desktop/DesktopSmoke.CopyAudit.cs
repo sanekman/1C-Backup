@@ -23,9 +23,10 @@ internal static partial class DesktopSmoke
         var existing = records.Where(record => record.JobId == selected.Id).MaxBy(record => record.CompletedUtc)!;
         async Task Check(string expected)
         {
-            var button = Control<Button>("CheckLatestCopiesButton");
-            if (!button.IsEnabled) throw new InvalidOperationException("Проверка последних копий недоступна.");
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var button = Control<MenuItem>("CheckMenu");
+            var command = Control<MenuItem>("CheckLatestCopiesButton");
+            if (!button.IsVisible || !command.IsEnabled) throw new InvalidOperationException("Проверка последних копий недоступна.");
+            command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await WaitUntil(() => window.SmokeReady, "Проверка последних копий не завершилась.");
             window.UpdateLayout();
             var row = grid.ItemContainerGenerator.ContainerFromItem(selected) as DataGridRow;

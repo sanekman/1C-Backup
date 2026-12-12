@@ -21,6 +21,7 @@ public partial class NotificationsWindow : Window
         store = new(directory);
         queue = new(directory);
         InitializeComponent();
+        ((UIElement)SettingsTab.Content).IsEnabled = Save.IsEnabled = false;
         Closing += (_, e) => e.Cancel = busy;
         Loaded += async (_, _) =>
         {
@@ -32,7 +33,7 @@ public partial class NotificationsWindow : Window
                 var telegram = Channel(NotificationProvider.Telegram); var max = Channel(NotificationProvider.Max);
                 TelegramEnabled.IsChecked = telegram.Enabled; TelegramRecipient.Text = telegram.Recipient;
                 MaxEnabled.IsChecked = max.Enabled; MaxRecipient.Text = max.Recipient; MaxTarget.SelectedIndex = max.MaxUser ? 1 : 0;
-                loaded = true;
+                ((UIElement)SettingsTab.Content).IsEnabled = Save.IsEnabled = loaded = true;
             }
             catch (Exception error) { Result.Text = "Не удалось прочитать настройки оповещений. Сохранение отключено."; Save.IsEnabled = false; DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning, error); }
         };
@@ -58,7 +59,7 @@ public partial class NotificationsWindow : Window
     }
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (busy || !loaded) return; busy = true; Save.IsEnabled = false;
+        if (busy || !loaded) return; busy = true; ((UIElement)SettingsTab.Content).IsEnabled = Save.IsEnabled = false;
         try
         {
             if (TelegramNewBot.IsChecked == true && TelegramToken.Password.Length == 0 ||
@@ -67,15 +68,20 @@ public partial class NotificationsWindow : Window
             var updated = new NotificationSettings { Errors = Errors.IsChecked == true, Warnings = Warnings.IsChecked == true,
                 Success = Success.IsChecked == true, Cancelled = Cancelled.IsChecked == true,
                 Channels = [Read(NotificationProvider.Telegram), Read(NotificationProvider.Max)] };
-            if (updated.Errors != settings.Errors || updated.Warnings != settings.Warnings || updated.Success != settings.Success || updated.Cancelled != settings.Cancelled)
-                updated = updated with { Channels = updated.Channels.Select(c => c with { Id = Guid.NewGuid(), EnabledSinceUtc = DateTimeOffset.UtcNow }).ToArray() };
-            updated.Validate(); foreach (var channel in updated.Channels) SaveToken(channel);
+            updated = updated.ApplyFiltersFrom(settings, DateTimeOffset.UtcNow);
+            updated.Validate();
+            var obsolete = settings.Channels.Where(old => old.Enabled &&
+                !updated.Channels.Any(c => c.Id == old.Id && c.Enabled)).Select(c => c.Provider).ToArray();
+            if (obsolete.Length > 0 && MessageBox.Show(this,
+                $"Ожидающие сообщения для прежних каналов ({string.Join(", ", obsolete)}) будут отменены. Продолжить?",
+                "Изменение канала", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            foreach (var channel in updated.Channels) SaveToken(channel);
             await store.SaveAsync(updated); settings = updated; TelegramToken.Clear(); MaxToken.Clear();
             TelegramNewBot.IsChecked = MaxNewBot.IsChecked = false;
             Result.Text = "Сохранено. Программа и агент применят настройки автоматически.";
         }
         catch (Exception error) { Result.Text = error is InvalidDataException ? error.Message : "Не удалось сохранить настройки или токен. Проверьте доступ к профилю Windows."; DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning, error); }
-        finally { busy = false; Save.IsEnabled = loaded; }
+        finally { busy = false; ((UIElement)SettingsTab.Content).IsEnabled = Save.IsEnabled = loaded; }
     }
     private async void Test_Click(object sender, RoutedEventArgs e)
     {

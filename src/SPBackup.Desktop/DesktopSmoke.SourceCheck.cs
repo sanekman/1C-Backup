@@ -11,7 +11,11 @@ internal static partial class DesktopSmoke
     private static async Task VerifySourceCheckAsync(MainWindow window, Action<string> screenshot)
     {
         T Control<T>(string name) where T : FrameworkElement => (T)window.FindName(name);
-        void Click(string name) => Control<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        void Click(string name)
+        {
+            if (window.FindName(name) is MenuItem item) item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            else Control<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
         Click("JobsNavigation");
         var grid = Control<DataGrid>("Jobs");
         var job = grid.Items.OfType<BackupJob>().First(target => target.Kind == DatabaseKind.OneCFile && target.OneCMethod == OneCBackupMethod.FileArchive);
@@ -45,8 +49,8 @@ internal static partial class DesktopSmoke
         try
         {
             grid.SelectedItem = null;
-            if (Control<Button>("CheckSourceButton").IsEnabled
-                || !(Control<Button>("CheckSourceButton").ToolTip?.ToString()?.Contains("Выберите задание") ?? false))
+            if (Control<MenuItem>("CheckSourceButton").IsEnabled
+                || !(Control<MenuItem>("CheckSourceButton").ToolTip?.ToString()?.Contains("Выберите задание") ?? false))
                 throw new InvalidOperationException("Нет понятной причины недоступности проверки без задания.");
             var other = job with { Id = Guid.NewGuid(), Name = "Другое задание" };
             grid.ItemsSource = new object[] { job, other };
@@ -101,14 +105,14 @@ internal static partial class DesktopSmoke
         await using (var held = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             Click("CheckSourceButton");
-            if (!window.SmokeReady && (Control<Button>("RunButton").IsEnabled || Control<Button>("CheckStorageButton").IsEnabled))
+            if (!window.SmokeReady && (Control<Button>("RunButton").IsEnabled || Control<MenuItem>("CheckStorageButton").IsEnabled))
                 throw new InvalidOperationException("Проверка источника не исключает параллельное копирование.");
             await WaitUntil(() => window.SmokeReady, "Проверка занятого файла базы не завершилась.");
             if (!Control<Expander>("StorageCheckResults").IsExpanded
                 || !Control<TextBox>("StorageCheckDetails").Text.Contains("Закройте сеансы"))
                 throw new InvalidOperationException("Занятый файл не показывает понятную ошибку источника.");
             window.UpdateLayout();
-            var button = Control<Button>("CheckSourceButton");
+            var button = Control<MenuItem>("CheckMenu");
             var bounds = button.TransformToAncestor(window).TransformBounds(new Rect(0, 0, button.ActualWidth, button.ActualHeight));
             if (!button.IsVisible || bounds.Bottom > window.ActualHeight - 10 || bounds.Left < 0 || bounds.Right > window.ActualWidth)
                 throw new InvalidOperationException("Проверка источника недоступна в компактном окне.");

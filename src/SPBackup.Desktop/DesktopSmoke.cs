@@ -245,7 +245,6 @@ internal static partial class DesktopSmoke
             window.SmokeMode = true;
             if (!window.IsVisible || !window.ShowInTaskbar)
                 throw new InvalidOperationException("Окно не вернулось из трея.");
-            await CheckJobActionLayoutAsync(window);
             Screenshot("first-start");
             VerifyAutomationOverview(window, name => Screenshot(name));
             await window.SmokeVerifyCrashProgressAsync();
@@ -531,6 +530,7 @@ internal static partial class DesktopSmoke
             await WaitUntil(() => Control<DataGrid>("Jobs").Items.Count == 1 && Control<Button>("RunButton").IsEnabled, "Расписание не сохранено.");
             if (!Control<WrapPanel>("JobActions").IsVisible || Control<Button>("FirstCopyGuideButton").Visibility != Visibility.Collapsed)
                 throw new InvalidOperationException("После создания задания действия копирования не появились или осталась стартовая подсказка.");
+            await CheckJobActionLayoutAsync(window);
             VerifyFirstRunGuide(window, (name, target) => Screenshot(name, target));
             var configured = (BackupJob)Control<DataGrid>("Jobs").Items[0];
             if (configured.CatchUpWithinMinutes != 15) throw new InvalidOperationException("Срок опоздания не сохранён.");
@@ -582,9 +582,9 @@ internal static partial class DesktopSmoke
             RevealWindowScheduler("StartScheduleButton"); Click("StartScheduleButton"); Click("JobsNavigation");
             try
             {
-                await WaitUntil(() => Control<Button>("StopScheduleButton").IsEnabled && Control<Button>("CheckStorageButton").IsEnabled,
+                await WaitUntil(() => Control<Button>("StopScheduleButton").IsEnabled && Control<MenuItem>("CheckStorageButton").IsEnabled,
                     "Планировщик в окне блокирует безопасную проверку хранилищ.");
-                if (Control<Button>("CheckSourceButton").IsEnabled || Control<Button>("CheckLatestCopiesButton").IsEnabled)
+                if (Control<MenuItem>("CheckSourceButton").IsEnabled || Control<MenuItem>("CheckLatestCopiesButton").IsEnabled)
                     throw new InvalidOperationException("Новая доступность проверки хранилищ ошибочно включила другие операции.");
                 Click("CheckStorageButton");
                 await WaitUntil(() => window.SmokeReady && Control<Expander>("StorageCheckResults").Header.ToString()!.Contains("доступны (окно)"),
@@ -809,6 +809,7 @@ internal static partial class DesktopSmoke
             await WaitUntil(() => Control<ScrollViewer>("JobActionsScroll").VerticalOffset < 1,
                 "После возврата из истории сводка доставки осталась за прокруткой.");
             Screenshot("jobs-compact-partial-delivery");
+            await VerifyConsoleAsync(window, Click, name => Screenshot(name));
             window.Width = originalJobsWidth;
             window.Height = originalJobsHeight;
             window.UpdateLayout();
@@ -1016,6 +1017,22 @@ internal static partial class DesktopSmoke
             var persistedCopiesBeforeGuidance = JsonSerializer.Serialize(await guidanceCatalog.ReadAsync());
             var visibleCopiesBeforeGuidance = Control<DataGrid>("Copies").Items.Count;
             var partialRun = (await historyBeforeNavigation.ReadAsync()).First(run => run.Status == BackupRunStatus.PartiallySucceeded);
+            var historyGrid = Control<DataGrid>("RunHistory");
+            var period = Control<ComboBox>("HistoryPeriod");
+            var localNoon = new DateTimeOffset(DateTime.Today.AddHours(12));
+            historyGrid.ItemsSource = new[]
+            {
+                partialRun with { StartedUtc = localNoon },
+                partialRun with { StartedUtc = localNoon.AddDays(-6) },
+                partialRun with { StartedUtc = localNoon.AddDays(-7) },
+                successfulRun with { StartedUtc = localNoon }
+            };
+            Control<ComboBox>("HistoryStatusFilter").SelectedIndex = 1;
+            period.SelectedIndex = 2;
+            if (historyGrid.Items.Count != 2) throw new InvalidOperationException("История не учитывает семь местных дат вместе с фильтром проблем.");
+            period.SelectedIndex = 1;
+            if (historyGrid.Items.Count != 1) throw new InvalidOperationException("История за сегодня включает другие даты.");
+            period.SelectedIndex = Control<ComboBox>("HistoryStatusFilter").SelectedIndex = 0;
             foreach (var (sample, phrase) in new[]
             {
                 (partialRun, "новую копию для всех хранилищ"),
@@ -1097,7 +1114,7 @@ internal static partial class DesktopSmoke
         options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
         await File.WriteAllTextAsync(Path.Combine(directory, "fixture.json"), JsonSerializer.Serialize(observation, options));
         var settings = await new AgentSettingsStore(Path.Combine(DesktopPaths.DataDirectory, "agent.json")).LoadAsync();
-        var monitorWindow = new ExternalMonitoringWindow(settings) { Owner = owner };
+        var monitorWindow = new ExternalMonitoringWindow(settings) { Owner = owner, ConfirmMonitorDiscard = () => true };
         monitorWindow.Show();
         try
         {
@@ -1120,10 +1137,23 @@ internal static partial class DesktopSmoke
             await WaitUntil(() => monitorWindow.SmokeReady, "Повторная проверка SQL не завершилась.");
             if (Control<DataGrid>("Reports").Items.Count != 1)
                 throw new InvalidOperationException("Мониторинг дублирует внешний отчёт.");
+            var originalName = Control<TextBox>("MonitorName").Text;
+            Control<TextBox>("MonitorName").Text = "Черновик";
+            var prompts = 0;
+            monitorWindow.ConfirmMonitorDiscard = () => { prompts++; return false; };
+            Click("CollectMonitorButton");
+            if (!Control<TextBlock>("Status").Text.Contains("сохраните изменения"))
+                throw new InvalidOperationException("Опрос запущен с несохранёнными изменениями.");
+            Click("NewMonitorButton");
+            monitorWindow.Close();
+            if (!monitorWindow.IsVisible || prompts != 2 || Control<TextBox>("MonitorName").Text != "Черновик")
+                throw new InvalidOperationException("Окно наблюдения не сохранило черновик.");
+            monitorWindow.ConfirmMonitorDiscard = () => true;
+            Control<TextBox>("MonitorName").Text = originalName;
             await VerifyMonitoringFiltersAsync(monitorWindow, settings, observation, screenshot);
             await VerifySqlMonitorCredentialsAsync(monitorWindow, screenshot);
         }
-        finally { monitorWindow.Close(); }
+        finally { monitorWindow.ConfirmMonitorDiscard = () => true; monitorWindow.Close(); }
         await VerifyObservationTasksAsync(owner, screenshot);
     }
 }

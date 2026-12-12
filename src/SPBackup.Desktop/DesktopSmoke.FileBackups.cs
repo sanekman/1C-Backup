@@ -14,6 +14,14 @@ internal static partial class DesktopSmoke
         void Click(string name)
         {
             window.UpdateLayout();
+            if (window.FindName(name) is MenuItem item)
+            {
+                if (!item.IsEnabled || !Control<MenuItem>("CheckMenu").IsVisible)
+                    throw new InvalidOperationException("Команда проверки недоступна: " + name);
+                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                window.UpdateLayout();
+                return;
+            }
             var button = Control<Button>(name);
             if (!button.IsEnabled || !button.IsVisible) throw new InvalidOperationException("Кнопка недоступна: " + name);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -96,7 +104,7 @@ internal static partial class DesktopSmoke
             {
                 await WaitUntil(() => window.SmokeBackgroundManualReady
                     && Control<Button>("RunButton").IsEnabled, "Фоновый агент блокирует ручное задание без расписания.");
-                await WaitUntil(() => window.SmokeBackgroundStorageReady && Control<Button>("CheckStorageButton").IsEnabled,
+                await WaitUntil(() => window.SmokeBackgroundStorageReady && Control<MenuItem>("CheckStorageButton").IsEnabled,
                     "Работающий агент не принимает проверку хранилищ.");
                 var beforeProbeHistory = await history.ReadAsync(); var beforeProbeCatalog = await catalog.ReadAsync();
                 Click("CheckStorageButton");
@@ -121,7 +129,7 @@ internal static partial class DesktopSmoke
             finally { stopHost.Cancel(); await host.WaitAsync(TimeSpan.FromSeconds(10)); }
         }
         await WaitUntil(() => !window.SmokeBackgroundManualReady && !window.SmokeBackgroundStorageReady
-            && Control<Button>("CheckStorageButton").IsEnabled && Control<Button>("RunButton").IsEnabled,
+            && Control<MenuItem>("CheckStorageButton").IsEnabled && Control<Button>("RunButton").IsEnabled,
             "Окно не подтвердило остановку агента и готовность локального исполнителя.");
         var first = (await catalog.ReadAsync()).Single(record => record.JobId == job.Id);
         if (first.Backup.FileSnapshot?.IsFull != true) throw new InvalidOperationException("Первая копия не полная.");
@@ -209,7 +217,11 @@ internal static partial class DesktopSmoke
         };
         window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
         {
-            var restore = (Button)dialog.FindName("RestoreButton");
+            if (!Control<Button>("RecoveryKitsButton").IsVisible ||
+                !((Button)dialog.FindName("ChooseFilesButton")).IsVisible ||
+                File.ReadAllText(Path.Combine(DesktopPaths.DataDirectory, "desktop-restore-view.txt")) != "classic")
+                throw new InvalidOperationException("После обновления скрыты комплекты, выбор файлов или изменена старая настройка.");
+            var restore = (Button)dialog.FindName("ReviewButton");
             if (restore.IsEnabled || !((TextBlock)dialog.FindName("ChainStatus")).Text.Contains("(2)")
                 || !((TextBlock)dialog.FindName("PasswordHint")).Text.Contains("не требуется"))
                 throw new InvalidOperationException("Окно восстановления не показывает состояние цепочки или требует лишний пароль.");
@@ -231,7 +243,7 @@ internal static partial class DesktopSmoke
                 selectionInspected = true;
                 selection.DialogResult = false;
                 dialog.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,
-                    () => restore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+                    () => ReviewAndRestore(dialog));
             });
             ((Button)dialog.FindName("ChooseFilesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         });
@@ -306,7 +318,7 @@ internal static partial class DesktopSmoke
         await WaitUntil(() => window.SmokeReady, "Ручная проверка неполной копии не завершилась.");
         var checkedPartial = Control<DataGrid>("Copies").Items.OfType<BackupCopyRow>().Single(row => row.Record.Id == partial.Id);
         if (!Control<TextBlock>("CopyVerificationStatus").Text.Contains(BackupCopyRow.IncompleteWarning)
-            || !checkedPartial.CheckSummary.StartsWith("С пропусками") || checkedPartial.CheckColor != "#92400E"
+            || !checkedPartial.CheckSummary.StartsWith("С пропусками") || checkedPartial.CheckTone != StatusTone.Warning
             || !checkedPartial.CheckHelp.Contains(BackupCopyRow.IncompleteWarning))
             throw new InvalidOperationException("Проверка целостности показала неполную копию как полную.");
         var partialParent = Path.Combine(fixture, "partial-restores"); Directory.CreateDirectory(partialParent);
@@ -323,5 +335,43 @@ internal static partial class DesktopSmoke
         if (Environment.GetEnvironmentVariable("SPBACKUP_TEST_CREATE_RECOVERY") is { Length: > 0 } recoveryFixture)
             await VerifySplitRestoreAndExportAsync(window, catalog, recoveryFixture, screenshotDialog);
         window.Width = 1100; window.Height = 740;
+        Click("JobsNavigation");
+        var jobsGrid = Control<DataGrid>("Jobs");
+        jobsGrid.SelectedItem = jobsGrid.Items.OfType<BackupJob>().Single(item => item.Id == job.Id);
+        var ownerHandle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        var archiveAction = Control<MenuItem>("DeleteButton");
+        var catalogBefore = JsonSerializer.Serialize(await catalog.ReadAsync());
+        foreach (var accept in new[] { false, true })
+        {
+            RequireRecovery(archiveAction.IsEnabled, "Архивирование недоступно для локального задания.");
+            var answer = AnswerRecoveryConfirmationAsync(ownerHandle, "Архивирование задания", accept, job.Name, "копии сохранятся");
+            archiveAction.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await answer;
+            await WaitUntil(() => window.SmokeReady, "Архивирование не завершилось.");
+            RequireRecovery((await store.LoadAsync()).Any(item => item.Id == job.Id) != accept,
+                "Отмена или подтверждение архивирования не отражены в активных заданиях.");
+        }
+        var archived = await new JobStore(Path.Combine(DesktopPaths.DataDirectory, "archive", "jobs.json")).LoadAsync();
+        RequireRecovery(archived.Single(item => item.Id == job.Id).Enabled == false,
+            "В архив попало включённое расписание.");
+        Click("CopiesNavigation");
+        await WaitUntil(() => window.SmokeReady, "Копии после архивирования не загрузились.");
+        Click("ResetCopyFiltersButton");
+        Control<ComboBox>("CopyJobFilter").SelectedValue = job.Id;
+        var copiesGrid = Control<DataGrid>("Copies");
+        var archivedPoint = copiesGrid.Items.OfType<BackupCopyRow>().Single(item => item.Record.Id == partial.Id);
+        copiesGrid.SelectedItem = archivedPoint;
+        window.UpdateLayout();
+        RequireRecovery(archivedPoint.JobName.Contains("(архив)") && Control<Button>("RestoreFilesButton").IsEnabled
+            && Control<ListBox>("CopyBrowser").SelectedItem == Control<ComboBox>("CopyJobFilter").SelectedItem,
+            "Архив задания потерял привязку к копии или восстановление.");
+        var archivedParent = Directory.CreateDirectory(Path.Combine(fixture, "archived-restores")).FullName;
+        await window.RestoreSelectedFilesAsync(archivedParent);
+        var archivedFolder = Directory.GetDirectories(archivedParent).Single();
+        RequireRecovery(await File.ReadAllTextAsync(Path.Combine(archivedFolder, "stable.txt")) == "unchanged"
+            && catalogBefore == JsonSerializer.Serialize(await catalog.ReadAsync()),
+            "Архивирование изменило каталог или нарушило восстановление.");
+        screenshot("files-archived-restored");
+        Click("ResetCopyFiltersButton");
     }
 }

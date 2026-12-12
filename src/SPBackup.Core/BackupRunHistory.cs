@@ -115,12 +115,29 @@ public sealed class BackupRunHistory(string path)
         try
         {
             var runs = await ReadCoreAsync(cancellationToken);
-            if (!runs.Any(run => run.Status == BackupRunStatus.Running)) return;
+            var changed = false;
             var interrupted = new List<BackupRun>();
             for (var index = 0; index < runs.Count; index++)
             {
                 var run = runs[index];
+                // Only retry missing receipts, never re-register already recovered (possibly rotated) points.
+                if (run.Status == BackupRunStatus.Interrupted && reconcile is not null
+                    && run.Destinations is { Count: > 0 } prior && prior.Any(d => d.Record is null))
+                {
+                    var retry = await reconcile(run, cancellationToken);
+                    if (retry.Count == prior.Count && retry.Where((d, i) => prior[i].Record is null && d.Record is not null).Any())
+                    {
+                        runs[index] = run with
+                        {
+                            Destinations = retry,
+                            Backup = run.Backup ?? retry.First(d => d.Record is not null).Record!.Backup
+                        };
+                        changed = true;
+                    }
+                    continue;
+                }
                 if (run.Status != BackupRunStatus.Running) continue;
+                changed = true;
                 DiagnosticLog.Current.Write(DiagnosticEvent.RunInterrupted, DiagnosticLevel.Warning, jobId: run.JobId, runId: run.RunId);
                 var recovered = reconcile is null ? [] : await reconcile(run, cancellationToken);
                 var finished = DateTimeOffset.UtcNow;
@@ -135,8 +152,8 @@ public sealed class BackupRunHistory(string path)
                 };
                 interrupted.Add(runs[index]);
             }
-            await file.WriteAsync(runs, cancellationToken);
-            await BackupNotificationQueue.CaptureAsync(path, interrupted, cancellationToken);
+            if (changed) await file.WriteAsync(runs, cancellationToken);
+            if (interrupted.Count > 0) await BackupNotificationQueue.CaptureAsync(path, interrupted, cancellationToken);
         }
         finally { gate.Release(); }
     }

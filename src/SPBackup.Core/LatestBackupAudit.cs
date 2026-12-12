@@ -11,20 +11,29 @@ public sealed record BackupAuditReport(IReadOnlyList<BackupAuditResult> Destinat
 /// <summary>Reads the newest registered copy per current destination. Never creates backups or applies retention.</summary>
 public sealed class LatestBackupAudit(IBackupStorage storage, BackupCatalog catalog)
 {
-    public async Task<BackupAuditReport> CheckAsync(BackupJob job, CancellationToken cancellationToken = default)
+    public static IReadOnlyList<BackupRecord> CurrentPoints(BackupJob job, IEnumerable<BackupRecord> catalog)
     {
-        var errors = job.Validate();
-        if (errors.Count > 0) throw new InvalidDataException(string.Join(" ", errors));
-        var records = (await catalog.ReadAsync(cancellationToken)).Where(record => record.JobId == job.Id).ToArray();
+        var records = catalog.Where(record => record.JobId == job.Id).ToArray();
         var pathSource = job.Kind == DatabaseKind.FilesAndFolders ? Path.GetFullPath(job.Source) : null;
         var fileIdentity = pathSource is null || Directory.Exists(pathSource) ? null : FileBackupManifest.IdentifySource(pathSource, isFile: true);
         var directoryIdentity = pathSource is null || File.Exists(pathSource) ? null : FileBackupManifest.IdentifySource(pathSource, isFile: false);
         var destinations = job.StorageJobs;
         var identities = destinations.Select(StorageAddress.Identity).ToHashSet(StringComparer.Ordinal);
-        var ordered = BackupPointOrder.NewestFirst(records.Where(record => identities.Contains(record.StorageIdentity)
+        var database = BackupRecord.IdentifyDatabase(job);
+        return BackupPointOrder.NewestFirst(records.Where(record => identities.Contains(record.StorageIdentity)
+            && (job.IsFileSnapshot || record.DatabaseIdentity == database)
             && (record.Backup.FileSnapshot is not null) == job.IsFileSnapshot
             && (pathSource is null || record.Backup.FileSnapshot is { } snapshot
                 && (snapshot.SourceIdentity == fileIdentity || snapshot.SourceIdentity == directoryIdentity))), records).ToArray();
+    }
+
+    public async Task<BackupAuditReport> CheckAsync(BackupJob job, CancellationToken cancellationToken = default)
+    {
+        var errors = job.Validate();
+        if (errors.Count > 0) throw new InvalidDataException(string.Join(" ", errors));
+        var records = (await catalog.ReadAsync(cancellationToken)).Where(record => record.JobId == job.Id).ToArray();
+        var destinations = job.StorageJobs;
+        var ordered = CurrentPoints(job, records);
         var latest = ordered.FirstOrDefault()?.Backup.FileSnapshot;
         var results = new List<BackupAuditResult>();
         var cancelled = false;
@@ -42,7 +51,7 @@ public sealed class LatestBackupAudit(IBackupStorage storage, BackupCatalog cata
             }
             if (record is null)
             {
-                results.Add(new(destination, BackupAuditStatus.Missing, null, pathSource is null ? "В этом хранилище нет зарегистрированной копии задания."
+                results.Add(new(destination, BackupAuditStatus.Missing, null, job.Kind == DatabaseKind.WebDav ? "В этом хранилище нет зарегистрированной копии задания."
                     : "Для текущего источника ещё нет копии в этом хранилище."));
                 continue;
             }

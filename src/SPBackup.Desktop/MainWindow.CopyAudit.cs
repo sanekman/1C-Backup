@@ -9,6 +9,7 @@ public partial class MainWindow
     private async void CheckLatestCopies_Click(object sender, RoutedEventArgs e)
     {
         if (!CheckLatestCopiesButton.IsEnabled || Jobs.SelectedItem is not BackupJob job) return;
+        ShowConsolePane(PropertiesTab);
         using var lease = AcquireEngineOrReport();
         if (lease is null) return;
         using var cancellation = new CancellationTokenSource();

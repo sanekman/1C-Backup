@@ -23,6 +23,25 @@ public partial class ExternalMonitoringWindow : Window
     private bool ready;
     private readonly CancellationTokenSource lifetime = new();
     private bool busy;
+    private object? savedDraft;
+    private bool restoringSelection;
+    internal Func<bool>? ConfirmMonitorDiscard { get; set; }
+
+    private object MonitorDraft() => new
+    {
+        Name = MonitorName.Text, Kind = SourceKind.SelectedValue, Server = SqlServer.Text,
+        Authentication = SqlAuthentication.SelectedValue, sqlCredentialKey,
+        Trust = SqlTrustServerCertificate.IsChecked, Unencrypted = SqlAllowUnencrypted.IsChecked,
+        SourceDatabase = Database.Text, Period = Days.Text, Directory = ReportDirectory.Text,
+        CheckAge = FreshnessEnabled.IsChecked, Age = FreshnessHours.Text,
+        Enabled = MonitorEnabled.IsChecked, Interval = PollInterval.Text
+    };
+
+    private bool DraftChanged => ready && !Equals(savedDraft, MonitorDraft());
+    private bool CanDiscardMonitor() => !DraftChanged || (ConfirmMonitorDiscard?.Invoke() ??
+        MessageBox.Show(this, "Отменить несохранённые изменения в задании наблюдения?",
+            "Наблюдение SQL", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
+
     private bool deliveryConnected;
     private readonly HashSet<Guid> sentReports = [];
     private readonly HashSet<Guid> declinedReports = [];
@@ -69,6 +88,7 @@ public partial class ExternalMonitoringWindow : Window
                 if (createNew) ClearMonitorEditor();
                 WorkspaceTabs.SelectedItem = monitors.Count == 0 || (taskMode && !collect) ? SourceSettings : HistoryTab;
                 await RefreshAsync();
+                savedDraft = MonitorDraft();
                 ready = true; Editor.IsEnabled = true;
                 UpdateMonitorControls();
                 Status.Text = "Фоновый агент опрашивает включённые источники автоматически. Для ручной проверки остановите агент.";
@@ -80,7 +100,7 @@ public partial class ExternalMonitoringWindow : Window
         };
         Closing += (_, e) =>
         {
-            if (!busy) return;
+            if (!busy) { e.Cancel = !CanDiscardMonitor(); return; }
             e.Cancel = true; lifetime.Cancel();
             Status.Text = "Останавливается проверка. Дождитесь завершения перед закрытием окна.";
         };
@@ -139,7 +159,14 @@ public partial class ExternalMonitoringWindow : Window
 
     private void Source_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (DeleteMonitorButton is null) return;
+        if (DeleteMonitorButton is null || restoringSelection) return;
+        if (!busy && !CanDiscardMonitor())
+        {
+            restoringSelection = true;
+            try { Sources.SelectedItem = e.RemovedItems.Count == 0 ? null : e.RemovedItems[0]; }
+            finally { restoringSelection = false; }
+            return;
+        }
         UpdateMonitorControls();
         if (SelectedMonitor is not { } monitor) return;
         editingId = monitor.Id; MonitorName.Text = monitor.Name; SourceKind.SelectedValue = monitor.Kind;
@@ -157,12 +184,13 @@ public partial class ExternalMonitoringWindow : Window
         Days.Text = monitor.LookbackDays.ToString(); ReportDirectory.Text = monitor.ReportDirectory;
         FreshnessEnabled.IsChecked = monitor.MaximumBackupAgeHours is not null; FreshnessHours.Text = (monitor.MaximumBackupAgeHours ?? 26).ToString();
         MonitorEnabled.IsChecked = monitor.Enabled; PollInterval.Text = monitor.PollIntervalSeconds.ToString();
+        savedDraft = MonitorDraft();
         _ = RefreshSafelyAsync(preserveStatus: true);
     }
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
-        if (!ready || busy) return;
+        if (!ready || busy || !CanDiscardMonitor()) return;
         WorkspaceTabs.SelectedItem = SourceSettings;
         ReportDetailsPanel.IsExpanded = PollStatusesPanel.IsExpanded = false;
         ClearMonitorEditor();
@@ -171,7 +199,10 @@ public partial class ExternalMonitoringWindow : Window
 
     private void ClearMonitorEditor()
     {
-        editingId = null; Sources.SelectedItem = null; MonitorName.Clear(); SqlServer.Clear(); Database.Clear();
+        restoringSelection = true;
+        try { Sources.SelectedItem = null; }
+        finally { restoringSelection = false; }
+        editingId = null; MonitorName.Clear(); SqlServer.Clear(); Database.Clear();
         SqlTrustServerCertificate.IsChecked = false;
         SqlAllowUnencrypted.IsChecked = false;
         sqlCredentialKey = null; sqlCredentialServer = null;
@@ -179,6 +210,8 @@ public partial class ExternalMonitoringWindow : Window
         ReportDirectory.Clear(); Days.Text = "30";
         FreshnessEnabled.IsChecked = false; FreshnessHours.Text = "26";
         MonitorEnabled.IsChecked = true; PollInterval.Text = "60";
+        savedDraft = MonitorDraft();
+        UpdateMonitorControls();
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -214,6 +247,7 @@ public partial class ExternalMonitoringWindow : Window
                 await new WindowsSqlServerCredentialStore().ExportForServiceAsync(key, lifetime.Token);
             await store.SaveAsync(updated, lifetime.Token);
             monitors = updated; BindMonitorSources(monitor.Id);
+            savedDraft = MonitorDraft();
             UpdateReportSourceChoices();
             if (taskMode) SelectTaskReports(monitor.Id);
             ApplyReportFilter();
@@ -236,6 +270,13 @@ public partial class ExternalMonitoringWindow : Window
         {
             WorkspaceTabs.SelectedItem = SourceSettings;
             Status.Text = "Параметры сертификата или шифрования изменены. Нажмите «Сохранить задание», затем «Прочитать журнал копий».";
+            SaveMonitorButton.Focus();
+            return;
+        }
+        if (DraftChanged)
+        {
+            WorkspaceTabs.SelectedItem = SourceSettings;
+            Status.Text = "Сначала сохраните изменения в задании наблюдения. Опрос использует сохранённые параметры.";
             SaveMonitorButton.Focus();
             return;
         }
@@ -299,6 +340,7 @@ public partial class ExternalMonitoringWindow : Window
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (!ready || busy || SelectedMonitor is not { } monitor) return;
+        if (!CanDiscardMonitor()) return;
         if (MessageBox.Show(this, $"Удалить источник «{monitor.Name}»? Сохранённые наблюдения и внешние файлы резервных копий останутся.",
             "Удаление источника", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         busy = true; Editor.IsEnabled = false;

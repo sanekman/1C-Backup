@@ -25,8 +25,15 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
             var archivePath = Path.Combine(work, "point.zip");
             var manifest = await ReadArchiveAsync(plan, selected, job, archivePath, password, cancellationToken);
             var skipped = (manifest.SkippedPaths ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            return manifest.Directories.Select(path => new FileRestoreItem(path, true, false))
-                .Concat(manifest.Files.Select(file => new FileRestoreItem(file.Path, false, skipped.Contains(file.Path))))
+            bool WasSkipped(string path)
+            {
+                if (skipped.Contains(path)) return true;
+                for (var at = path.LastIndexOf('/'); at > 0; at = path.LastIndexOf('/', at - 1))
+                    if (skipped.Contains(path[..at])) return true;
+                return false;
+            }
+            return manifest.Directories.Select(path => new FileRestoreItem(path, true, WasSkipped(path)))
+                .Concat(manifest.Files.Select(file => new FileRestoreItem(file.Path, false, WasSkipped(file.Path))))
                 .OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         }
         finally { Directory.Delete(work, recursive: true); }
@@ -151,7 +158,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
             reporter.Report(FileRestorePhase.Completed, chain.Count, chain.Count, 1, 1, true);
             DiagnosticLog.Current.Write(DiagnosticEvent.FileRestoreCompleted, jobId: job.Id, sourceKind: job.Kind, values: new(Count: filesToVerify.Length, Code: chain.Count));
             return new(result, filesToVerify.Length, chain.Count, final.SnapshotId)
-                { SkippedPaths = selection is null ? final.SkippedPaths : final.SkippedPaths?.Where(Included).ToArray() };
+                { SkippedPaths = selection is null ? final.SkippedPaths : final.SkippedPaths?.Where(path => Included(path) || ancestors.Contains(path)).ToArray() };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         { DiagnosticLog.Current.Write(DiagnosticEvent.FileRestoreCancelled, jobId: job.Id); throw; }

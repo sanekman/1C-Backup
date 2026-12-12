@@ -33,7 +33,7 @@
     </Grid>
     <WrapPanel Margin="0,8,0,0"><Button Content="Тест из приложения" Tag="Max" Click="Test_Click"/><Button Content="Тест через агент" Margin="8,0,0,0" Tag="Max" Click="TestInAgent_Click" ToolTip="Использует сохранённый канал и данные входа фонового процесса."/><Button Content="Как подключить" Margin="8,0,0,0" Tag="Max" Click="Help_Click"/></WrapPanel>
    </StackPanel></GroupBox>
-   <TextBlock Text="Токены скрыты и сохраняются в защищённом хранилище Windows. Пустое поле сохраняет прежний токен. После включения отправляются только новые результаты. Сообщения содержат имя задания, компьютер, результат и время; пути и текст ошибок не отправляются." TextWrapping="Wrap" Margin="0,10,0,0"/>
+   <TextBlock Text="Токены скрыты и сохраняются в защищённом хранилище Windows. Пустое поле сохраняет прежний токен. Фильтры действуют на новые результаты. Уже поставленные в очередь сообщения сохраняются. Сообщения содержат имя задания, компьютер, результат и время; пути и текст ошибок не отправляются." TextWrapping="Wrap" Margin="0,10,0,0"/>
   </StackPanel></ScrollViewer>
    </TabItem>
    <TabItem x:Name="QueueTab" Header="Очередь">
@@ -42,6 +42,8 @@
       <Button x:Name="RefreshQueue" Content="Обновить" Click="RefreshQueue_Click" Margin="0,0,8,0"/>
       <Button x:Name="RetryDelivery" Content="Повторить" IsEnabled="False" Click="RetryDelivery_Click" Margin="0,0,8,0"/>
       <Button x:Name="CancelDelivery" Content="Отменить доставку" IsEnabled="False" Click="CancelDelivery_Click"/>
+      <Button x:Name="PreviousPage" Click="Page_Click" Content="Назад" Margin="8,0,0,0" IsEnabled="False"/>
+      <Button x:Name="NextPage" Click="Page_Click" Content="Далее" Margin="8,0,0,0" IsEnabled="False"/>
      </WrapPanel>
      <TextBlock x:Name="QueueCount" DockPanel.Dock="Top" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,0,0,6"/>
      <TextBlock x:Name="QueueDetail" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,8,0,0"/>
@@ -52,7 +54,7 @@
        <DataGridTextColumn Header="ID запуска" Binding="{Binding Run}" Width="90"/>
        <DataGridTextColumn Header="Состояние" Binding="{Binding State}" Width="*" MinWidth="148"/>
        <DataGridTextColumn Header="Попытки" Binding="{Binding Entry.Attempts}" Width="70"/>
-       <DataGridTextColumn Header="Время состояния" Binding="{Binding Timestamp}" Width="148"/>
+       <DataGridTextColumn Header="Время" Binding="{Binding Timestamp}" Width="206"/>
       </DataGrid.Columns>
      </DataGrid>
     </DockPanel>

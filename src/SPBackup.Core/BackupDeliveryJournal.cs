@@ -44,11 +44,18 @@ internal static class BackupDeliveryJournal
 
         var results = new List<DestinationResult>();
         var targets = job.StorageJobs;
+        var prior = run.Status == BackupRunStatus.Interrupted ? run.Destinations : null;
+        if (prior is not null && prior.Count != targets.Count) return [];
         for (var index = 0; index < targets.Count; index++)
         {
             var target = targets[index];
             var description = new BackupDestination { StorageKind = target.StorageKind,
                 DestinationDirectory = target.DestinationDirectory, Ftp = target.Ftp, GoogleDrive = target.GoogleDrive, KeepLast = target.KeepLast }.Description;
+            if (prior is not null)
+            {
+                if (prior[index].Destination != description) return [];
+                if (prior[index].Record is not null) { results.Add(prior[index]); continue; }
+            }
             BackupRecord? record = null;
             try
             {
