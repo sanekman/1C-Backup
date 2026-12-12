@@ -147,7 +147,7 @@
            <MenuItem x:Name="ImportJobSettingsMenuItem" Header="Загрузить настройки из файла…" Click="ImportJobSettings_Click" IsEnabled="False" />
           </MenuItem>
          </Menu>
-         <Button x:Name="JobScheduleButton" Content="Включить расписание" Click="ToggleJobSchedule_Click" IsEnabled="False" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
+         <Button x:Name="JobScheduleButton" Visibility="Collapsed" Click="ToggleJobSchedule_Click" IsEnabled="False" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
          <Button x:Name="NewJobButton" Content="+ Новое задание" Foreground="{DynamicResource LinkBrush}" Click="New_Click" IsEnabled="False" />
          <Button x:Name="NewTaskOptionsButton" Content="▾" Click="NewTaskOptions_Click" IsEnabled="False" Margin="2,0,0,0" Padding="8,6" ToolTip="Выбрать тип задания: резервное копирование или наблюдение SQL" AutomationProperties.Name="Выбрать тип нового задания">
           <Button.ContextMenu><ContextMenu>
@@ -214,7 +214,11 @@
            <ItemsControl.ItemTemplate><DataTemplate>
             <Grid MinHeight="21">
              <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="160"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-             <TextBlock Text="{Binding Destination}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Destination}" VerticalAlignment="Center"/>
+             <TextBlock x:Name="DeliveryDestination" Text="{Binding DestinationLabel}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTipService.ShowDuration="30000">
+              <TextBlock.ToolTip>
+               <TextBlock Text="{Binding Destination}" TextWrapping="Wrap" MaxWidth="480" />
+              </TextBlock.ToolTip>
+             </TextBlock>
              <TextBlock x:Name="DeliveryState" Grid.Column="1" Text="{Binding Result}" Tag="{Binding Tone}" Style="{StaticResource StatusLabel}" VerticalAlignment="Center"/>
              <TextBlock Grid.Column="2" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
               <TextBlock.ToolTip><ToolTip MaxWidth="520"><TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/></ToolTip></TextBlock.ToolTip>
@@ -542,7 +546,14 @@
    </StackPanel>
    <Expander x:Name="AdditionalStorageOptions" Header="Копировать также в другие хранилища (0)" Margin="0,8,0,0"><StackPanel Margin="0,8,0,0">
     <TextBlock Text="Один готовый файл отправляется во все хранилища — до трёх одновременно. Для каждого можно задать своё количество копий; ошибка доставки не останавливает остальные." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" />
-    <ListBox x:Name="AdditionalStorageList" DisplayMemberPath="Description" MaxHeight="120" Margin="0,0,0,8" SelectionChanged="AdditionalStorage_Changed" />
+    <ListBox x:Name="AdditionalStorageList" MaxHeight="120" Margin="0,0,0,8" SelectionChanged="AdditionalStorage_Changed"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" TextSearch.TextPath="Description">
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,2" />
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
     <WrapPanel><Button x:Name="AddStorageButton" Content="+ Добавить хранилище" Click="AddStorage_Click" /><Button x:Name="EditStorageButton" Content="Изменить" Click="EditStorage_Click" IsEnabled="False" Margin="8,0,0,0" /><Button x:Name="RemoveStorageButton" Content="Убрать" Click="RemoveStorage_Click" IsEnabled="False" Margin="8,0,0,0" /></WrapPanel>
     <TextBlock Text="Изменения вступят в силу после сохранения задания. Удаление хранилища из списка не удаляет сохранённые файлы." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
    </StackPanel></Expander>
@@ -687,11 +698,30 @@
     </Border>
    <DataGrid x:Name="RunHistory" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="RunHistory_SelectionChanged">
     <DataGrid.Columns>
-     <DataGridTextColumn Header="Начало" Binding="{Binding StartedUtc, Converter={StaticResource LocalTimeConverter}}" Width="145" />
-     <DataGridTextColumn Header="Задание" Binding="{Binding JobName}" Width="170" />
+     <DataGridTextColumn Header="Начало" Binding="{Binding StartedUtc, Converter={StaticResource LocalTimeConverter}, ConverterParameter=Seconds}" Width="145" />
+     <DataGridTextColumn Header="Задание" Binding="{Binding JobName}" Width="170">
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding JobName}" />
+       </Style>
+      </DataGridTextColumn.ElementStyle>
+     </DataGridTextColumn>
      <DataGridTextColumn Header="Результат" Binding="{Binding StatusDescription}" Width="115" />
      <DataGridTextColumn Header="Доставка" Binding="{Binding Converter={StaticResource RunDeliveryConverter}}" Width="*" MinWidth="140">
-      <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis" /><Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" /></Style></DataGridTextColumn.ElementStyle>
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTipService.ShowDuration" Value="30000" />
+        <Setter Property="ToolTip">
+         <Setter.Value>
+          <ToolTip>
+           <TextBlock MaxWidth="480" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text, RelativeSource={RelativeSource AncestorType=ToolTip}}" />
+          </ToolTip>
+         </Setter.Value>
+        </Setter>
+       </Style>
+      </DataGridTextColumn.ElementStyle>
      </DataGridTextColumn>
      <DataGridTextColumn Header="Рабочий каталог" Binding="{Binding WorkDirectory}" Visibility="Collapsed" />
     </DataGrid.Columns>
@@ -770,16 +800,36 @@
      </Border>
      <DataGrid x:Name="Copies" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="Copies_SelectionChanged">
       <DataGrid.Columns>
-       <DataGridTextColumn Header="Создана" Binding="{Binding CompletedUtc, Converter={StaticResource LocalTimeConverter}}" Width="140" />
-       <DataGridTemplateColumn Header="Задание" Width="*" MinWidth="125" SortMemberPath="JobName"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding JobName}" ToolTip="{Binding JobName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-       <DataGridTemplateColumn Header="Хранилище" Width="110" SortMemberPath="StorageCategory"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CompactStorage}" ToolTip="{Binding StorageHelp}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+       <DataGridTextColumn Header="Создана" Binding="{Binding CompletedUtc, Converter={StaticResource LocalTimeConverter}, ConverterParameter=Seconds}" Width="140" />
+       <DataGridTemplateColumn Header="Задание" Width="*" MinWidth="125" SortMemberPath="JobName">
+        <DataGridTemplateColumn.CellTemplate>
+         <DataTemplate>
+          <TextBlock Text="{Binding JobName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0">
+           <TextBlock.ToolTip>
+            <TextBlock Text="{Binding JobName}" TextWrapping="Wrap" MaxWidth="480" />
+           </TextBlock.ToolTip>
+          </TextBlock>
+         </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+       </DataGridTemplateColumn>
+       <DataGridTemplateColumn Header="Хранилище" Width="110" SortMemberPath="StorageCategory">
+        <DataGridTemplateColumn.CellTemplate>
+         <DataTemplate>
+          <TextBlock Text="{Binding CompactStorage}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" ToolTipService.ShowDuration="30000">
+           <TextBlock.ToolTip>
+            <TextBlock Text="{Binding StorageHelp}" TextWrapping="Wrap" MaxWidth="480" />
+           </TextBlock.ToolTip>
+          </TextBlock>
+         </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+       </DataGridTemplateColumn>
        <DataGridTextColumn Header="Защита" Binding="{Binding EncryptionDescription}" Width="100" />
        <DataGridTemplateColumn Header="Последняя проверка" Width="150"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CheckSummary}" Tag="{Binding CheckTone}" Style="{StaticResource StatusLabel}" ToolTip="{Binding CheckHelp}" FontSize="12" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
       </DataGrid.Columns>
      </DataGrid>
     </DockPanel>
    </Border>
-   <Grid x:Name="AgentView" Grid.Row="2" Visibility="Collapsed">
+   <Grid x:Name="AgentView" Grid.Row="2" MaxWidth="900" Visibility="Collapsed">
     <Grid.Resources>
      <Style x:Key="SettingsCard" TargetType="Border" BasedOn="{StaticResource Card}">
       <Setter Property="Padding" Value="16,12" />
@@ -795,6 +845,9 @@
     <WrapPanel Margin="0,0,0,4" AutomationProperties.Name="Разделы настроек">
      <WrapPanel.Resources>
       <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+       <Setter Property="MinHeight" Value="32" />
+       <Setter Property="Padding" Value="10,6" />
+       <Setter Property="Margin" Value="0,0,8,8" />
        <Setter Property="Background" Value="Transparent" />
        <Setter Property="BorderBrush" Value="Transparent" />
        <Style.Triggers>
@@ -813,29 +866,38 @@
        </Style.Triggers>
       </Style>
      </WrapPanel.Resources>
-     <Button x:Name="GeneralSettingsButton" Content="Основное" CommandParameter="general" Tag="Active" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
-     <Button x:Name="BackgroundSettingsButton" Content="Фоновая работа" CommandParameter="background" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
-     <Button x:Name="UpdatesSettingsButton" Content="Обновления" CommandParameter="updates" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
-     <Button x:Name="ConnectionsSettingsButton" Content="Подключения" CommandParameter="connections" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,8,8" />
-     <Button x:Name="HelpSettingsButton" Content="Помощь" CommandParameter="help" Click="SettingsSection_Click" Padding="10,6" Margin="0,0,0,8" />
+     <Button x:Name="GeneralSettingsButton" Content="Основное" CommandParameter="general" Tag="Active" Click="SettingsSection_Click" />
+     <Button x:Name="BackgroundSettingsButton" Content="Фоновая работа" CommandParameter="background" Click="SettingsSection_Click" />
+     <Button x:Name="UpdatesSettingsButton" Content="Обновления" CommandParameter="updates" Click="SettingsSection_Click" />
+     <Button x:Name="ConnectionsSettingsButton" Content="Подключения" CommandParameter="connections" Click="SettingsSection_Click" />
+     <Button x:Name="HelpSettingsButton" Content="Помощь" CommandParameter="help" Click="SettingsSection_Click" Margin="0,0,0,8" />
     </WrapPanel>
     <ScrollViewer x:Name="SettingsContentScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <Grid TextBlock.FontSize="14" MaxWidth="760" HorizontalAlignment="Stretch">
+      <Grid TextBlock.FontSize="14">
        <StackPanel x:Name="GeneralSettingsSection">
         <Border Style="{StaticResource SettingsCard}">
-         <StackPanel>
-          <TextBlock Text="Тема оформления" FontSize="16" FontWeight="SemiBold" />
-          <ComboBox x:Name="ThemePicker" SelectedValuePath="Tag" SelectionChanged="Theme_Changed" Margin="0,8,0,0" MaxWidth="340" HorizontalAlignment="Left" MinWidth="220" AutomationProperties.Name="Тема оформления">
-           <ComboBoxItem Content="Как в Windows" Tag="System" /><ComboBoxItem Content="Светлая" Tag="Light" /><ComboBoxItem Content="Тёмная" Tag="Dark" />
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="*" />
+           <ColumnDefinition Width="220" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+           <TextBlock Text="Тема оформления" Style="{StaticResource SettingsHeading}" />
+           <TextBlock Text="«Как в Windows» использует системную тему приложений." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+          <ComboBox x:Name="ThemePicker" Grid.Column="1" VerticalAlignment="Center" SelectedValuePath="Tag" SelectionChanged="Theme_Changed" AutomationProperties.Name="Тема оформления">
+           <ComboBoxItem Content="Как в Windows" Tag="System" />
+           <ComboBoxItem Content="Светлая" Tag="Light" />
+           <ComboBoxItem Content="Тёмная" Tag="Dark" />
           </ComboBox>
-         </StackPanel>
+         </Grid>
         </Border>
        </StackPanel>
        <StackPanel x:Name="BackgroundSettingsSection" Visibility="Collapsed">
         <Border Style="{StaticResource SettingsCard}">
          <StackPanel>
           <TextBlock Text="Служба Windows без входа пользователя" Style="{StaticResource SettingsHeading}" />
-          <TextBlock x:Name="ServiceStatus" Text="Состояние проверяется…" TextWrapping="Wrap" Margin="0,4,0,8" />
+          <TextBlock x:Name="ServiceStatus" Text="Состояние проверяется…" TextWrapping="Wrap" Margin="0,0,0,8" />
           <WrapPanel Margin="0,0,0,4">
            <Button x:Name="StartServiceButton" Content="Запустить службу" IsEnabled="False" Click="StartService_Click" Margin="0,0,8,6" />
            <Button x:Name="StopServiceButton" Content="Остановить службу" IsEnabled="False" Click="StopService_Click" Margin="0,0,0,6" />
@@ -874,8 +936,8 @@
        <StackPanel x:Name="UpdatesSettingsSection" Visibility="Collapsed">
         <Border Style="{StaticResource SettingsCard}">
          <StackPanel>
-          <TextBlock x:Name="InstalledVersion" FontSize="16" FontWeight="SemiBold" />
-          <TextBlock x:Name="UpdateStatus" Text="Обновления ещё не проверялись." TextWrapping="Wrap" Margin="0,10,0,14" />
+          <TextBlock x:Name="InstalledVersion" Style="{StaticResource SettingsHeading}" />
+          <TextBlock x:Name="UpdateStatus" Text="Обновления ещё не проверялись." TextWrapping="Wrap" Margin="0,0,0,8" />
           <WrapPanel><Button x:Name="CheckUpdatesButton" IsEnabled="False" Style="{StaticResource PrimaryButton}" Content="Проверить обновления" Click="CheckUpdates_Click" Margin="0,0,8,8" />
            <Button x:Name="InstallUpdateButton" Content="Обновить и перезапустить" Click="InstallUpdate_Click" IsEnabled="False" Margin="0,0,8,8" />
            <Button x:Name="UpdateReleaseButton" Content="Что нового" Click="OpenUpdateRelease_Click" IsEnabled="False" Margin="0,0,8,8" />
@@ -906,8 +968,8 @@
        <StackPanel x:Name="ConnectionsSettingsSection" Visibility="Collapsed">
         <Border Style="{StaticResource SettingsCard}">
          <StackPanel>
-          <TextBlock Text="Сервер управления" FontSize="16" FontWeight="SemiBold" />
-          <TextBox x:Name="ServerAddress" IsReadOnly="True" Text="Подключение проверяется…" Margin="0,4,0,6" AutomationProperties.Name="Адрес сервера управления" />
+          <TextBlock Text="Сервер управления" Style="{StaticResource SettingsHeading}" />
+          <TextBox x:Name="ServerAddress" IsReadOnly="True" Text="Подключение проверяется…" Margin="0,0,0,8" AutomationProperties.Name="Адрес сервера управления" />
           <TextBlock x:Name="ServerConnectionLastSuccess" Style="{StaticResource ConnectionStatusText}" Margin="0,0,0,4" />
           <WrapPanel Margin="0,0,0,6">
            <Button x:Name="CheckServerConnectionButton" Content="Проверить ответ сервера" Style="{StaticResource PrimaryButton}" IsEnabled="False" Visibility="Collapsed" Click="CheckServerConnection_Click" Margin="0,0,8,4" />
@@ -922,8 +984,8 @@
         </Border>
         <Border Style="{StaticResource SettingsCard}">
          <StackPanel>
-          <TextBlock Text="Откуда получать задания" FontSize="16" FontWeight="SemiBold" />
-          <ComboBox x:Name="AgentModePicker" MaxWidth="360" HorizontalAlignment="Left" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="AgentMode_Changed" Margin="0,4,0,6" AutomationProperties.Name="Откуда получать задания" />
+          <TextBlock Text="Откуда получать задания" Style="{StaticResource SettingsHeading}" />
+          <ComboBox x:Name="AgentModePicker" MaxWidth="360" HorizontalAlignment="Left" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="AgentMode_Changed" Margin="0,0,0,8" AutomationProperties.Name="Откуда получать задания" />
           <StackPanel x:Name="ServerPanel" Visibility="Collapsed">
            <TextBlock Text="Серверные задания меняет администратор. После применения режима включите расписание в «Фоновой работе»." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6" />
           </StackPanel>
@@ -938,8 +1000,8 @@
         </Border>
         <Border Style="{StaticResource SettingsCard}">
          <StackPanel>
-          <TextBlock Text="Оповещения в Telegram и MAX" FontSize="16" FontWeight="SemiBold" />
-          <Button x:Name="NotificationSettingsButton" Content="Настроить оповещения" Click="Notifications_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+          <TextBlock Text="Оповещения в Telegram и MAX" Style="{StaticResource SettingsHeading}" />
+          <Button x:Name="NotificationSettingsButton" Content="Настроить оповещения" Click="Notifications_Click" HorizontalAlignment="Left"/>
           <TextBlock x:Name="NotificationsStatus" Style="{StaticResource ConnectionStatusText}" Margin="0,6,0,0"/>
          </StackPanel>
         </Border>

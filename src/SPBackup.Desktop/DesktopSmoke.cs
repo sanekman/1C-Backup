@@ -208,6 +208,10 @@ internal static partial class DesktopSmoke
                         }
                         count.Text = keepLast?.ToString() ?? "";
                         count.BringIntoView();
+                        dialog.UpdateLayout();
+                        var corner = save.TranslatePoint(new Point(save.ActualWidth, save.ActualHeight), dialog);
+                        if (!save.IsVisible || corner.X > dialog.ActualWidth || corner.Y > dialog.ActualHeight)
+                            throw new InvalidOperationException("Кнопка сохранения хранилища выходит за границы окна.");
                         Screenshot("additional-storage-dialog", dialog);
                         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     }
@@ -547,6 +551,8 @@ internal static partial class DesktopSmoke
                 throw new InvalidOperationException("Несколько времён запуска не сохранены через интерфейс.");
             if (Control<Border>("EditorCard").IsVisible || !Control<Border>("JobListCard").IsVisible)
                 throw new InvalidOperationException("Сохранение не вернуло список заданий.");
+            if (!Control<Button>("JobScheduleButton").IsVisible)
+                throw new InvalidOperationException("Не видна команда расписания выбранного задания.");
             Click("JobScheduleButton");
             await WaitUntil(() => window.SmokeReady && Control<DataGrid>("Jobs").SelectedItem is BackupJob { Enabled: false },
                 "Расписание не выключилось из списка.");
@@ -565,7 +571,8 @@ internal static partial class DesktopSmoke
             await WaitUntil(() => window.SmokeReady && Control<DataGrid>("Jobs").SelectedItem is BackupJob { ScheduleKind: ScheduleKind.Manual }
                 && Control<Button>("RunButton").IsEnabled, "Задание не сохранено.");
             if (Control<Button>("JobScheduleButton").IsEnabled
-                || !Control<Button>("JobScheduleButton").ToolTip.ToString()!.Contains("ручное"))
+                || Control<Button>("JobScheduleButton").Visibility != Visibility.Collapsed
+                || Control<Button>("EditJobButton").ToolTip?.ToString()?.Contains("Расписание") != true)
                 throw new InvalidOperationException("Ручное задание допускает переключение отсутствующего расписания.");
             using (var lockedSource = new FileStream(Path.Combine(source, "1Cv8.1CD"), FileMode.Open, FileAccess.Read, FileShare.None))
             {

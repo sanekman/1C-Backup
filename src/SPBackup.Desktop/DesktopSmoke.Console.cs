@@ -50,6 +50,9 @@ internal static partial class DesktopSmoke
                     {
                         var delivery = (StorageDelivery)deliveries.Items[index];
                         var row = (ContentPresenter)deliveries.ItemContainerGenerator.ContainerFromIndex(index);
+                        var destination = (TextBlock)deliveries.ItemTemplate.FindName("DeliveryDestination", row);
+                        if (delivery.Destination.Contains("second-copies") && !destination.Text.StartsWith("second-copies · ", StringComparison.Ordinal))
+                            throw new InvalidOperationException(prefix + ": в начале строки не показана конечная папка.");
                         var label = (TextBlock)deliveries.ItemTemplate.FindName("DeliveryState", row);
                         var location = row.TranslatePoint(new Point(), storage);
                         if (delivery.Tone == StatusTone.Error) errors++;

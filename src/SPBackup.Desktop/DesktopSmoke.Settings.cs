@@ -73,6 +73,10 @@ internal static partial class DesktopSmoke
                     "Connections" => "ConnectServerMonitoringButton", _ => "ExportDiagnosticsButton"
                 };
                 var element = Control<FrameworkElement>(action); var scroll = Control<ScrollViewer>("SettingsContentScroll");
+                var sectionLeft = Control<StackPanel>(section + "SettingsSection").TranslatePoint(new Point(), scroll).X;
+                var tabsLeft = Control<Button>("GeneralSettingsButton").TranslatePoint(new Point(), scroll).X;
+                if (Math.Abs(sectionLeft - tabsLeft) > 1)
+                    throw new InvalidOperationException("Содержимое настроек смещено относительно вкладок: " + section);
                 var point = element.TranslatePoint(new Point(), scroll);
                 if (!element.IsVisible || point.X < 0 || point.Y < 0 || point.X + element.ActualWidth > scroll.ActualWidth + 1
                     || point.Y + element.ActualHeight > scroll.ActualHeight + 1)

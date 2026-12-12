@@ -50,7 +50,7 @@ public partial class DestinationWindow : Window
     {
         if (FtpPanel is null || BrowseButton is null || PathHint is null) return;
         var kind = Storage.SelectedValue is StorageKind selected ? selected : StorageKind.LocalDirectory;
-        Height = kind == StorageKind.Ftp ? 620 : kind == StorageKind.NetworkShare ? 560 : 420;
+        Height = kind == StorageKind.Ftp ? 620 : kind == StorageKind.NetworkShare ? 560 : 460;
         NetworkPanel.Visibility = kind == StorageKind.NetworkShare ? Visibility.Visible : Visibility.Collapsed;
         var cloud = kind == StorageKind.GoogleDrive;
         if (cloud && googleDriveFolder is not null) Destination.Text = googleDriveFolder;

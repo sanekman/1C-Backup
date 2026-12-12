@@ -603,12 +603,16 @@ public partial class MainWindow : Window
         NewBackupTaskMenuItem.IsEnabled = NewJobButton.IsEnabled;
         DuplicateJobButton.IsEnabled = ready && canSave && idle && !editorOpen && Jobs.SelectedItem is BackupJob;
         var scheduledJob = Jobs.SelectedItem as BackupJob;
-        JobScheduleButton.IsEnabled = ready && canSave && idle && !editorOpen && scheduledJob is { ScheduleKind: not ScheduleKind.Manual };
-        JobScheduleButton.Content = scheduledJob is { Enabled: true, ScheduleKind: not ScheduleKind.Manual }
-            ? "Выключить расписание" : "Включить расписание";
-        JobScheduleButton.ToolTip = scheduledJob is null ? "Выберите задание в таблице."
-            : !canSave ? "Изменение настроек недоступно в текущем режиме агента."
-            : scheduledJob.ScheduleKind == ScheduleKind.Manual ? "Это ручное задание. Задайте время на шаге «Расписание» через «Изменить»."
+        var hasSchedule = scheduledJob is { ScheduleKind: not ScheduleKind.Manual };
+        EditJobButton.ToolTip = scheduledJob is { ScheduleKind: ScheduleKind.Manual }
+            ? "Это ручное задание. Чтобы настроить автоматический запуск, откройте шаг «Расписание»."
+            : null;
+        JobScheduleButton.Visibility = hasSchedule || Jobs.SelectedItem is ExternalBackupTask
+            ? Visibility.Visible : Visibility.Collapsed;
+        JobScheduleButton.IsEnabled = ready && canSave && idle && !editorOpen && hasSchedule;
+        JobScheduleButton.Content = scheduledJob is { Enabled: true }
+            ? "Выключить расписание задания" : "Включить расписание задания";
+        JobScheduleButton.ToolTip = !canSave ? "Изменение настроек недоступно в текущем режиме агента."
             : "Изменить расписание только выбранного задания. Планировщик учтёт изменение при следующем обновлении заданий. Копии, уже принятые к выполнению, не отменяются. Для выполнения расписания включите автоматическое копирование.";
         if (Jobs.SelectedItem is ExternalBackupTask observation)
         {

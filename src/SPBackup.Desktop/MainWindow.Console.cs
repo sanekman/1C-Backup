@@ -18,6 +18,28 @@ public sealed class JobCopyVisibilityConverter : IValueConverter
 
 internal sealed record StorageDelivery(string Destination, string Result, string Detail, StatusTone Tone)
 {
+    internal static string WithoutRetention(string destination)
+    {
+        const string inheritedRetention = " · как в основном хранилище";
+        var separator = destination.LastIndexOf(" · копий: ", StringComparison.Ordinal);
+        if (destination.EndsWith(inheritedRetention, StringComparison.Ordinal))
+            destination = destination[..^inheritedRetention.Length];
+        else if (separator >= 0)
+            destination = destination[..separator];
+        return destination;
+    }
+
+    public string DestinationLabel
+    {
+        get
+        {
+            var description = WithoutRetention(Destination);
+            var path = description.TrimEnd('/', '\\');
+            var separator = path.LastIndexOfAny(['/', '\\']);
+            return separator < 0 ? description : $"{path[(separator + 1)..]} · {description[..(separator + 1)]}";
+        }
+    }
+
     public static StorageDelivery From(DestinationResult target)
     {
         var (result, tone) = target.Record is null ? ("Не подтверждено", StatusTone.Error)

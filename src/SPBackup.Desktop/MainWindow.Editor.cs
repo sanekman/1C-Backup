@@ -526,12 +526,7 @@ public partial class MainWindow
 
     private static string ShortDestination(string destination)
     {
-        const string inheritedRetention = " · как в основном хранилище";
-        var separator = destination.LastIndexOf(" · копий: ", StringComparison.Ordinal);
-        if (destination.EndsWith(inheritedRetention, StringComparison.Ordinal))
-            destination = destination[..^inheritedRetention.Length];
-        else if (separator >= 0)
-            destination = destination[..separator];
+        destination = StorageDelivery.WithoutRetention(destination);
         if (destination.Length <= 28) return destination;
         var end = destination.TrimEnd('/', '\\').Split('/', '\\').Last();
         return end.Length is > 0 and <= 24 ? "…/" + end : destination[..12] + "…" + destination[^12..];
@@ -581,7 +576,7 @@ public partial class MainWindow
 public sealed class LocalTimeConverter : System.Windows.Data.IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is DateTimeOffset time ? time.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture) : "";
+        value is DateTimeOffset time ? time.ToLocalTime().ToString(parameter is "Seconds" ? "dd.MM.yyyy HH:mm:ss" : "dd.MM.yyyy HH:mm", culture) : "";
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
