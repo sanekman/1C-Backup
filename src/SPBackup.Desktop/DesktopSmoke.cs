@@ -97,7 +97,7 @@ internal static partial class DesktopSmoke
             destinations.ApplyTemplate();
             destinations.UpdateLayout();
             var destinationBars = DestinationBars(destinations).ToArray();
-            if (destinationBars.Length != 2 || destinationBars[0].Value != 20 || destinationBars[1].Value != 80
+            if (!destinations.IsVisible || destinationBars.Length != 2 || destinationBars[0].Value != 20 || destinationBars[1].Value != 80
                 || destinationBars.Any(bar => System.Windows.Data.BindingOperations.GetBinding(bar,
                     System.Windows.Controls.Primitives.RangeBase.ValueProperty)?.Mode != System.Windows.Data.BindingMode.OneWay))
                 throw new InvalidOperationException("Шкалы хранилищ должны отображать отдельные проценты с привязкой только для чтения.");

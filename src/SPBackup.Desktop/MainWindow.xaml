@@ -236,21 +236,6 @@
        <Expander x:Name="ManualQueuePanel" Expanded="JobDetailsExpansion_Changed" Collapsed="JobDetailsExpansion_Changed" Header="Ручные запуски" Visibility="Collapsed" Margin="0,4,0,0">
         <TextBox x:Name="ManualQueueDetails" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="100" VerticalScrollBarVisibility="Auto" BorderThickness="0" AutomationProperties.Name="Принятые ручные запуски и ожидание результата" />
        </Expander>
-       <Border x:Name="BackupProgressPanel" Visibility="Collapsed" Padding="8,6" Margin="0,8,0,0" Background="{DynamicResource InfoSurfaceBrush}">
-        <StackPanel>
-         <TextBlock x:Name="BackupProgressLabel" FontSize="12" TextWrapping="Wrap" />
-         <ProgressBar x:Name="BackupProgressBar" Minimum="0" Maximum="100" Height="6" Margin="0,4,0,0" AutomationProperties.Name="Выполнение текущего этапа резервного копирования" />
-         <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-         <ItemsControl x:Name="BackupDestinationProgressList">
-          <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,6,0,0">
-           <TextBlock Text="{Binding Label}" FontSize="12" TextWrapping="Wrap" />
-           <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding Indeterminate}" Maximum="100" Height="4" Margin="0,3,0,0" AutomationProperties.Name="Выполнение доставки в хранилище" />
-          </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
-         </ItemsControl>
-         </ScrollViewer>
-        </StackPanel>
-       </Border>
-       <ProgressBar x:Name="JobProgress" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,8,0,0" AutomationProperties.Name="Создание резервной копии" />
        <Expander x:Name="StorageCheckResults" MaxHeight="{Binding ViewportHeight, ElementName=JobActionsScroll}" Header="Проверка хранилищ" Visibility="Collapsed" Margin="0,6,0,0" Expanded="StorageCheckResults_Expanded" Collapsed="JobDetailsExpansion_Changed">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
          <TextBlock x:Name="ReadinessReportState" TextWrapping="Wrap" Margin="6,4" />
@@ -1003,9 +988,26 @@
       </Grid>
     </ScrollViewer>
    </Grid>
-   <Border Grid.Row="3" Background="{DynamicResource StatusSurfaceBrush}" CornerRadius="6" Padding="8,4" Margin="0,4,0,0">
+   <StackPanel Grid.Row="3">
+       <Border x:Name="BackupProgressPanel" Visibility="Collapsed" Padding="8,6" Margin="0,3,0,0" Background="{DynamicResource InfoSurfaceBrush}">
+        <StackPanel>
+         <TextBlock x:Name="BackupProgressLabel" FontSize="12" TextWrapping="Wrap" />
+         <ProgressBar x:Name="BackupProgressBar" Minimum="0" Maximum="100" Height="6" Margin="0,4,0,0" AutomationProperties.Name="Выполнение текущего этапа резервного копирования" />
+         <ScrollViewer MaxHeight="70" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+         <ItemsControl x:Name="BackupDestinationProgressList">
+          <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,6,0,0">
+           <TextBlock Text="{Binding Label}" FontSize="12" TextWrapping="Wrap" />
+           <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding Indeterminate}" Maximum="100" Height="4" Margin="0,3,0,0" AutomationProperties.Name="Выполнение доставки в хранилище" />
+          </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+         </ItemsControl>
+         </ScrollViewer>
+        </StackPanel>
+       </Border>
+       <ProgressBar x:Name="JobProgress" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,3,0,0" AutomationProperties.Name="Создание резервной копии" />
+   <Border Background="{DynamicResource StatusSurfaceBrush}" CornerRadius="6" Padding="8,4" Margin="0,4,0,0">
     <ScrollViewer MaxHeight="64" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><TextBlock x:Name="Status" Text="Загрузка настроек…" TextWrapping="Wrap" Foreground="{DynamicResource StatusTextBrush}" /></ScrollViewer>
    </Border>
+   </StackPanel>
   </Grid>
  </DockPanel>
 </Window>
