@@ -138,7 +138,7 @@
      <DockPanel>
       <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,5,0,0">
        <WrapPanel>
-         <Menu Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" IsMainMenu="False" ToolTip="Перенос настроек задания через файл">
+         <Menu Background="Transparent" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" IsMainMenu="False" ToolTip="Перенос настроек задания через файл">
           <MenuItem Header="Файл" Padding="8,6">
            <MenuItem Header="Доступ серверного задания…" Click="ManagedAccess_Click"
             Visibility="{Binding Visibility, ElementName=ManagedAccessButton}" IsEnabled="{Binding IsEnabled, ElementName=ManagedAccessButton}" />
@@ -172,7 +172,7 @@
          </MenuItem>
         </Menu>
         <Button x:Name="CancelStorageCheckButton" Content="Отменить проверку" Margin="0,0,8,6" Visibility="Collapsed" Click="CancelCopyVerification_Click" />
-        <Menu Margin="0,0,0,6" IsMainMenu="False" Background="Transparent">
+        <Menu Margin="0,0,0,6" IsMainMenu="False" Background="Transparent" Foreground="{DynamicResource TextBrush}">
          <MenuItem Header="Ещё" Padding="8,6">
           <MenuItem x:Name="DuplicateJobButton" Header="Создать на основе…" Click="DuplicateJob_Click" IsEnabled="False" />
            <MenuItem x:Name="ExportJobSettingsMenuItem" Header="Сохранить настройки выбранного задания…" Click="ExportJobSettings_Click" IsEnabled="False" />
@@ -214,7 +214,7 @@
            <ItemsControl.ItemTemplate><DataTemplate>
             <Grid MinHeight="21">
              <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="160"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
-             <TextBlock Text="{Binding Destination}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Destination}" VerticalAlignment="Center"/>
+             <TextBlock Text="{Binding Destination}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Destination}" VerticalAlignment="Center"/>
              <TextBlock x:Name="DeliveryState" Grid.Column="1" Text="{Binding Result}" Tag="{Binding Tone}" Style="{StaticResource StatusLabel}" VerticalAlignment="Center"/>
              <TextBlock Grid.Column="2" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
               <TextBlock.ToolTip><ToolTip MaxWidth="520"><TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/></ToolTip></TextBlock.ToolTip>
@@ -666,6 +666,7 @@
         <ComboBoxItem Content="Успешные" Tag="succeeded" />
         <ComboBoxItem Content="Выполняются" Tag="running" />
        </ComboBox>
+       <TextBlock DockPanel.Dock="Left" Text="Поиск" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
        <TextBox x:Name="HistorySearch" TextChanged="HistorySearch_Changed" ToolTip="Поиск по заданию, пути или тексту ошибки" AutomationProperties.Name="Поиск в истории" />
       </DockPanel>
       <TextBlock x:Name="HistorySummary" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
@@ -993,7 +994,7 @@
         <StackPanel>
          <TextBlock x:Name="BackupProgressLabel" FontSize="12" TextWrapping="Wrap" />
          <ProgressBar x:Name="BackupProgressBar" Minimum="0" Maximum="100" Height="6" Margin="0,4,0,0" AutomationProperties.Name="Выполнение текущего этапа резервного копирования" />
-         <ScrollViewer MaxHeight="70" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+         <ScrollViewer x:Name="DeliveryProgressScroll" MaxHeight="70" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
          <ItemsControl x:Name="BackupDestinationProgressList">
           <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,6,0,0">
            <TextBlock Text="{Binding Label}" FontSize="12" TextWrapping="Wrap" />

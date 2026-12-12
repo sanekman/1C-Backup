@@ -8,6 +8,10 @@ public static class BackupFileName
     private static readonly object Gate = new();
     private static readonly Dictionary<string, long> Counts = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Queue<string> Recent = new();
+    // Independent --run-job processes cannot share the in-memory same-second counter.
+    internal static string CreateSnapshot(BackupJob job, Guid snapshotId, bool full) =>
+        Create(job, "_" + snapshotId.ToString("N")[..12] + (full ? ".files-full.zip" : ".files-incremental.zip"));
+
     public static string Create(BackupJob job, string suffix, DateTimeOffset? createdAt = null)
     {
         var name = new StringBuilder();

@@ -107,6 +107,9 @@ def main():
                 assert manifest["DeletedFiles"] == ["removed.txt"]
             third = run_files()
             assert len(third) == 1 and third[0]["Backup"]["FileSnapshot"]["IsFull"]
+            for item in [*second, *third]:
+                snapshot_id = item["Backup"]["FileSnapshot"]["SnapshotId"].replace("-", "")[:12]
+                assert f"_{snapshot_id}.files-" in Path(item["Backup"]["Location"]).name
             assert not any(Path(record["Backup"]["Location"]).exists() for record in second)
             assert (files / "stable.txt").read_text() == "unchanged" and marker.read_text() == "keep unrelated files"
             print("PASS: actual agent full/incremental file jobs, changed/deleted index and safe chain rotation.", flush=True)

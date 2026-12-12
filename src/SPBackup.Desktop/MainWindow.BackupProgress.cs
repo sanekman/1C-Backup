@@ -41,6 +41,9 @@ public partial class MainWindow
         BackupProgressPanel.Visibility = Visibility.Visible;
         BackupProgressLabel.Text = value.JobName + " · " + StageLabel(value.Progress)
             + (value.Progress.Stage == BackupStage.Archiving && value.Destinations.Count == 0 ? " (текущий этап)" : "");
+        BackupProgressBar.Visibility = value.Finished ? Visibility.Collapsed : Visibility.Visible;
+        DeliveryProgressScroll.Visibility = !value.Finished && value.Destinations.Count > 0
+            ? Visibility.Visible : Visibility.Collapsed;
         BackupProgressBar.IsIndeterminate = value.Progress.Percent is null && !value.Finished;
         BackupProgressBar.Value = value.Progress.Percent ?? 0;
         BackupDestinationProgressList.ItemsSource = value.Destinations.Select(d => new

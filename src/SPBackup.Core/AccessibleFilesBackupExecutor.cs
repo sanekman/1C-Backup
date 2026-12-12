@@ -129,8 +129,7 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
         var retry = new Dictionary<string, FileBackupSourceFile>(StringComparer.OrdinalIgnoreCase);
         var id = Guid.NewGuid();
         Directory.CreateDirectory(workDirectory);
-        var destination = Path.Combine(Path.GetFullPath(workDirectory), BackupFileName.Create(job,
-            previous is null ? ".files-full.zip" : ".files-incremental.zip"));
+        var destination = Path.Combine(Path.GetFullPath(workDirectory), BackupFileName.CreateSnapshot(job, id, previous is null));
         var temporary = destination + ".partial";
         var staging = Path.Combine(Path.GetFullPath(workDirectory), "source-stage-" + Guid.NewGuid().ToString("N"));
         try

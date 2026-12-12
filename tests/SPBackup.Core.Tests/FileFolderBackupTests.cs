@@ -174,12 +174,12 @@ public sealed class FileFolderBackupTests : IDisposable
         var changed = Path.Combine(Source, "nested", "данные.txt"); await File.WriteAllTextAsync(changed, "before");
         var full = await Run(); Assert.True(full.Backup.FileSnapshot!.IsFull);
         Assert.StartsWith("files_", Path.GetFileName(full.Backup.Location));
-        Assert.EndsWith(".files-full.zip", full.Backup.Location);
+        Assert.EndsWith("_" + full.Backup.FileSnapshot.SnapshotId.ToString("N")[..12] + ".files-full.zip", full.Backup.Location);
         File.Delete(Path.Combine(Source, "remove.txt")); await File.WriteAllTextAsync(changed, "after");
         await File.WriteAllTextAsync(Path.Combine(Source, "new.txt"), "added");
         var increment = await Run(); Assert.Equal(full.Backup.FileSnapshot.SnapshotId, increment.Backup.FileSnapshot!.ParentSnapshotId);
         Assert.StartsWith("files_", Path.GetFileName(increment.Backup.Location));
-        Assert.EndsWith(".files-incremental.zip", increment.Backup.Location);
+        Assert.EndsWith("_" + increment.Backup.FileSnapshot.SnapshotId.ToString("N")[..12] + ".files-incremental.zip", increment.Backup.Location);
         using (var zip = ZipFile.OpenRead(increment.Backup.Location))
         {
             Assert.DoesNotContain(zip.Entries, entry => entry.FullName == "data/stable.txt");

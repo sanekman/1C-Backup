@@ -107,6 +107,8 @@ internal static partial class DesktopSmoke
                 throw new InvalidOperationException("Повтор доставки должен показывать ожидание подключения, без ложных 100%.");
             window.RenderBackupProgress(new(progressRun, Guid.NewGuid(), "Тест прогресса", Environment.ProcessId, 4, DateTimeOffset.UtcNow,
                 new(BackupStage.Completed), []));
+            if (progressBar.IsVisible || destinations.IsVisible)
+                throw new InvalidOperationException("После завершения остались видны шкалы прогресса.");
             if (window.TrayAnimationRunning || window.TrayCurrentRunStopAvailable)
                 throw new InvalidOperationException("После задания анимация и остановка текущего задания должны отключиться.");
 

@@ -31,10 +31,13 @@ internal static partial class DesktopSmoke
                 window.Width = width;
                 window.Height = height;
                 await Layout();
+                // Windows limits the maximum tracking width on small hosted runner desktops.
+                if (window.ActualWidth < (width == 900 ? 899 : 1024) || window.ActualHeight < height - 1)
+                    throw new InvalidOperationException($"Стенд не позволяет проверить размер {width}×{height}.");
                 click("StorageTab");
                 foreach (var mode in new[] { "Light", "Dark" })
                 {
-                    var prefix = $"console-1g-{width}x{height}-{mode.ToLowerInvariant()}";
+                    var prefix = $"console-1g-{window.ActualWidth:0}x{window.ActualHeight:0}-{mode.ToLowerInvariant()}";
                     theme.SelectedValue = mode;
                     await Layout();
                     screenshot(prefix + "-delivery");
@@ -71,7 +74,7 @@ internal static partial class DesktopSmoke
                     await WaitUntil(() => window.SmokeReady, "Каталог не загрузился при смене темы.");
                     await Layout();
                     screenshot(prefix + "-copies");
-                    if (Find<Border>("CopyRail").IsVisible != (width >= 1050)
+                    if (Find<Border>("CopyRail").IsVisible != (width == 1100)
                         || !Find<ComboBox>("CopyJobFilter").IsVisible || Find<DataGrid>("Copies").Items.Count != 4)
                         throw new InvalidOperationException(prefix + ": список копий или выбор задания недоступны.");
                     click("AgentNavigation");

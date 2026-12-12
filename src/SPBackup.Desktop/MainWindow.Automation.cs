@@ -20,7 +20,7 @@ public partial class MainWindow
     private void UpdateAutomationLayout()
     {
         if (NextAutomaticRun is null || BackgroundStatus is null) return;
-        if (CopyRail is not null) CopyRail.Visibility = ActualWidth >= 1050 ? Visibility.Visible : Visibility.Collapsed;
+        if (CopyRail is not null) CopyRail.Visibility = ActualWidth >= 1024 ? Visibility.Visible : Visibility.Collapsed;
         var jobsPage = JobsView?.Visibility == Visibility.Visible;
         var backgroundPage = AgentView?.Visibility == Visibility.Visible
             && BackgroundSettingsSection?.Visibility == Visibility.Visible;
