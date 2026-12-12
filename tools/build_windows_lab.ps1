@@ -49,7 +49,8 @@ try {
     $desktopSmoke = Join-Path (Split-Path $Output -Parent) 'lab-desktop-smoke'
     $fixtureProcess = Start-Process -FilePath (Join-Path $Output 'desktop\SPBackup.Desktop.exe') `
         -ArgumentList @('--smoke-ui', ('"' + $desktopSmoke + '"')) -PassThru
-    if (-not $fixtureProcess.WaitForExit(120000)) { $fixtureProcess.Kill(); throw 'The bundled desktop smoke test timed out.' }
+    # Match the standard WPF smoke timeout in .github/workflows/ci.yml.
+    if (-not $fixtureProcess.WaitForExit(180000)) { $fixtureProcess.Kill(); throw 'The bundled desktop smoke test timed out.' }
     if ($fixtureProcess.ExitCode -ne 0 -or -not (Get-Content (Join-Path $desktopSmoke 'smoke-result.json') -Raw | ConvertFrom-Json).success) {
         throw 'The merged desktop and agent bundle failed its real WPF smoke test.'
     }
