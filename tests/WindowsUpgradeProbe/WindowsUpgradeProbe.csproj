@@ -6,8 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <DefineConstants Condition="'$(LegacyDistribution)' != ''">$(DefineConstants);LEGACY</DefineConstants>
+    <DefineConstants Condition="'$(InstalledAgentDirectory)' != ''">$(DefineConstants);INSTALLED</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(LegacyDistribution)' == ''">
+  <ItemGroup Condition="'$(InstalledAgentDirectory)' != ''">
+    <Reference Include="SPBackup.Core" HintPath="$(InstalledAgentDirectory)/SPBackup.Core.dll" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(LegacyDistribution)' == '' and '$(InstalledAgentDirectory)' == ''">
     <ProjectReference Include="../../src/SPBackup.Core/SPBackup.Core.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(LegacyDistribution)' != ''">

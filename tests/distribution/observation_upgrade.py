@@ -60,6 +60,7 @@ def verify_windows(executable, profile, expected, original_history, checks):
     def open_editor(app):
         main = app.window(title_re=r"^SP Backup.*")
         control(main, "JobsNavigation", "exists visible enabled").invoke()
+        control(main, "JobSearch", "exists visible enabled").set_edit_text(expected["Name"])
         grid = main.child_window(auto_id="Jobs")
         row = grid.child_window(control_type="DataItem").wait("exists visible", timeout=25)
         row.select()
@@ -150,6 +151,16 @@ def main():
         reservation.bind(("127.0.0.1", 0))
         credential = lab / "credential-key"
         probe = lab / "probe" / "WindowsLegacySqlFixture.dll"
+        state = lab / "archive-state"
+        os.environ["SPBACKUP_UPGRADE_SMOKE"] = "1"
+
+        def build_archive_probe(folder):
+            target = lab / folder / "WindowsUpgradeProbe.dll"
+            run("dotnet", "build", "tests/WindowsUpgradeProbe", "-c", "Release", "--no-incremental",
+                "-p:InstalledAgentDirectory=" + str(install), "-o", target.parent)
+            return target
+
+        archive_probe = None
         try:
             run("gh", "release", "download", "v0.2.0-alpha.40", "-p", LEGACY_INSTALLER, "-D", lab)
             old_installer = lab / LEGACY_INSTALLER
@@ -165,6 +176,13 @@ def main():
             history = (profile / "external-backups.json").read_bytes()
             original, = read_json(settings)
             assert_flags(original, False)
+            stage = "create-alpha40-archive"
+            archive_probe = build_archive_probe("old-archive-probe")
+            run("dotnet", archive_probe, "prepare", state, install)
+            job_id = read_json(state / "fixture.json")["JobId"]
+            run(install / "SPBackup.Agent.exe", "--run-job", job_id, "--data-dir", profile)
+            run("dotnet", archive_probe, "snapshot", state, install)
+            checks.append("alpha40-encrypted-archive-restored-before-upgrade")
             stage = "upgrade-to-candidate"
             run(installer, *INSTALL_OPTIONS)
             version = (install / "VERSION.txt").read_text(encoding="utf-8-sig").strip()
@@ -172,6 +190,10 @@ def main():
             assert settings.read_bytes() == before
             assert (profile / "external-backups.json").read_bytes() == history
             checks.append("published-alpha40-profile-and-history-survived-native-upgrade")
+            stage = "restore-alpha40-archive"
+            archive_probe = build_archive_probe("new-archive-probe")
+            run("dotnet", archive_probe, "verify-one", state, install)
+            checks.append("alpha40-catalog-history-vault-dpapi-and-archive-restored")
             stage = "exercise-installed-wpf"
             measurements = verify_windows(install / "SPBackup.Desktop.exe", profile, original, history, checks)
             stage = "passed"
@@ -184,8 +206,12 @@ def main():
             }))
             raise
         finally:
-            if credential.exists() and probe.exists():
-                run("dotnet", probe, "cleanup", profile, credential)
+            try:
+                if archive_probe and (state / "fixture.json").exists():
+                    run("dotnet", archive_probe, "cleanup", state, install)
+            finally:
+                if credential.exists() and probe.exists():
+                    run("dotnet", probe, "cleanup", profile, credential)
 
 
 if __name__ == "__main__":

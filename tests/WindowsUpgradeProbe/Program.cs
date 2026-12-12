@@ -90,11 +90,16 @@ internal static class Probe
         Fixture fixture;
         if (phase == "prepare")
         {
-#if !LEGACY
-            throw new InvalidOperationException("Preparation must use the published pre-rename assembly.");
+#if !LEGACY && !INSTALLED
+            throw new InvalidOperationException("Preparation must use a published assembly.");
 #else
+#if LEGACY
+            const string baseline = "0.2.0-alpha.25+2c0dfb62aa3a8244956479d2f0d1b7a09cc50692";
+#else
+            const string baseline = "0.2.0-alpha.40+fc527d9fc4b603bdb3ffac687c70c71bb44b32fc";
+#endif
             Require(typeof(BackupJob).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                == "0.2.0-alpha.25+2c0dfb62aa3a8244956479d2f0d1b7a09cc50692", "Unexpected legacy assembly revision.");
+                == baseline, "Unexpected legacy assembly revision.");
             Require(!File.Exists(metadata) && !File.Exists(FileInProfile("jobs.json")), "Refusing to replace an existing profile/fixture.");
             var source = Path.Combine(state, "source"); Directory.CreateDirectory(source);
             await File.WriteAllTextAsync(Path.Combine(source, "1Cv8.1CD"), Payload);
@@ -103,7 +108,7 @@ internal static class Probe
             // Persist ownership before subsequent steps so cleanup can remove only this credential.
             await File.WriteAllTextAsync(metadata, JsonSerializer.Serialize(fixture));
             cache.Save("Archive", key, new NetworkCredential("archive", Password));
-            var job = new BackupJob { Id = fixture.JobId, Name = "Published alpha.25 upgrade fixture", Source = source,
+            var job = new BackupJob { Id = fixture.JobId, Name = "Published upgrade fixture", Source = source,
                 DestinationDirectory = Path.Combine(state, "copies"), TemporaryDirectory = Path.Combine(state, "work"),
                 OneCMethod = OneCBackupMethod.FileArchive, ScheduleKind = ScheduleKind.Manual, ArchivePasswordKey = key, KeepLast = 4 };
             await new JobStore(FileInProfile("jobs.json")).SaveAsync([job]);
