@@ -21,6 +21,9 @@ public sealed class RunDeliveryConverter : IValueConverter
 
 public partial class MainWindow
 {
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<BackupRun, string> runGuidance = new();
+    private string GuidanceFor(BackupRun run) => runGuidance.GetValue(run, static item => RunDiagnosis.Explain(item));
+
     private void UpdateRunGuidance()
     {
         if (OpenHistoryJobButton is null || RunNextStep is null) return;
@@ -46,6 +49,7 @@ public partial class MainWindow
             BackupRunStatus.Running => "Запуск ещё не имеет результата. Нажмите «Обновить» или дождитесь завершения.",
             _ => ""
         };
+        if (run is not null && RunDiagnosis.Recovered(run)) RunNextStep.Text = RunDiagnosis.Explain(run);
         if (run is not null && !available) RunNextStep.Text += " Задание сейчас недоступно; история сохранена.";
     }
 

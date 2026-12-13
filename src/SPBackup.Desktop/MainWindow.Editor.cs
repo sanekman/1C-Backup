@@ -517,6 +517,8 @@ public partial class MainWindow
                 + string.Join(" · ", targets.Select(DescribeDestination))
             : resultText + availability + failedDelivery;
         var summary = accessHint + result + "\n" + nextText + (filePlan.Length == 0 ? "" : "\n" + filePlan);
+        if (!running && latest is not null && GuidanceFor(latest) is { Length: > 0 } diagnosis)
+            summary = diagnosis + "\n" + summary;
         SelectedJobSummary.Text = summary;
         SelectedJobSummary.ToolTip = summary;
     }

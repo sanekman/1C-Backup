@@ -17,20 +17,26 @@ public sealed record JobRunOverview(IReadOnlyDictionary<Guid, BackupRun>? Runs, 
             .ToDictionary(job => job.Id, BackupRecord.IdentifyDatabase);
         bool Matches(BackupRun run) => sources is null || !sources.TryGetValue(run.JobId, out var identity)
             || run.Destinations?.Any(target => target.Record?.DatabaseIdentity == identity) == true;
-        var groups = runs.OrderByDescending(run => run.StartedUtc).ThenByDescending(run => run.RunId)
-            .GroupBy(run => run.JobId).ToArray();
-        return new(groups.ToDictionary(group => group.Key, group => group.First()))
+        var latest = new Dictionary<Guid, BackupRun>();
+        var delivered = new Dictionary<Guid, BackupRun>();
+        static bool Later(BackupRun a, BackupRun b) => a.StartedUtc > b.StartedUtc ||
+            (a.StartedUtc == b.StartedUtc && a.RunId.CompareTo(b.RunId) > 0);
+        foreach (var run in runs)
         {
-            Delivered = groups.Select(group => group.Where(run => Matches(run) && run.FinishedUtc is not null &&
-                    (run.Destinations is { } targets ? targets.Any(target => target.Record is not null) : run.Backup is not null))
-                .MaxBy(run => run.FinishedUtc))
-                .OfType<BackupRun>().ToDictionary(run => run.JobId)
-        };
+            if (!latest.TryGetValue(run.JobId, out var last) || Later(run, last)) latest[run.JobId] = run;
+            if (run.FinishedUtc is null || !Matches(run) ||
+                (run.Destinations is { } targets ? !targets.Any(t => t.Record is not null) : run.Backup is null)) continue;
+            if (!delivered.TryGetValue(run.JobId, out var prior) || run.FinishedUtc > prior.FinishedUtc ||
+                (run.FinishedUtc == prior.FinishedUtc && Later(run, prior))) delivered[run.JobId] = run;
+        }
+        return new(latest) { Delivered = delivered };
     }
 
     internal static string DestinationDetails(DestinationResult target) => target.Destination + " — "
         + (target.Record is { } saved ? "Сохранено · " + saved.Backup.Location
             : "Доставка не подтверждена" + (string.IsNullOrWhiteSpace(target.Error) ? "" : " · " + target.Error))
+        + (target.RetryError is { } retryError ? $" · Ошибка повтора {target.LastRetryUtc?.ToLocalTime():dd.MM HH:mm}: {retryError}" : "")
+        + (target.RedeliveredUtc is { } retried ? $" · Повторная доставка {retried.ToLocalTime():dd.MM.yyyy HH:mm:ss}" : "")
         + (target.Warnings is { Count: > 0 } warnings ? " · " + string.Join(" · ", warnings) : "");
 }
 
@@ -66,6 +72,9 @@ public sealed class JobRunOverviewConverter : IMultiValueConverter
             return new JobRunBadge("Нет данных", StatusTone.Warning, "Не удалось прочитать историю. Обновите её в разделе «История запусков»; прежний результат не подтверждён.");
         if (!overview.Runs.TryGetValue(id, out var run))
             return new JobRunBadge("Не запускалось", StatusTone.Neutral, "Для этого задания нет записей в истории. Создайте пробную копию, чтобы проверить настройки.");
+        if (RunDiagnosis.Recovered(run))
+            return new JobRunBadge("Доставлено повторно", run.Warnings?.Count > 0 || run.Backup?.FileSnapshot?.IsIncomplete == true
+                ? StatusTone.Warning : StatusTone.Success, RunDiagnosis.Explain(run));
         var warnings = run.Status == BackupRunStatus.Succeeded && run.Warnings?.Count > 0;
         var label = run.Status == BackupRunStatus.PartiallySucceeded && run.Destinations is { } destinations
             ? $"Частично · {destinations.Count(target => target.Record is not null)} из {destinations.Count}"
@@ -81,6 +90,7 @@ public sealed class JobRunOverviewConverter : IMultiValueConverter
         if (run.FinishedUtc is { } finished) help += "\nЗавершение: " + finished.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
         if (run.Destinations is { Count: > 0 } deliveries)
             help += "\n" + string.Join("\n", deliveries.Select(JobRunOverview.DestinationDetails));
+        if (RunDiagnosis.Explain(run) is { Length: > 0 } advice) help += "\n" + advice;
         if (!string.IsNullOrWhiteSpace(run.Details)) help += "\n" + run.Details;
         help += "\nВыберите задание и нажмите «Подробнее», чтобы открыть последний запуск. Проверка запуска не заменяет пробное восстановление базы.";
         return new JobRunBadge(label, tone, help);

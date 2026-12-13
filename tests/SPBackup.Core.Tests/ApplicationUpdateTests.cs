@@ -92,22 +92,48 @@ public sealed class ApplicationUpdateTests : IDisposable
             "?ref=distribution%2Fwindows-x64-" + expected], queries);
     }
 
-    [Fact]
-    public async Task OversizedLaterPageFailsWithoutFetchingAnEarlierCandidateManifest()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OversizedLaterPageResumesAtSameReleaseOrFailsIfOneReleaseExceedsLimit(bool singleReleaseTooLarge)
     {
         var requests = new List<string>();
+        var notes = new string('x', singleReleaseTooLarge ? 1024 * 1024 : 550_000);
+        var laterRelease = Release("0.2.0-preview.44", notes: notes);
         using var client = new HttpClient(new Handler((request, _) =>
         {
-            requests.Add(request.RequestUri!.Query);
-            if (requests.Count == 2)
-                return Task.FromResult(Json(new[] { Release("0.2.0-preview.44", notes: new string('x', 1024 * 1024)) }));
-            var response = Json(new[] { Release("0.2.0-preview.42") });
-            response.Headers.Add("Link", "<https://api.github.com/repositories/1413316996/releases?per_page=10&page=2>; rel=\"next\"");
+            var query = request.RequestUri!.Query;
+            requests.Add(query);
+            var response = query switch
+            {
+                "?per_page=10&page=1" => Json(Enumerable.Repeat(Release("0.2.0-preview.42"), 10)),
+                "?per_page=10&page=2" or "?per_page=5&page=3" =>
+                    Json(new[] { laterRelease, Release("0.2.0-preview.43", notes: notes) }),
+                "?per_page=1&page=11" => Json(new[] { laterRelease }),
+                "?per_page=1&page=12" => Json(new[] { Release("0.2.0-preview.43", notes: notes) }),
+                "?ref=distribution%2Fwindows-x64-0.2.0-preview.44" => Json(Manifest("0.2.0-preview.44")),
+                _ => throw new InvalidOperationException("Unexpected update request: " + query)
+            };
+            if (query is "?per_page=10&page=1" or "?per_page=1&page=11")
+                response.Headers.Add("Link", "<https://untrusted.example/next>; rel=\"next\"");
             return Task.FromResult(response);
         }));
+        var service = new GitHubApplicationUpdates(client);
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => new GitHubApplicationUpdates(client).CheckAsync("0.1.0", true));
-        Assert.Equal(["?per_page=10&page=1", "?per_page=10&page=2"], requests);
+        if (singleReleaseTooLarge)
+        {
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() => service.CheckAsync("0.1.0", true));
+            Assert.Contains("Описание одного выпуска превышает", error.Message);
+            Assert.Equal(["?per_page=10&page=1", "?per_page=10&page=2", "?per_page=5&page=3",
+                "?per_page=1&page=11"], requests);
+            return;
+        }
+
+        var update = await service.CheckAsync("0.1.0", true);
+        Assert.Equal("0.2.0-preview.44", update!.Manifest.Version);
+        Assert.Equal(["?per_page=10&page=1", "?per_page=10&page=2", "?per_page=5&page=3",
+            "?per_page=1&page=11", "?per_page=1&page=12",
+            "?ref=distribution%2Fwindows-x64-0.2.0-preview.44"], requests);
     }
 
     [Theory]

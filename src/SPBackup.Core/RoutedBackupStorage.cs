@@ -27,6 +27,16 @@ public sealed class RoutedBackupStorage(IFtpCredentialStore credentials, string 
         if (job.StorageKind == StorageKind.RemoteGateway) await (await ResolveAsync(job, cancellationToken)).PrepareAsync(job, cancellationToken);
     }
 
+    internal async Task<long?> AvailableBytesAsync(BackupJob target, CancellationToken token)
+    {
+        if (target.StorageKind is not (StorageKind.LocalDirectory or StorageKind.NetworkShare)
+            || target.Validate().Count != 0) return null;
+        var backend = await ResolveAsync(target, token);
+        if (OperatingSystem.IsWindows() && backend is WindowsNetworkShareStorage share)
+            return await share.AvailableBytesAsync(target.DestinationDirectory, token);
+        return BackupDiskSpace.AvailableBytes(target.DestinationDirectory);
+    }
+
     private async Task<IBackupStorage> ResolveAsync(BackupJob job, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

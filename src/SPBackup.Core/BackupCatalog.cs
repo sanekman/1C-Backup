@@ -46,7 +46,8 @@ public sealed class BackupCatalog(string path)
         new(Guid.NewGuid(), job.Id, StorageAddress.Identity(job), completedUtc.ToUniversalTime(), backup)
         { DatabaseIdentity = BackupRecord.IdentifyDatabase(job) };
 
-    internal async Task<BackupRecord> RegisterAsync(BackupJob job, BackupRecord record, CancellationToken cancellationToken)
+    internal async Task<BackupRecord> RegisterAsync(BackupJob job, BackupRecord record, CancellationToken cancellationToken,
+        BackupRecord? replaceMissing = null)
     {
         if (job.Validate().Count != 0 || record.JobId != job.Id || record.StorageIdentity != StorageAddress.Identity(job))
             throw new ArgumentException("Некорректное задание или принадлежность копии.", nameof(job));
@@ -60,6 +61,14 @@ public sealed class BackupCatalog(string path)
             if (records.Contains(record)) return record;
             if (records.Any(r => string.Equals(r.Backup.Location, record.Backup.Location, comparison)))
                 throw new InvalidDataException("Копия с этим расположением уже зарегистрирована.");
+            // Publish the new location and retire the missing one in a single catalog write.
+            if (replaceMissing is not null && (replaceMissing.JobId != record.JobId
+                || replaceMissing.StorageIdentity != record.StorageIdentity
+                || replaceMissing.Backup.FileSnapshot != record.Backup.FileSnapshot
+                || replaceMissing.Backup.Length != record.Backup.Length
+                || !string.Equals(replaceMissing.Backup.Sha256, record.Backup.Sha256, StringComparison.OrdinalIgnoreCase)
+                || !records.Remove(replaceMissing)))
+                throw new InvalidDataException("Запись о пропавшей копии изменилась. Обновите каталог.");
             records.Add(record);
             await SaveCoreAsync(records, cancellationToken);
             return record;

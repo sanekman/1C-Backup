@@ -346,6 +346,10 @@ public partial class MainWindow : Window
         JobEditor.IsEnabled = SaveButton.IsEnabled = DeleteButton.IsEnabled = false;
         jobs = []; BindAgentTasks(); editingId = null;
         archivedJobs = [];
+        availabilityQuery?.Cancel();
+        verifiedPoint = null;
+        pointsByJob = Array.Empty<BackupRecord>().ToLookup(r => r.JobId);
+        checksById = new Dictionary<Guid, BackupVerificationEntry>();
         copyCatalogOrder = []; copyRows = []; Copies.ItemsSource = copyRows; Copies.SelectedItem = null;
         UpdateCopyFilterChoices();
         ResetJobSearch();
@@ -397,6 +401,7 @@ public partial class MainWindow : Window
     {
         if (editorOpen) { UpdateRunControls(); return; }
         UpdateStorageOverview();
+        RefreshAvailability();
         JobActionsScroll?.ScrollToTop();
         UpdateReadinessReportVisibility();
         if (Jobs.SelectedItem is not BackupJob job) { UpdateRunControls(); return; }
@@ -661,9 +666,9 @@ public partial class MainWindow : Window
         CancelStorageCheckButton.IsEnabled = checkingStorages && copyVerification is { IsCancellationRequested: false };
         CancelRunButton.Visibility = activeRun is null ? Visibility.Collapsed : Visibility.Visible;
         ShowLatestCopyButton.IsEnabled = ready && !copiesRefreshing && Jobs.SelectedItem is BackupJob copyJob
-            && copyRows.Any(row => row.Record.JobId == copyJob.Id);
+            && pointsByJob.Contains(copyJob.Id);
         ShowLatestRunButton.IsEnabled = ready && !historyRefreshing && (Jobs.SelectedItem is ExternalBackupTask || Jobs.SelectedItem is BackupJob runJob
-            && historyRuns.Any(run => run.JobId == runJob.Id));
+            && LatestJobRuns.Runs?.ContainsKey(runJob.Id) == true);
         JobEditor.IsEnabled = SaveButton.IsEnabled = ready && canSave && idle;
         DeleteButton.Header = Jobs.SelectedItem is ExternalBackupTask ? "Удалить наблюдение…" : "В архив…";
         DeleteButton.IsEnabled = ready && idle && (canSave && Jobs.SelectedItem is BackupJob || Jobs.SelectedItem is ExternalBackupTask);
@@ -734,6 +739,18 @@ public partial class MainWindow : Window
         UpdateSelectedSchedule();
         UpdateJobActionsLayout();
         UpdateRunGuidance();
+        var retryAllowed = RunHistory.SelectedItem is BackupRun
+            { Configuration: null, Status: BackupRunStatus.PartiallySucceeded, Destinations: { } destinations } partialRun
+            && destinations.Any(d => d.Record is null) && destinations.Any(d => d.Record is not null)
+            && agentSettings?.Mode == AgentMode.Standalone && jobs.Any(j => j.Id == partialRun.JobId);
+        RetryDeliveryButton.Visibility = redelivering || retryAllowed ? Visibility.Visible : Visibility.Collapsed;
+        RetryDeliveryButton.Content = redelivering ? "Остановить доставку" : "Повторить доставку";
+        RetryDeliveryButton.IsEnabled = redelivering ? copyVerification is { IsCancellationRequested: false }
+            : retryAllowed && ready && idle && canSave && engineAvailable && schedulingTask is null &&
+                !editorOpen && !copiesRefreshing && !historyRefreshing;
+        RetryDeliveryButton.ToolTip = redelivering ? "Уже записанные копии сохранятся."
+            : !engineAvailable || schedulingTask is not null ? "Сначала остановите фоновое копирование."
+            : "Доставить существующую копию только в неподтверждённые хранилища, без повторного запуска задания.";
         UpdateAutomationOverview();
     }
 
@@ -861,14 +878,14 @@ public partial class MainWindow : Window
 
     private void JobSearch_TextChanged(object sender, TextChangedEventArgs e)
     {
-        if (Jobs is not null && JobsEmptyTitle is not null) ApplyJobFilter();
+        if (Jobs is not null && JobsEmptyTitle is not null) ApplyJobFilter(updateCounts: false);
     }
 
-    private void ApplyJobFilter()
+    private void ApplyJobFilter(bool updateCounts = true)
     {
-        UpdateFilterLabels();
+        if (updateCounts) UpdateFilterLabels();
         var query = JobSearch.Text.Trim();
-        var filtered = query.Length > 0 || (jobFilter != null && jobFilter != AllJobs && Jobs.ItemsSource?.Cast<object>().Any() == true);
+        var filtered = query.Length > 0 || (jobFilter != null && jobFilter != AllJobs && jobs.Count + observationTasks.Count > 0);
         var view = CollectionViewSource.GetDefaultView(Jobs.ItemsSource);
         if (view is not null)
         {
@@ -878,7 +895,6 @@ public partial class MainWindow : Window
                 ExternalBackupTask task => MatchesTask(task.Name, task.Source + " · " + task.Kind, query),
                 _ => false
             };
-            view.Refresh();
         }
         var managed = agentSettings?.Mode == AgentMode.Managed;
         JobsEmptyTitle.Text = filtered ? "Задания не найдены"
@@ -1013,10 +1029,10 @@ public partial class MainWindow : Window
                 _ => true
             }) && (query.Length == 0 || run.JobName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                 || run.Details.Contains(query, StringComparison.CurrentCultureIgnoreCase)
+                || GuidanceFor(run).Contains(query, StringComparison.CurrentCultureIgnoreCase)
                 || run.WorkDirectory.Contains(query, StringComparison.CurrentCultureIgnoreCase)
                 || run.Destinations?.Any(target => JobRunOverview.DestinationDetails(target)
                     .Contains(query, StringComparison.CurrentCultureIgnoreCase)) == true);
-            view.Refresh();
         }
         if (RunHistory.SelectedItem is BackupRun selected && !RunHistory.Items.Contains(selected)) RunHistory.SelectedItem = null;
         HistorySummary.Text = $"Показано: {RunHistory.Items.Count} из {historyRuns.Count}. Время — на этом компьютере. Экспорт включает выбранные фильтром записи.";
@@ -1033,6 +1049,7 @@ public partial class MainWindow : Window
     {
         RunDetails.Text = RunHistory.SelectedItem is BackupRun run ?
             $"Задание: {run.JobName}\nРезультат: {run.StatusDescription}\n"
+            + (GuidanceFor(run) is { Length: > 0 } advice ? advice + "\n" : "")
             + (run.Error is null ? "" : "Ошибка: " + run.Error + "\n")
             + (run.Warnings?.Count > 0 ? "Предупреждения:\n" + string.Join("\n", run.Warnings) + "\n" : "")
             + (run.Comment is { } comment ? "Комментарий: " + comment + "\n" : "")
@@ -1120,11 +1137,15 @@ public partial class MainWindow : Window
             var names = archived.ToDictionary(job => job.Id, job => job.Name + " (архив)");
             foreach (var active in jobs) names[active.Id] = active.Name;
             copyCheckReadError = checkReadError;
+            var indexedChecks = checks.GroupBy(c => c.BackupId).ToDictionary(g => g.Key, g => g.MaxBy(c => c.CheckedUtc)!);
             var rows = records.OrderByDescending(record => record.CompletedUtc).Select(record =>
                 new BackupCopyRow(record, names.GetValueOrDefault(record.JobId)
                     ?? $"Задание недоступно ({record.JobId.ToString("N")[..8]})",
-                    checks.FirstOrDefault(check => check.Matches(record)), copyCheckReadError is not null)).ToList();
+                    indexedChecks.TryGetValue(record.Id, out var check) && check.Matches(record) ? check : null, copyCheckReadError is not null)).ToList();
             var selectedId = (Copies.SelectedItem as BackupCopyRow)?.Record.Id;
+            catalogUnavailable = false;
+            pointsByJob = records.ToLookup(r => r.JobId);
+            checksById = indexedChecks;
             copyCatalogOrder = records;
             copyRows = rows;
             Copies.ItemsSource = rows;
@@ -1138,6 +1159,9 @@ public partial class MainWindow : Window
         { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex);
             if (version != copiesRefreshVersion) return false;
             Copies.ItemsSource = null;
+            catalogUnavailable = true;
+            pointsByJob = Array.Empty<BackupRecord>().ToLookup(r => r.JobId);
+            checksById = new Dictionary<Guid, BackupVerificationEntry>();
             copyCatalogOrder = []; copyRows = [];
             UpdateCopyFilterChoices();
             CopiesSummary.Text = "Не удалось прочитать журнал копий: " + ex.Message;
@@ -1146,7 +1170,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (version == copiesRefreshVersion) { copiesRefreshing = false; UpdateRunControls(); }
+            if (version == copiesRefreshVersion) { copiesRefreshing = false; UpdateRunControls(); RefreshAvailability(); }
         }
     }
 

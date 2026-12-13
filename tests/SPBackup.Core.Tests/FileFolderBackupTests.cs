@@ -684,6 +684,46 @@ public sealed class FileFolderBackupTests : IDisposable
         public Task DeleteAsync(StoredBackup backup, BackupJob job, CancellationToken token = default) => inner.DeleteAsync(backup, job, token);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RedeliveryRepairsMissingRegisteredArchiveWithoutDuplicatingChain(bool missingBasis)
+    {
+        var extra = Path.Combine(root, "extra");
+        var work = Path.Combine(root, "default-work");
+        var job = Job with { AdditionalDestinations = [new() { DestinationDirectory = extra, KeepLast = 2 }] };
+        var routed = new FailOneTarget(extra);
+        var runner = new LocalBackupRunner(new NoDatabase(), new BackupCompletion(routed, catalog), history, work);
+        var file = Path.Combine(Source, "a.txt");
+        await File.WriteAllTextAsync(file, "before");
+        Assert.Equal(BackupRunStatus.Succeeded, (await runner.RunAsync(job)).Status);
+        routed.Failing = true;
+        await File.WriteAllTextAsync(file, "after");
+        var partial = await runner.RunAsync(job);
+        Assert.Equal(BackupRunStatus.PartiallySucceeded, partial.Status);
+        routed.Failing = false;
+        var retry = new BackupRedelivery(routed, catalog, history, new Passwords());
+        await retry.RetryAsync(partial.RunId, job, work, CancellationToken.None);
+
+        // Simulate interruption after registering the archive but before updating history.
+        await history.SaveAsync(partial);
+        var missing = Assert.Single(await catalog.ReadAsync(), record =>
+            Path.GetDirectoryName(record.Backup.Location) == extra && record.Backup.FileSnapshot!.IsFull == missingBasis);
+        File.Delete(missing.Backup.Location);
+        await retry.RetryAsync(partial.RunId, job, work, CancellationToken.None);
+        var run = Assert.Single(await history.ReadAsync(), item => item.RunId == partial.RunId);
+        var delivered = Assert.IsType<BackupRecord>(run.Destinations![1].Record);
+        Assert.NotNull(run.Destinations[1].RedeliveredUtc);
+        Assert.Equal(partial.Error, run.Error);
+        var restored = await Restorer().RestoreAsync(delivered, job, RestoreParent);
+        Assert.Equal("after", await File.ReadAllTextAsync(Path.Combine(restored.Directory, "a.txt")));
+        await retry.RetryAsync(partial.RunId, job, work, CancellationToken.None);
+        Assert.Equal(2, Directory.GetFiles(extra).Length);
+        var records = await catalog.ReadAsync();
+        Assert.DoesNotContain(missing, records);
+        Assert.Equal(2, records.Count(record => record.StorageIdentity == delivered.StorageIdentity));
+    }
+
     [Fact]
     public async Task PartialIncrementDeliveryBackfillsAncestorsAndKeepsThePlannedChain()
     {

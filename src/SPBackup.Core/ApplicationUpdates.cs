@@ -84,6 +84,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
     // are sent only to the fixed GitHub API endpoint, never a redirect destination.
     private const string Api = "https://api.github.com/repositories/1413316996/";
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private sealed class ReleasePageTooLarge : IOException { }
     private sealed class TransferInterrupted(string message, Exception? inner = null) : IOException(message, inner);
     private static async Task<T> RetryAsync<T>(Func<Task<T>> action, UpdateRequestPhase phase, IProgress<UpdateRetryNotice>? retry, CancellationToken token)
     {
@@ -145,7 +146,11 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
         var buffer = new byte[8192]; int count;
         while ((count = await ReadResponseAsync(input, buffer, token)) != 0)
         {
-            if (output.Length + count > 1024 * 1024) throw new InvalidDataException("Сведения об обновлении слишком велики.");
+            if (output.Length + count > 1024 * 1024)
+            {
+                if (!raw) throw new ReleasePageTooLarge();
+                throw new InvalidDataException("Манифест обновления превышает 1 МБ. Скачайте установщик со страницы выпуска.");
+            }
             output.Write(buffer, 0, count);
         }
         if (response.Content.Headers.ContentLength is long expected && output.Length != expected)
@@ -159,9 +164,27 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
     {
         var current = ApplicationReleaseVersion.Parse(currentVersion);
         (string Version, string Branch, ApplicationReleaseVersion Order)? latest = null;
-        for (var page = 1; ; page++)
+        var pageSize = 10;
+        for (var offset = 0; ; )
         {
-            var (pageBytes, hasNextPage) = await ReadSmallAsync($"releases?per_page=10&page={page}", secret, false, token, retry);
+            byte[] pageBytes;
+            bool hasNextPage;
+            try
+            {
+                var page = offset / pageSize + 1;
+                (pageBytes, hasNextPage) = await ReadSmallAsync($"releases?per_page={pageSize}&page={page}", secret, false, token, retry);
+            }
+            catch (ReleasePageTooLarge)
+            {
+                // Each smaller page size divides the previous size. Resume at the same release.
+                pageSize = pageSize switch
+                {
+                    10 => 5, 5 => 1,
+                    _ => throw new InvalidDataException("Описание одного выпуска превышает 1 МБ. Скачайте установщик со страницы выпуска.")
+                };
+                continue;
+            }
+            offset = checked(offset + pageSize);
             using var releases = JsonDocument.Parse(pageBytes);
             foreach (var release in releases.RootElement.EnumerateArray())
             {

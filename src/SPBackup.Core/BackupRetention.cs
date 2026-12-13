@@ -178,7 +178,17 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
 
 public sealed record CompletedBackup(BackupRecord Record, RetentionResult Retention);
 public sealed record DestinationResult(string Destination, BackupRecord? Record, string? Error,
-    IReadOnlyList<string>? Warnings = null);
+    IReadOnlyList<string>? Warnings = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? RetryIdentity { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? RedeliveredUtc { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? LastRetryUtc { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? RetryError { get; init; }
+}
 public sealed record MultipleBackupCompletion(IReadOnlyList<DestinationResult> Destinations, bool Cancelled);
 
 /// <summary>One coordinator per service: deliver, register success, then apply retention.</summary>
@@ -304,7 +314,7 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
                         ? "Вместо папки копий указан файл. Выберите другую папку в настройках хранилища." : ex.Message;
                     return (deliveryVerified
                         ? new DestinationResult(destination, record, null, ["Копия сохранена, очистка: " + ex.Message])
-                        : new DestinationResult(destination, null, error), false);
+                        : new DestinationResult(destination, null, error) { RetryIdentity = BackupRedelivery.Identity(target) }, false);
                 }
                 finally { if (acquired) deliveries.Release(); }
             }

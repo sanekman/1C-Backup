@@ -38,6 +38,9 @@ internal sealed class WindowsNetworkShareStorage(FileBackupStorage files, Networ
                 return await action();
             });
     }
+    internal Task<long?> AvailableBytesAsync(string directory, CancellationToken token) =>
+        RunAsync<long?>(() => Task.FromResult(BackupDiskSpace.AvailableBytes(directory)), token);
+
     private Task RunAsync(Func<Task> action, CancellationToken token) => RunAsync(async () => { await action(); return true; }, token);
     public async Task<StoredBackup> StoreAsync(string completedBackupPath, BackupJob job, CancellationToken cancellationToken = default)
     {

@@ -4,7 +4,7 @@ namespace SPBackup.Core;
 internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalog catalog, IArchivePasswordStore? passwords)
 {
     internal async Task<int> EnsureAsync(BackupJob job, BackupJob target, FileBackupSnapshot? snapshot,
-        string workRoot, CancellationToken token)
+        string workRoot, CancellationToken token, bool repairMissingFiles = false)
     {
         if (snapshot?.ParentSnapshotId is not { } parent) return 0;
         var records = await catalog.ReadAsync(token);
@@ -19,7 +19,7 @@ internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalo
         }
         if (chain is null) throw new InvalidDataException("Не найдены предшествующие архивы инкремента. Полная копия вне плана не создаётся.");
         var targetIdentity = StorageAddress.Identity(target);
-        if (chain.All(ancestor => records.Any(record => record.JobId == job.Id && record.StorageIdentity == targetIdentity
+        if (!repairMissingFiles && chain.All(ancestor => records.Any(record => record.JobId == job.Id && record.StorageIdentity == targetIdentity
             && record.Backup.FileSnapshot?.SnapshotId == ancestor.Backup.FileSnapshot!.SnapshotId))) return 0;
         var copied = 0;
         var work = Path.Combine(Path.GetFullPath(workRoot), "chain-backfill-" + Guid.NewGuid().ToString("N"));
@@ -37,8 +37,13 @@ internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalo
                 {
                     if (existing.Backup.FileSnapshot != ancestor.Backup.FileSnapshot || existing.Backup.ArchivePasswordKey != job.ArchivePasswordKey)
                         throw new InvalidDataException("Индекс предшествующего архива в назначении не совпадает с цепочкой.");
-                    await storage.VerifyAsync(existing.Backup, target, token);
-                    continue;
+                    if (!repairMissingFiles)
+                    {
+                        await storage.VerifyAsync(existing.Backup, target, token);
+                        continue;
+                    }
+                    if (await BackupRedelivery.VerifyExistingAsync(storage, existing, target, token))
+                        continue;
                 }
                 if (!ownsWork) { PrivateBackupDirectory.Create(work); ownsWork = true; }
                 // A new name also preserves an unregistered file left by an interrupted delivery.
@@ -66,7 +71,8 @@ internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalo
                     throw new InvalidDataException("Доставленный предшествующий архив не совпадает с проверенным источником.");
                 stored = stored with { FileSnapshot = source.Backup.FileSnapshot, ArchivePasswordKey = source.Backup.ArchivePasswordKey, FileCount = source.Backup.FileCount };
                 // Preserve original full-copy time: catch-up must not shift the weekly full-copy date.
-                await catalog.RegisterAsync(target, stored, source.CompletedUtc, CancellationToken.None);
+                var replacement = BackupCatalog.CreateRecord(target, stored, source.CompletedUtc);
+                await catalog.RegisterAsync(target, replacement, CancellationToken.None, existing);
                 copied++; File.Delete(path);
             }
             return copied;

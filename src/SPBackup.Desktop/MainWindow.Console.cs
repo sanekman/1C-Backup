@@ -45,10 +45,11 @@ internal sealed record StorageDelivery(string Destination, string Result, string
         var (result, tone) = target.Record is null ? ("Не подтверждено", StatusTone.Error)
             : target.Warnings?.Count > 0 || target.Record.Backup.FileSnapshot?.IsIncomplete == true
                 ? ("С предупреждениями", StatusTone.Warning) : ("Доставлено", StatusTone.Success);
-        var detail = target.Record is null ? target.Error ?? "Проверьте журнал запуска."
+        var detail = target.Record is null ? target.RetryError ?? target.Error ?? "Проверьте журнал запуска."
             : target.Warnings?.Count > 0 ? string.Join(" · ", target.Warnings)
             : target.Record.Backup.FileSnapshot?.IsIncomplete == true ? BackupCopyRow.IncompleteWarning
             : target.Record.Backup.Location;
+        if (target.RedeliveredUtc.HasValue && tone == StatusTone.Success) result = "Доставлено повторно";
         return new(target.Destination, result, detail, tone);
     }
 }
@@ -58,11 +59,13 @@ public partial class MainWindow
     private sealed record ConsoleEvent(BackupRun Run)
     {
         public string Time => Run.StartedUtc.ToLocalTime().ToString("dd.MM HH:mm:ss");
-        public string Message => string.IsNullOrWhiteSpace(Run.Details) ? Run.StatusDescription : Run.Details;
+        public string Message { get; } = RunDiagnosis.Explain(Run) is { Length: > 0 } advice ? advice
+            : string.IsNullOrWhiteSpace(Run.Details) ? Run.StatusDescription : Run.Details;
         public bool Problem => NeedsAttention(Run);
     }
 
     private static bool NeedsAttention(BackupRun run) => run.Warnings?.Count > 0 ||
+        run.Backup?.FileSnapshot?.IsIncomplete == true || !RunDiagnosis.Recovered(run) &&
         run.Status is BackupRunStatus.Failed or BackupRunStatus.PartiallySucceeded
             or BackupRunStatus.Interrupted or BackupRunStatus.Cancelled;
 
@@ -86,12 +89,21 @@ public partial class MainWindow
 
     private void UpdateFilterLabels()
     {
-        var items = Jobs.ItemsSource?.Cast<object>().ToArray() ?? [];
+        int total = 0, problems = 0, scheduled = 0, manual = 0;
+        if (Jobs.ItemsSource is { } items)
+            foreach (var item in items)
+            {
+                total++;
+                if (MatchesConsoleFilter(item, ProblemJobs)) problems++;
+                if (MatchesConsoleFilter(item, ScheduledJobs)) scheduled++;
+                if (MatchesConsoleFilter(item, ManualJobs)) manual++;
+            }
         foreach (var (button, title) in new[] { (AllJobs, "Все"), (ProblemJobs, "Проблемы"),
                      (ScheduledJobs, "По расписанию"), (ManualJobs, "Вручную") })
         {
             button.Tag = button == (jobFilter ?? AllJobs) ? "Active" : null;
-            button.Content = $"{title} ({items.Count(item => MatchesConsoleFilter(item, button))})";
+            var count = button == AllJobs ? total : button == ProblemJobs ? problems : button == ScheduledJobs ? scheduled : manual;
+            button.Content = $"{title} ({count})";
         }
     }
 
@@ -142,7 +154,8 @@ public partial class MainWindow
         if (LatestJobRuns.Runs?.TryGetValue(job.Id, out var run) == true && run.Destinations is { Count: > 0 } targets)
         {
             var count = targets.Count(target => target.Record is not null);
-            StorageResult.Text = $"{run.StartedUtc.ToLocalTime():dd.MM HH:mm} · {run.StatusDescription} · Подтверждено {count} из {targets.Count}";
+            var deliveryStatus = RunDiagnosis.Recovered(run) ? "Доставлено повторно" : run.StatusDescription;
+            StorageResult.Text = $"{run.StartedUtc.ToLocalTime():dd.MM HH:mm} · {deliveryStatus} · Подтверждено {count} из {targets.Count}";
             StorageResult.Tag = run.Status == BackupRunStatus.Failed ? StatusTone.Error
                 : NeedsAttention(run) || count != targets.Count ? StatusTone.Warning : StatusTone.Neutral;
             StorageResult.Visibility = Visibility.Visible;

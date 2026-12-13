@@ -75,6 +75,8 @@
    </Style.Triggers>
   </Style>
   <Style x:Key="OverviewTable" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+   <Setter Property="EnableRowVirtualization" Value="True" />
+   <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
    <Setter Property="RowHeight" Value="30" />
    <Setter Property="ColumnHeaderHeight" Value="30" />
   </Style>
@@ -203,10 +205,18 @@
           <DataGridTextColumn Header="Время" Binding="{Binding Time}" Width="125"/>
           <DataGridTextColumn Header="Задание" Binding="{Binding Run.JobName}" Width="180"/>
           <DataGridTextColumn Header="Результат" Binding="{Binding Run.StatusDescription}" Width="158"/>
-          <DataGridTextColumn Header="Сообщение" Binding="{Binding Message}" Width="*"/>
+          <DataGridTextColumn Header="Сообщение" Binding="{Binding Message}" Width="*">
+           <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock">
+             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+             <Setter Property="ToolTip" Value="{Binding Message}"/>
+             <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+            </Style>
+           </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
          </DataGrid.Columns>
         </DataGrid>
-        <ScrollViewer x:Name="StorageOverview" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="StorageOverview" IsVisibleChanged="AvailabilityPane_Changed" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Хранилища выбранного задания">
          <StackPanel Margin="8,0">
           <TextBlock x:Name="StorageResult" Style="{StaticResource StatusLabel}" FontWeight="Bold" Margin="0,2" />
@@ -226,11 +236,23 @@
             </Grid>
            </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
+          <StackPanel x:Name="CapacityPanel" Visibility="Collapsed" Margin="0,6,0,0">
+           <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Обновить оценку" Click="RefreshCapacity_Click" Padding="8,3" />
+            <TextBlock Text="Свободное место" VerticalAlignment="Center" FontWeight="SemiBold" />
+           </DockPanel>
+           <TextBlock x:Name="CapacityText" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
           <TextBox x:Name="StorageSettings" TextWrapping="Wrap" IsReadOnly="True" BorderThickness="0"
                    AutomationProperties.Name="Текущие хранилища задания" Margin="0,4,0,0" />
          </StackPanel>
         </ScrollViewer>
-       <ScrollViewer Grid.Row="1" Margin="8,3" Visibility="Collapsed" x:Name="JobActionsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+       <ScrollViewer Grid.Row="1" Margin="8,3" Visibility="Collapsed" x:Name="JobActionsScroll" IsVisibleChanged="AvailabilityPane_Changed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+       <DockPanel Margin="0,4,0,0">
+        <Button DockPanel.Dock="Right" x:Name="VerifiedPointButton" Content="Открыть точку" Click="OpenVerifiedPoint_Click" Visibility="Collapsed" Margin="8,0,0,0"
+                ToolTip="Проверка размера и SHA-256 не заменяет пробного восстановления." />
+        <TextBlock x:Name="AvailabilityText" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" />
+       </DockPanel>
        <TextBlock x:Name="SelectedJobSummary" Text="Выберите задание, чтобы создать копию или изменить настройки." TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
        <Expander x:Name="SelectedSchedulePanel" Header="Расписание выбранного задания" Visibility="Collapsed" Margin="0,4,0,0" Expanded="SelectedSchedule_Expanded" Collapsed="JobDetailsExpansion_Changed">
         <StackPanel><TextBox x:Name="SelectedScheduleDetails" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" BorderThickness="0" AutomationProperties.Name="Прогноз расписания и состояние исполнителя" />
@@ -692,7 +714,11 @@
        <Button x:Name="OpenHistoryJobButton" DockPanel.Dock="Right" Content="К заданию" Click="OpenHistoryJob_Click" IsEnabled="False" Padding="10,5" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
        <TextBlock Text="Подробности выбранного запуска" FontWeight="SemiBold" VerticalAlignment="Center" />
       </DockPanel>
-      <TextBlock x:Name="RunNextStep" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed" />
+      <DockPanel>
+       <Button DockPanel.Dock="Right" x:Name="RetryDeliveryButton" Content="Повторить доставку" Visibility="Collapsed" IsEnabled="False"
+               ToolTipService.ShowOnDisabled="True" VerticalAlignment="Top" Margin="8,0,0,6" Click="RetryDelivery_Click" />
+       <TextBlock x:Name="RunNextStep" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed" />
+      </DockPanel>
       <TextBox x:Name="RunDetails" Text="Выберите запуск в таблице." IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Height="120" VerticalScrollBarVisibility="Auto" />
      </StackPanel>
     </Border>
