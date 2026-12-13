@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -86,9 +87,12 @@ public partial class MainWindow
                         var remaining = forecast.CopiesRemaining;
                         var low = remaining is < 2 || free == 0;
                         warning |= low;
-                        lines.Add(prefix + (low ? "Мало места. " : "") + $"Свободно {free / 1048576d:N1} МБ. " +
-                            (remaining is null ? "Пока нет данных для прогноза." :
-                             $"Ориентировочно ещё {remaining:N0} копий по среднему размеру последних {forecast.Samples}."));
+                        var culture = CultureInfo.GetCultureInfo("ru-RU");
+                        var available = (free / 1048576d).ToString("N1", culture);
+                        var estimate = remaining is long count
+                            ? $"Примерное число новых копий — {count.ToString("N0", culture)}. Расчёт по среднему размеру (копий в выборке — {forecast.Samples})."
+                            : "Пока нет данных для прогноза.";
+                        lines.Add(prefix + (low ? "Мало места. " : "") + $"Свободно {available} МБ. " + estimate);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

@@ -171,9 +171,18 @@ public partial class MainWindow
         }
     }
 
-    private void DeliveryDetails_Click(object sender, RoutedEventArgs e)
+    private void DeliveryDetails_Click(object sender, RoutedEventArgs e) =>
+        ToggleDeliveryDetails(DeliveryDetails.Visibility != Visibility.Visible);
+
+    private void ToggleDeliveryDetails(bool expanded)
     {
-        ShowDeliveryDetails(DeliveryDetails.Visibility != Visibility.Visible);
+        ShowDeliveryDetails(expanded);
+        if (expanded)
+        {
+            DeliveryDetails.Select(0, 0);
+            DeliveryDetails.Focus();
+        }
+        else DeliveryDetailsButton.Focus();
         StorageOverview.ScrollToTop();
     }
 

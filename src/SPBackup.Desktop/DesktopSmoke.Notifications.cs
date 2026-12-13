@@ -59,8 +59,7 @@ internal static partial class DesktopSmoke
                     throw new InvalidOperationException("Фон вкладки не соответствует выбранной теме.");
                 if (!retry.IsEnabled || !cancel.IsEnabled || !Control<TextBlock>("QueueDetail").Text.Contains("авторизацию"))
                     throw new InvalidOperationException("Заблокированная доставка потеряла доступные действия или причину.");
-                var image = new RenderTargetBitmap(900, 580, 96, 96, PixelFormats.Pbgra32);
-                image.Render(dialog);
+                var image = CaptureWindow(dialog);
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(image));
                 using var file = File.Create(Path.Combine(output, $"notifications-{theme.ToString().ToLowerInvariant()}.png"));

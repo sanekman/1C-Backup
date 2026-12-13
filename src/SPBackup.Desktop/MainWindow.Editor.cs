@@ -32,6 +32,12 @@ public partial class MainWindow
         }
         if (e.Key != Key.Escape || persisting || e.Handled) return;
         if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
+        if (DeliveryDetails.IsKeyboardFocusWithin)
+        {
+            ToggleDeliveryDetails(false);
+            e.Handled = true;
+            return;
+        }
         if (editorOpen && EditorCard.IsVisible)
         { CancelEditor_Click(sender, e); e.Handled = true; }
         else if (CopiesView.IsVisible) { ShowPage("jobs"); Jobs.Focus(); e.Handled = true; }

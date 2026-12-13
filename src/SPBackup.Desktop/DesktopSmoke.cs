@@ -12,6 +12,18 @@ namespace SPBackup.Desktop;
 /// <summary>Opt-in Windows CI check, isolated from the user's real profile and databases.</summary>
 internal static partial class DesktopSmoke
 {
+    private static RenderTargetBitmap CaptureWindow(Window window)
+    {
+        window.UpdateLayout();
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var bitmap = new RenderTargetBitmap(
+            (int)Math.Ceiling(window.ActualWidth * dpi.DpiScaleX),
+            (int)Math.Ceiling(window.ActualHeight * dpi.DpiScaleY),
+            dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        bitmap.Render(window);
+        return bitmap;
+    }
+
     public static void Finish(string output, bool success, string details)
     {
         Directory.CreateDirectory(output);
@@ -169,10 +181,7 @@ internal static partial class DesktopSmoke
             void Screenshot(string name, Window? target = null)
             {
                 target ??= window;
-                target.UpdateLayout();
-                var bitmap = new RenderTargetBitmap((int)Math.Ceiling(target.ActualWidth), (int)Math.Ceiling(target.ActualHeight),
-                    96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(target);
+                var bitmap = CaptureWindow(target);
                 var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using var file = File.Create(Path.Combine(output, name + ".png")); encoder.Save(file);
             }

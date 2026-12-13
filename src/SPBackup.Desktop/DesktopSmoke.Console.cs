@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SPBackup.Core;
@@ -90,9 +91,15 @@ internal static partial class DesktopSmoke
                             !details.Text.Contains(item.Destination) || !details.Text.Contains(item.Detail)))
                         throw new InvalidOperationException(prefix + ": недоступны полные сведения о доставке.");
                     screenshot(prefix + "-delivery-details");
-                    click("DeliveryDetailsButton");
+                    if (!details.IsKeyboardFocusWithin || details.CaretIndex != 0)
+                        throw new InvalidOperationException(prefix + ": нет фокуса в начале полных сведений.");
+                    if (width == 900)
+                        details.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, Key.Escape)
+                            { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                    else
+                        click("DeliveryDetailsButton");
                     await Layout();
-                    if (!deliveries.IsVisible || details.IsVisible)
+                    if (!deliveries.IsVisible || details.IsVisible || !Find<Button>("DeliveryDetailsButton").IsKeyboardFocused)
                         throw new InvalidOperationException(prefix + ": не удалось вернуться к списку хранилищ.");
                     click("LogTab");
                     await Layout();
