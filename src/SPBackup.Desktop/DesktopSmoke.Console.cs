@@ -19,6 +19,8 @@ internal static partial class DesktopSmoke
         var storage = Find<ScrollViewer>("StorageOverview");
         var deliveries = Find<ItemsControl>("StorageDeliveries");
         var title = Find<TextBlock>("StorageResult");
+        var capacity = Find<TextBlock>("CapacityText");
+        var details = Find<TextBox>("DeliveryDetails");
         async Task Layout() => await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
 
         static bool HasColor(TextBlock label, string key) => label.Foreground is SolidColorBrush brush
@@ -39,6 +41,9 @@ internal static partial class DesktopSmoke
                 {
                     var prefix = $"console-1g-{window.ActualWidth:0}x{window.ActualHeight:0}-{mode.ToLowerInvariant()}";
                     theme.SelectedValue = mode;
+                    await Layout();
+                    await WaitUntil(() => capacity.IsVisible && capacity.Text.Contains("№3") &&
+                        capacity.Text.Contains("Оценка для этого задания"), prefix + ": нет итоговой оценки места.");
                     await Layout();
                     screenshot(prefix + "-delivery");
                     if (DesktopTheme.Preference.ToString() != mode || jobs.SelectedItem is not BackupJob selected
@@ -65,6 +70,22 @@ internal static partial class DesktopSmoke
                             throw new InvalidOperationException($"{prefix}: проверьте строку хранилища {index + 1} и цвет результата.");
                     }
                     if (errors != 1) throw new InvalidOperationException(prefix + ": сбой одного хранилища показан неверно.");
+                    capacity.BringIntoView();
+                    await Layout();
+                    screenshot(prefix + "-capacity");
+                    storage.ScrollToTop();
+                    await Layout();
+                    click("DeliveryDetailsButton");
+                    await Layout();
+                    if (!details.IsVisible || !details.IsReadOnly || details.TextWrapping != TextWrapping.Wrap ||
+                        deliveries.IsVisible || deliveries.Items.Cast<StorageDelivery>().Any(item =>
+                            !details.Text.Contains(item.Destination) || !details.Text.Contains(item.Detail)))
+                        throw new InvalidOperationException(prefix + ": недоступны полные сведения о доставке.");
+                    screenshot(prefix + "-delivery-details");
+                    click("DeliveryDetailsButton");
+                    await Layout();
+                    if (!deliveries.IsVisible || details.IsVisible)
+                        throw new InvalidOperationException(prefix + ": не удалось вернуться к списку хранилищ.");
                     click("LogTab");
                     await Layout();
                     screenshot(prefix + "-jobs");

@@ -193,8 +193,8 @@
          <Button x:Name="StorageTab" Style="{StaticResource ConsoleTab}" Content="Хранилища" Click="Pane_Click" />
         </DockPanel>
         <DataGrid x:Name="RecentEvents" Grid.Row="1" Height="118" AutoGenerateColumns="False" IsReadOnly="True"
-                  RowHeight="27" ColumnHeaderHeight="28" CanUserAddRows="False" SelectionMode="Single" MouseDoubleClick="RecentEvents_DoubleClick"
-                  AutomationProperties.Name="Журнал событий. Дважды щёлкните для перехода в историю">
+                  RowHeight="27" ColumnHeaderHeight="28" CanUserAddRows="False" SelectionMode="Single" MouseDoubleClick="RecentEvents_DoubleClick" PreviewKeyDown="RecentEvents_KeyDown"
+                  AutomationProperties.Name="Журнал событий. Нажмите Enter или дважды щёлкните для перехода в историю">
          <DataGrid.RowStyle>
           <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
            <Setter Property="ToolTip" Value="{Binding Message}"/>
@@ -219,7 +219,14 @@
         <ScrollViewer x:Name="StorageOverview" IsVisibleChanged="AvailabilityPane_Changed" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Хранилища выбранного задания">
          <StackPanel Margin="8,0">
-          <TextBlock x:Name="StorageResult" Style="{StaticResource StatusLabel}" FontWeight="Bold" Margin="0,2" />
+          <DockPanel>
+           <Button x:Name="DeliveryDetailsButton" DockPanel.Dock="Right" Content="Полные пути и сообщения"
+                   Click="DeliveryDetails_Click" Padding="8,3" Visibility="Collapsed" />
+           <TextBlock x:Name="StorageResult" Style="{StaticResource StatusLabel}" FontWeight="Bold"
+                      Margin="0,2" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </DockPanel>
+          <TextBox x:Name="DeliveryDetails" IsReadOnly="True" TextWrapping="Wrap" Visibility="Collapsed"
+                   AutomationProperties.Name="Полные пути и сообщения последней доставки" Margin="0,4" />
           <ItemsControl x:Name="StorageDeliveries" AutomationProperties.Name="Доставка по хранилищам за последний запуск">
            <ItemsControl.ItemTemplate><DataTemplate>
             <Grid MinHeight="21">

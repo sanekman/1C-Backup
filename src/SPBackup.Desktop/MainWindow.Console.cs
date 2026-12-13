@@ -132,6 +132,9 @@ public partial class MainWindow
     {
         if (StorageOverview is null) return;
         StorageDeliveries.ItemsSource = null;
+        DeliveryDetailsButton.Visibility = Visibility.Collapsed;
+        DeliveryDetails.Clear();
+        ShowDeliveryDetails(false);
         StorageResult.Text = "";
         StorageResult.Visibility = Visibility.Collapsed;
         if (Jobs.SelectedItem is not BackupJob job)
@@ -159,9 +162,26 @@ public partial class MainWindow
             StorageResult.Tag = run.Status == BackupRunStatus.Failed ? StatusTone.Error
                 : NeedsAttention(run) || count != targets.Count ? StatusTone.Warning : StatusTone.Neutral;
             StorageResult.Visibility = Visibility.Visible;
-            StorageDeliveries.ItemsSource = targets.Select(StorageDelivery.From).ToArray();
+            var deliveries = targets.Select(StorageDelivery.From).ToArray();
+            StorageDeliveries.ItemsSource = deliveries;
+            DeliveryDetailsButton.Visibility = Visibility.Visible;
+            DeliveryDetails.Text = string.Join("\n\n", deliveries.Select((item, index) =>
+                $"№{index + 1} · {item.Result}\n{item.Destination}\n{item.Detail}"));
             StorageSettings.Text = "Текущие настройки\n" + StorageSettings.Text;
         }
+    }
+
+    private void DeliveryDetails_Click(object sender, RoutedEventArgs e)
+    {
+        ShowDeliveryDetails(DeliveryDetails.Visibility != Visibility.Visible);
+        StorageOverview.ScrollToTop();
+    }
+
+    private void ShowDeliveryDetails(bool expanded)
+    {
+        DeliveryDetails.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        StorageDeliveries.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        DeliveryDetailsButton.Content = expanded ? "Кратко" : "Полные пути и сообщения";
     }
 
     private void ShowConsolePane(Button pane, bool collapse = false)
@@ -190,6 +210,19 @@ public partial class MainWindow
     {
         if (ItemsControl.ContainerFromElement(RecentEvents, e.OriginalSource as DependencyObject)
             is not DataGridRow { Item: ConsoleEvent entry }) return;
+        OpenConsoleEvent(entry);
+    }
+
+    private void RecentEvents_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None ||
+            RecentEvents.SelectedItem is not ConsoleEvent entry) return;
+        e.Handled = true;
+        OpenConsoleEvent(entry);
+    }
+
+    private void OpenConsoleEvent(ConsoleEvent entry)
+    {
         ShowPage("history");
         HistorySearch.Clear();
         HistoryStatusFilter.SelectedIndex = 0;
