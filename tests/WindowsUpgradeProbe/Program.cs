@@ -96,7 +96,12 @@ internal static class Probe
 #if LEGACY
             const string baseline = "0.2.0-alpha.25+2c0dfb62aa3a8244956479d2f0d1b7a09cc50692";
 #else
-            const string baseline = "0.2.0-alpha.40+fc527d9fc4b603bdb3ffac687c70c71bb44b32fc";
+            var baseline = Environment.GetEnvironmentVariable("SPBACKUP_UPGRADE_BASELINE") switch
+            {
+                "0.2.0-alpha.35" => "0.2.0-alpha.35+0da787dac345567ef64e2079df1ba9b870635b9a",
+                "0.2.0-alpha.41" => "0.2.0-alpha.41+9797c60d8e4e3d46e7ac23a2094f3a11180e2248",
+                _ => "0.2.0-alpha.40+fc527d9fc4b603bdb3ffac687c70c71bb44b32fc"
+            };
 #endif
             Require(typeof(BackupJob).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                 == baseline, "Unexpected legacy assembly revision.");
@@ -110,7 +115,8 @@ internal static class Probe
             cache.Save("Archive", key, new NetworkCredential("archive", Password));
             var job = new BackupJob { Id = fixture.JobId, Name = "Published upgrade fixture", Source = source,
                 DestinationDirectory = Path.Combine(state, "copies"), TemporaryDirectory = Path.Combine(state, "work"),
-                OneCMethod = OneCBackupMethod.FileArchive, ScheduleKind = ScheduleKind.Manual, ArchivePasswordKey = key, KeepLast = 4 };
+                OneCMethod = OneCBackupMethod.FileArchive, ScheduleKind = Environment.GetEnvironmentVariable("SPBACKUP_UPGRADE_BASELINE") is null ? ScheduleKind.Manual : ScheduleKind.Daily,
+                ArchivePasswordKey = key, KeepLast = 4 };
             await new JobStore(FileInProfile("jobs.json")).SaveAsync([job]);
             await BackupJobTransfer.ExportAsync(job, Path.Combine(state, "legacy-job.json"));
 #endif

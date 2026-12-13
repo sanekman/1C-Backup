@@ -25,7 +25,7 @@ on:
         description: 'Full, management, recovery, performance, packaging, installed-agent acceptance, or verification of a published installer'
         type: choice
         default: full
-        options: [full, management, recovery, performance, packaging, published-installer, installed-schedule, installed-outage, installed-access, installed-recovery, installed-unc, installed-sql, notifications]
+        options: [full, management, recovery, performance, packaging, published-installer, installed-schedule, installed-outage, installed-access, installed-recovery, installed-unc, installed-sql, recent-upgrade, notifications]
       published_version:
         description: 'For published-installer: agent version without v (for example 0.2.0-alpha.39)'
         required: false
@@ -43,7 +43,7 @@ permissions:
 
 jobs:
   verify:
-    if: github.event_name != 'workflow_dispatch' || (inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'notifications' && inputs.scope != 'performance' && (inputs.scope != 'packaging' || inputs.platform != 'windows'))
+    if: github.event_name != 'workflow_dispatch' || (inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'recent-upgrade' && inputs.scope != 'notifications' && inputs.scope != 'performance' && (inputs.scope != 'packaging' || inputs.platform != 'windows'))
     strategy:
       fail-fast: false
       matrix:
@@ -266,7 +266,7 @@ jobs:
           retention-days: 14
 
   native-agent-service:
-    if: github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'notifications' && inputs.scope != 'performance' && inputs.scope != 'recovery')
+    if: github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'recent-upgrade' && inputs.scope != 'notifications' && inputs.scope != 'performance' && inputs.scope != 'recovery')
     runs-on: ${{ inputs.windows_runner || 'windows-latest' }}
     timeout-minutes: 10
     env:
@@ -597,3 +597,9 @@ jobs:
           path: artifacts/installed-agent/*-result.json
           retention-days: 14
           if-no-files-found: ignore
+
+  recent-upgrade:
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'recent-upgrade'
+    uses: ./.github/workflows/agent-upgrade.yml
+    with:
+      candidate_sha256: ${{ inputs.installer_sha256 }}
