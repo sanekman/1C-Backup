@@ -24,7 +24,10 @@ function Get-Installer($tagVersion, $hash) {
     return $path
 }
 function Install-Agent($path) {
-    $process = Start-Process -FilePath $path -ArgumentList @('/S', ('/D=' + $install)) -PassThru -Wait
+    Write-Host "Installing $([IO.Path]::GetFileName($path))"
+    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', ('/DIR="' + $install + '"'))
+    $process = Start-Process -FilePath $path -ArgumentList $arguments -PassThru
+    if (!$process.WaitForExit(180000)) { $process.Kill(); throw 'Installer did not exit within three minutes.' }
     if ($process.ExitCode -ne 0) { throw "Installer failed with exit code $($process.ExitCode)." }
 }
 function Build-Probe($name) {
@@ -55,7 +58,7 @@ if ($baseline -eq '0.2.0-alpha.41') {
         ParentId = $PID
         ParentStartedTicks = 0
         InstallDirectory = $install
-        InstallerKind = 'nsis'
+        InstallerKind = 'inno'
         Version = $version
         Restart = $false
     } | ConvertTo-Json | Set-Content -LiteralPath $planPath
