@@ -12,6 +12,14 @@ internal static partial class DesktopSmoke
     private static async Task VerifyConsoleAsync(MainWindow window, Action<string> click, Action<string> screenshot)
     {
         T Find<T>(string name) where T : FrameworkElement => (T)window.FindName(name);
+        if (Environment.GetEnvironmentVariable("SPBACKUP_EXPECTED_DPI") is { } expectedDpi)
+        {
+            var dpi = VisualTreeHelper.GetDpi(window);
+            if (!int.TryParse(expectedDpi, out var expected) ||
+                Math.Abs(dpi.PixelsPerInchX - expected) > 0.5 ||
+                Math.Abs(dpi.PixelsPerInchY - expected) > 0.5)
+                throw new InvalidOperationException($"Фактический DPI окна {dpi.PixelsPerInchX}×{dpi.PixelsPerInchY}, ожидался {expectedDpi}.");
+        }
         var theme = Find<ComboBox>("ThemePicker");
         var original = (window.Width, window.Height, theme.SelectedValue);
         var jobs = Find<DataGrid>("Jobs");
