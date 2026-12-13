@@ -7,9 +7,11 @@ if (!$IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:SPBACKUP_UPGRADE_SMO
 $baselineHash = switch ($baseline) {
     '0.2.0-alpha.35' { '6d8064c9d7f749e6a15bd62a7d0529adf0cea481149d25d383183edea8cffc00' }
     '0.2.0-alpha.41' { 'f292545fff2601ef051b97ebce2e2869c9c1afde5b8e0a40a27644e0c6e613b8' }
+    '0.2.0-alpha.43' { 'cc8ca529a1a65fe3acd6cbe158397cb60cb2906cf9916e340922ddbf5915c618' }
     default { throw 'Unexpected baseline.' }
 }
-$version = '0.2.0-alpha.42'
+$candidate = $baseline -eq '0.2.0-alpha.43'
+$version = if ($candidate) { '0.2.0-alpha.44' } else { '0.2.0-alpha.42' }
 $install = Join-Path $env:ProgramFiles 'SP Backup'
 $profile = Join-Path $env:LOCALAPPDATA 'OneCBackup'
 if ((Test-Path $install) -or (Test-Path $profile) -or (Get-Service OneCBackupAgent -ErrorAction SilentlyContinue)) {
@@ -45,7 +47,13 @@ $fixture = Get-Content (Join-Path $state 'fixture.json') -Raw | ConvertFrom-Json
 & (Join-Path $install 'SPBackup.Agent.exe') --run-job $fixture.JobId --data-dir $profile
 dotnet $oldProbe snapshot $state $install
 
-if ($baseline -eq '0.2.0-alpha.41') {
+if ($candidate) {
+    $savedProfile = Join-Path $work 'saved-profile'
+    Copy-Item -LiteralPath $profile -Destination $savedProfile -Recurse
+    $installer = $env:SPBACKUP_CANDIDATE_INSTALLER
+    if ((Get-FileHash -LiteralPath $installer).Hash -ne $expected) { throw 'Candidate checksum mismatch.' }
+    Install-Agent $installer
+} elseif ($baseline -eq '0.2.0-alpha.41') {
     $updates = (New-Item -ItemType Directory (Join-Path $work 'updates')).FullName
     dotnet run --project published-source/tests/updates/PublishedUpdateProbe.csproj -- $baseline $version $updates
     $installer = Join-Path $updates ($expected.ToLowerInvariant() + '.exe')
@@ -73,4 +81,19 @@ if ($baseline -eq '0.2.0-alpha.41') {
 if ((Get-Content (Join-Path $install 'VERSION.txt') -Raw).Trim() -ne $version) { throw 'Unexpected version after upgrade.' }
 $newProbe = Build-Probe 'new'
 dotnet $newProbe verify-one $state $install
+if ($candidate) {
+    & (Join-Path $install 'SPBackup.Agent.exe') --run-job $fixture.JobId --data-dir $profile
+    dotnet $newProbe verify-two $state $install
+    $uninstaller = Join-Path $install 'unins000.exe'
+    $process = Start-Process $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
+    if (!$process.WaitForExit(180000) -or $process.ExitCode -ne 0) { throw 'Candidate uninstall failed.' }
+    Move-Item -LiteralPath $profile -Destination (Join-Path $work 'candidate-profile')
+    Copy-Item -LiteralPath $savedProfile -Destination $profile -Recurse
+    Install-Agent $oldInstaller
+    if ((Get-Content (Join-Path $install 'VERSION.txt') -Raw).Trim() -ne $baseline) { throw 'Unexpected rollback version.' }
+    dotnet $oldProbe verify-one $state $install
+    @{success=$true; source=$env:GITHUB_SHA; baseline=$baseline; candidate=$version;
+        sha256=$expected; restoredAfterUpgrade=$true; savedProfileRestored=$true} |
+        ConvertTo-Json | Set-Content artifacts/alpha44-upgrade-result.json
+}
 dotnet $newProbe cleanup $state $install

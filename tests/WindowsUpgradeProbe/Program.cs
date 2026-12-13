@@ -99,6 +99,7 @@ internal static class Probe
             var baseline = Environment.GetEnvironmentVariable("SPBACKUP_UPGRADE_BASELINE") switch
             {
                 "0.2.0-alpha.35" => "0.2.0-alpha.35+0da787dac345567ef64e2079df1ba9b870635b9a",
+                "0.2.0-alpha.43" => "0.2.0-alpha.43+9b6deea22cdcebf66f3358e0ee3cab83b3679deb",
                 "0.2.0-alpha.41" => "0.2.0-alpha.41+9797c60d8e4e3d46e7ac23a2094f3a11180e2248",
                 _ => "0.2.0-alpha.40+fc527d9fc4b603bdb3ffac687c70c71bb44b32fc"
             };

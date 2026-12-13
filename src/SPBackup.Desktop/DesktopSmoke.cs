@@ -275,8 +275,12 @@ internal static partial class DesktopSmoke
                 if (tag != "v" + buildVersion)
                     throw new InvalidOperationException($"Версия сборки «{buildVersion}» не соответствует тегу «{tag}».");
             }
-            else if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" && buildVersion != "0.1.0-dev")
-                throw new InvalidOperationException($"Для сборки без тега ожидалась версия 0.1.0-dev, получена «{buildVersion}».");
+            else if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+            {
+                var expectedVersion = Environment.GetEnvironmentVariable("SPBACKUP_CANDIDATE_VERSION") ?? "0.1.0-dev";
+                if (buildVersion != expectedVersion)
+                    throw new InvalidOperationException($"Ожидалась версия «{expectedVersion}», получена «{buildVersion}».");
+            }
             var expectedRevision = Environment.GetEnvironmentVariable("GITHUB_SHA");
             if (expectedRevision is not null && ApplicationBuildInfo.Revision != expectedRevision)
                 throw new InvalidOperationException("Идентификатор сборки не соответствует исходному коду.");

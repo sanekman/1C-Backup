@@ -26,6 +26,10 @@ on:
         type: choice
         default: full
         options: [full, management, recovery, performance, packaging, published-installer, installed-schedule, installed-outage, installed-access, installed-recovery, installed-unc, installed-sql, recent-upgrade, dpi-check, notifications]
+      alpha44_candidate:
+        description: 'Build the alpha.44 candidate and verify upgrade and rollback from alpha.43'
+        type: boolean
+        default: false
       published_version:
         description: 'For published-installer: agent version without v (for example 0.2.0-alpha.39)'
         required: false
@@ -459,13 +463,20 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tests/distribution/run_update_handoff.py
+      - name: Set the unpublished candidate version
+        if: inputs.alpha44_candidate
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -ne 'branch') { throw 'A candidate must be built from a branch.' }
+          "Version=0.2.0-alpha.44" >> $env:GITHUB_ENV
+          "SPBACKUP_CANDIDATE_VERSION=0.2.0-alpha.44" >> $env:GITHUB_ENV
       - run: python tools/build_windows_distribution.py
       - shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $PWD ('artifacts/SP-Backup-' + (Get-Content artifacts/distribution-version.txt).Trim() + '-windows-x64.zip')))
           try {
-            $expectedVersion = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.1.0-dev' }
+            $expectedVersion = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } elseif ($env:SPBACKUP_CANDIDATE_VERSION) { $env:SPBACKUP_CANDIDATE_VERSION } else { '0.1.0-dev' }
             foreach ($project in @('SPBackup.Desktop', 'SPBackup.Agent', 'SPBackup.Core')) {
               $entry = $zip.GetEntry("SP-Backup/$project.dll")
               $path = Join-Path $PWD "artifacts/$project.version-check.dll"
@@ -519,6 +530,38 @@ jobs:
           $files = Get-ChildItem "artifacts/SP-Backup-$version-windows-x64*" | ForEach-Object { $_.FullName }
           gh release create "$env:GITHUB_REF_NAME" @files --verify-tag --prerelease --title "SP Backup $version — Windows x64" --notes-file artifacts/release-notes-with-updates.md
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+
+  alpha44-upgrade:
+    if: inputs.alpha44_candidate
+    needs: package
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.402
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-distribution
+          path: artifacts/candidate
+      - name: Verify upgrade from alpha.43 and rollback with saved profile
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPBACKUP_UPGRADE_SMOKE: '1'
+          SPBACKUP_UPGRADE_BASELINE: '0.2.0-alpha.43'
+        run: |
+          $name = 'SP-Backup-0.2.0-alpha.44-windows-x64-setup.exe'
+          $path = Join-Path $PWD "artifacts/candidate/$name"
+          $digest = ((Get-Content -LiteralPath "$path.sha256" -Raw).Trim() -split '\s+')[0]
+          $env:CANDIDATE_SHA256 = $digest
+          $env:SPBACKUP_CANDIDATE_INSTALLER = $path
+          & ./tests/distribution/recent_windows_upgrade.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alpha44-upgrade-verification
+          path: artifacts/alpha44-upgrade-result.json
 
   installed-agent-acceptance:
     if: github.event_name == 'workflow_dispatch' && (inputs.scope == 'installed-schedule' || inputs.scope == 'installed-outage' || inputs.scope == 'installed-access' || inputs.scope == 'installed-recovery' || inputs.scope == 'installed-unc' || inputs.scope == 'installed-sql')
