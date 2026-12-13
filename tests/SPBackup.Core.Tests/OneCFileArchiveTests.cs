@@ -16,6 +16,23 @@ public sealed class OneCFileArchiveTests : IDisposable
         DestinationDirectory = Path.Combine(root, "copies"), OneCMethod = OneCBackupMethod.FileArchive
     };
 
+    [Fact]
+    public void OnlySuccessfulOpenDatabaseCopiesGetAnInformationalNote()
+    {
+        var run = new BackupRun(Guid.NewGuid(), jobId, "1C", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow,
+            BackupRunStatus.Succeeded, root, Warnings: [OneCFileArchiveExecutor.OpenDatabaseWarning]);
+        var current = run with { Warnings = [], Issues = [new("OneCOpenDatabase", "Info", "Source")] };
+        Assert.True(current.OpenDatabaseNote);
+        Assert.Equal("Успешно", current.StatusDescription);
+        Assert.False((current with { Issues = [] }).OpenDatabaseNote);
+        Assert.True(run.OpenDatabaseNote);
+        Assert.Equal("Успешно", run.StatusDescription);
+        Assert.False((run with { Status = BackupRunStatus.PartiallySucceeded }).OpenDatabaseNote);
+        Assert.False((run with { Status = BackupRunStatus.Failed }).OpenDatabaseNote);
+        Assert.Equal("С предупреждениями", (run with
+            { Warnings = [OneCFileArchiveExecutor.OpenDatabaseWarning, "Ошибка очистки"] }).StatusDescription);
+    }
+
     public OneCFileArchiveTests()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SourceFile)!);

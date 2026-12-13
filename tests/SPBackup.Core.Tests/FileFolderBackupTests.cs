@@ -781,6 +781,30 @@ public sealed partial class FileFolderBackupTests : IDisposable
         Assert.True(replacement.Backup.FileSnapshot!.IsFull);
     }
 
+    [Theory]
+    [InlineData(false, "папке восстановления")]
+    [InlineData(true, "временной папке")]
+    public async Task RestoreWithInsufficientSpaceLeavesExistingFilesAndCatalogUntouched(bool workFull, string location)
+    {
+        await File.WriteAllTextAsync(Path.Combine(Source, "a.txt"), "backup contents");
+        var record = await Run();
+        var marker = Path.Combine(RestoreParent, "a.txt");
+        await File.WriteAllTextAsync(marker, "existing contents");
+        var before = JsonSerializer.Serialize(await catalog.ReadAsync());
+        var restorer = new FileBackupRestorer(storage, catalog, Path.Combine(root, "default-work"))
+        {
+            AvailableBytes = path => path.StartsWith(RestoreParent, StringComparison.Ordinal)
+                ? (workFull ? long.MaxValue : 0)
+                : (workFull ? 0 : long.MaxValue)
+        };
+        var error = await Assert.ThrowsAsync<IOException>(() => restorer.RestoreAsync(record, Job, RestoreParent));
+        Assert.Contains(location, error.Message);
+        Assert.Equal(new[] { marker }, Directory.GetFileSystemEntries(RestoreParent));
+        Assert.Equal("existing contents", await File.ReadAllTextAsync(marker));
+        Assert.Equal(before, JsonSerializer.Serialize(await catalog.ReadAsync()));
+        Assert.Empty(Directory.GetDirectories(Job.TemporaryDirectory!, "file-restore-*"));
+    }
+
     [Fact]
     public async Task CancelledRestoreRemovesOnlyItsOwnStagingAndLeavesCatalogUnchanged()
     {

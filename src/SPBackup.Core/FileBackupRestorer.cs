@@ -13,6 +13,8 @@ public sealed record FileRestoreItem(string Path, bool IsDirectory, bool FromEar
 public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog catalog, string defaultWorkRoot,
     IArchivePasswordStore? passwords = null)
 {
+    internal Func<string, long?> AvailableBytes { get; init; } = BackupDiskSpace.AvailableBytes;
+
     public async Task<IReadOnlyList<FileRestoreItem>> ReadContentsAsync(BackupRecord selected, BackupJob job,
         CancellationToken cancellationToken = default, string? passwordOverride = null, bool allowOtherDestinations = false)
     {
@@ -114,9 +116,22 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
                     cancellationToken.ThrowIfCancellationRequested();
                     var path = FileBackupPaths.Resolve(stage, directory); RejectAncestorReparse(path); Directory.CreateDirectory(path);
                 }
+                var files = manifest.Files.ToDictionary(file => file.Path, StringComparer.Ordinal);
+                if (AvailableBytes(stage) is >= 0 and var available)
+                {
+                    long growth = 0;
+                    foreach (var name in changed)
+                    {
+                        var path = FileBackupPaths.Resolve(stage, name);
+                        RejectAncestorReparse(path);
+                        var oldLength = File.Exists(path) ? new FileInfo(path).Length : 0;
+                        growth = checked(growth + (files[name].Length - oldLength));
+                        CheckSpace("папке восстановления", growth, available);
+                    }
+                }
+
                 using (var zip = new ZipFile(archivePath) { Password = password })
                 {
-                    var files = manifest.Files.ToDictionary(file => file.Path, StringComparer.Ordinal);
                     var applied = 0;
                     foreach (var name in changed)
                     {
@@ -201,12 +216,19 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
     private async Task<FileBackupManifest> ReadArchiveAsync(FileBackupReadPlan plan, BackupRecord record, BackupJob job, string path, string? password,
         CancellationToken token, IProgress<BackupExportProgress>? progress = null)
     {
+        CheckSpace("временной папке", record.Backup.Length, AvailableBytes(Path.GetDirectoryName(path)!));
         await plan.ExportAsync(record, job, new(storage), path, token, progress);
         var manifest = await FileBackupZip.ReadManifestAsync(path, password, token);
         if (manifest.GetSnapshot() != record.Backup.FileSnapshot)
             throw new InvalidDataException("Индекс архива не совпадает с зарегистрированной файловой цепочкой.");
         return manifest;
     }
+    private static void CheckSpace(string location, long required, long? available)
+    {
+        if (available is >= 0 && required > available.Value)
+            throw new IOException($"Недостаточно места в {location}. Нужно {BackupDiskSpace.Format(required)}, доступно {BackupDiskSpace.Format(available.Value)}.");
+    }
+
     internal static void RejectAncestorReparse(string path)
     {
         var current = Path.GetFullPath(path);

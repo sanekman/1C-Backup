@@ -73,9 +73,9 @@ public sealed class JobRunOverviewConverter : IMultiValueConverter
         if (!overview.Runs.TryGetValue(id, out var run))
             return new JobRunBadge("Не запускалось", StatusTone.Neutral, "Для этого задания нет записей в истории. Создайте пробную копию, чтобы проверить настройки.");
         if (RunDiagnosis.Recovered(run))
-            return new JobRunBadge("Доставлено повторно", run.Warnings?.Count > 0 || run.Backup?.FileSnapshot?.IsIncomplete == true
+            return new JobRunBadge("Доставлено повторно", run.HasWarnings || run.Backup?.FileSnapshot?.IsIncomplete == true
                 ? StatusTone.Warning : StatusTone.Success, RunDiagnosis.Explain(run));
-        var warnings = run.Status == BackupRunStatus.Succeeded && run.Warnings?.Count > 0;
+        var warnings = run.Status == BackupRunStatus.Succeeded && run.HasWarnings;
         var label = run.Status == BackupRunStatus.PartiallySucceeded && run.Destinations is { } destinations
             ? $"Частично · {destinations.Count(target => target.Record is not null)} из {destinations.Count}"
             : warnings ? "Предупреждения" : run.StatusDescription;

@@ -488,7 +488,7 @@ public partial class MainWindow
             : latest is null ? "Первая копия ещё не создана. Нажмите «Создать копию», чтобы проверить настройки."
             : latest.Status switch
             {
-                BackupRunStatus.Succeeded when latest.Warnings?.Count > 0 => "Копия создана, есть предупреждения. Откройте «Подробнее».",
+                BackupRunStatus.Succeeded when latest.HasWarnings => "Копия создана, есть предупреждения. Откройте «Подробнее».",
                 BackupRunStatus.Succeeded when latest.Destinations is not null => $"Копия доставлена во все {latest.Destinations.Count} хранилища. Откройте «Подробнее».",
                 BackupRunStatus.Succeeded => "Копия создана. Откройте «Открыть копию», чтобы проверить её или найти файл.",
                 BackupRunStatus.PartiallySucceeded => $"Копия доставлена в {latest.Destinations?.Count(destination => destination.Record is not null)} из {latest.Destinations?.Count} хранилищ. Откройте «Подробнее» для ошибок доставки.",
@@ -500,7 +500,7 @@ public partial class MainWindow
         {
             resultText += " · " + (latest.FinishedUtc ?? latest.StartedUtc).ToLocalTime().ToString("dd.MM HH:mm");
             var brush = latest.Status == BackupRunStatus.Succeeded
-                ? latest.Warnings?.Count > 0 ? "WarningBrush" : "SuccessBrush" : "ErrorBrush";
+                ? latest.HasWarnings ? "WarningBrush" : "SuccessBrush" : "ErrorBrush";
             SelectedJobSummary.Foreground = (System.Windows.Media.Brush)FindResource(brush);
         }
         var filePlan = !job.IsFileSnapshot ? "" : job.FileBackupMode == FileBackupMode.Full ? "Полная при каждом запуске"

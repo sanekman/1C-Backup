@@ -59,12 +59,13 @@ public partial class MainWindow
     private sealed record ConsoleEvent(BackupRun Run)
     {
         public string Time => Run.StartedUtc.ToLocalTime().ToString("dd.MM HH:mm:ss");
-        public string Message { get; } = RunDiagnosis.Explain(Run) is { Length: > 0 } advice ? advice
+        public string Message => Run.OpenDatabaseNote ? "Копия создана при открытой базе" : FullMessage;
+        public string FullMessage { get; } = RunDiagnosis.Explain(Run) is { Length: > 0 } advice ? advice
             : string.IsNullOrWhiteSpace(Run.Details) ? Run.StatusDescription : Run.Details;
         public bool Problem => NeedsAttention(Run);
     }
 
-    private static bool NeedsAttention(BackupRun run) => run.Warnings?.Count > 0 ||
+    private static bool NeedsAttention(BackupRun run) => run.HasWarnings ||
         run.Backup?.FileSnapshot?.IsIncomplete == true || !RunDiagnosis.Recovered(run) &&
         run.Status is BackupRunStatus.Failed or BackupRunStatus.PartiallySucceeded
             or BackupRunStatus.Interrupted or BackupRunStatus.Cancelled;

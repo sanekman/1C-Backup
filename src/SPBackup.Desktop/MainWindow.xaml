@@ -197,7 +197,7 @@
                   AutomationProperties.Name="Журнал событий. Нажмите Enter или дважды щёлкните для перехода в историю">
          <DataGrid.RowStyle>
           <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-           <Setter Property="ToolTip" Value="{Binding Message}"/>
+           <Setter Property="ToolTip" Value="{Binding FullMessage}"/>
            <Style.Triggers><DataTrigger Binding="{Binding Problem}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger></Style.Triggers>
           </Style>
          </DataGrid.RowStyle>
@@ -209,8 +209,16 @@
            <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
              <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-             <Setter Property="ToolTip" Value="{Binding Message}"/>
+             <Setter Property="ToolTip" Value="{Binding FullMessage}"/>
              <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+             <Style.Triggers>
+              <DataTrigger Binding="{Binding Run.OpenDatabaseNote}" Value="True">
+               <Setter Property="Foreground" Value="{DynamicResource CommentBrush}"/>
+               <Setter Property="HorizontalAlignment" Value="Left"/>
+               <Setter Property="Padding" Value="5,1"/>
+               <Setter Property="Background" Value="{DynamicResource CommentSurfaceBrush}"/>
+              </DataTrigger>
+             </Style.Triggers>
             </Style>
            </DataGridTextColumn.ElementStyle>
           </DataGridTextColumn>

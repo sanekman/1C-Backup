@@ -28,6 +28,8 @@ internal static class DesktopTheme
         ("PanelBrush", "#EDF2F8", "#243142"),
         ("SelectionBrush", "#E0EDFF", "#244B78"),
         ("SelectionTextBrush", "#1E3A8A", "#EDF6FF"),
+        ("CommentBrush", "#FFE36B", "#FFE36B"),
+        ("CommentSurfaceBrush", "#51400D", "#40341C"),
         ("WarningSurfaceBrush", "#FFFBEB", "#40341C"),
         ("WarningBrush", "#92400E", "#F8CD72"),
         ("ErrorBrush", "#B91C1C", "#FF9999"),
@@ -101,7 +103,7 @@ internal static class DesktopTheme
                 "ActionBrush" or "SelectionBrush" => SystemColors.HighlightColor,
                 "ActionTextBrush" or "SelectionTextBrush" => SystemColors.HighlightTextColor,
                 "LineBrush" or "BorderBrush" or "MutedBrush" or "TextBrush" or "StatusTextBrush"
-                    or "WarningBrush" or "ErrorBrush" or "SuccessBrush" => SystemColors.WindowTextColor,
+                    or "CommentBrush" or "WarningBrush" or "ErrorBrush" or "SuccessBrush" => SystemColors.WindowTextColor,
                 "LinkBrush" => SystemColors.HotTrackColor,
                 _ => SystemColors.WindowColor
             };

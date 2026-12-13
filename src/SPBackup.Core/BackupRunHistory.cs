@@ -15,9 +15,17 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<DestinationResult>? Destinations { get; init; }
     [System.Text.Json.Serialization.JsonIgnore]
+    public bool OpenDatabaseNote => Status == BackupRunStatus.Succeeded && Error == null
+        && Backup?.FileSnapshot?.IsIncomplete != true
+        && (Warnings is [OneCFileArchiveExecutor.OpenDatabaseWarning]
+            || Warnings is null or { Count: 0 } && Comment != null)
+        && Issues?.Any(issue => issue.Code != "OneCOpenDatabase" && issue.Severity is "Error" or "Warning") != true;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasWarnings => Warnings?.Count > 0 && !OpenDatabaseNote;
+    [System.Text.Json.Serialization.JsonIgnore]
     public string StatusDescription => Status switch
     {
-        BackupRunStatus.Running => "Выполняется", BackupRunStatus.Succeeded => Warnings?.Count > 0 ? "С предупреждениями" : "Успешно",
+        BackupRunStatus.Running => "Выполняется", BackupRunStatus.Succeeded => HasWarnings ? "С предупреждениями" : "Успешно",
         BackupRunStatus.Cancelled => "Отменено", BackupRunStatus.Interrupted => "Прервано",
         BackupRunStatus.PartiallySucceeded => "Частично", _ => "Ошибка"
     };
