@@ -15,6 +15,10 @@ public static class AgentCapabilities
     public const string ConfigurationReceiptsV1 = "configuration-receipts-v1";
 
     public const string RemoteRunsV1 = "remote-runs-v1";
+    public const string ManagedRemoteFoldersV1 = "managed-ftp-drive-v1";
+    public const string ManagedWebDavV1 = "managed-webdav-v1";
+    public const string ManagedPostgreSqlV1 = "managed-postgresql-v1";
+    public const string ManagedSqlServerV1 = "managed-sqlserver-v1";
     public const string BackupAgeV1 = "backup-age-v1";
     public const string ManagedSecretsV1 = "managed-secrets-v1";
 
@@ -23,7 +27,20 @@ public static class AgentCapabilities
     public static IReadOnlyList<string> Reported { get; } = Array.AsReadOnly(new[]
         { ConfigurationV1, StrictConfigurationV1, PostgreSqlTlsV1, ConfigurationReceiptsV1 });
     public static string HeaderValue => string.Join(",", Reported);
-    internal static string ExecutionHeaderValue(bool managed) => managed ? HeaderValue + "," + ManagedExecutionV1 + "," + RemoteRunsV1 + "," + ManagedSecretsV1 + "," + BackupAgeV1 : HeaderValue;
+    internal static string ExecutionHeaderValue(bool managed)
+    {
+        if (!managed) return HeaderValue;
+        var value = string.Join(",", HeaderValue, ManagedExecutionV1, RemoteRunsV1, ManagedSecretsV1, BackupAgeV1);
+#if !SERVER_CONTRACTS
+        if (OperatingSystem.IsWindows())
+        {
+            value += "," + ManagedSqlServerV1 + "," + ManagedWebDavV1 + "," + ManagedRemoteFoldersV1;
+            if (PostgreSqlToolDiscovery.DefaultInstallation() != null)
+                value += "," + ManagedPostgreSqlV1;
+        }
+#endif
+        return value;
+    }
 
     private static bool First(char c) => c is >= 'a' and <= 'z' or >= '0' and <= '9';
     public static bool Valid(IReadOnlyList<string>? values) => values is { Count: <= 32 }

@@ -18,7 +18,11 @@ public partial class GoogleDriveWindow : Window
     {
         this.existingFolder = existingFolder; this.credentialKey = credentialKey;
         InitializeComponent();
-        if (existingFolder is not null) ConnectButton.Content = "Войти и подтвердить доступ к прежней папке";
+        if (existingFolder is not null)
+        {
+            FolderInstructions.Text = $"Войдите через браузер и подтвердите доступ к папке Google Drive с ID {existingFolder}. Папка должна быть доступна этому OAuth-приложению.";
+            ConnectButton.Content = "Войти и подтвердить доступ к папке";
+        }
         Closed += (_, _) => cancellation.Cancel();
         if (credentialKey is not null) Loaded += async (_, _) =>
         {
@@ -58,7 +62,7 @@ public partial class GoogleDriveWindow : Window
             using var http = GoogleDriveClient.CreateHttpClient();
             var credentials = await GoogleDriveAuthorization.ConnectAsync(client, http,
                 url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }), cancellation.Token);
-            Status.Text = "Создание папки для копий…";
+            Status.Text = existingFolder == null ? "Создание папки для копий…" : "Проверка доступа к папке…";
             var drive = new GoogleDriveClient(http, credentials);
             var folder = existingFolder ?? await drive.CreateFolderAsync(cancellation.Token);
             await drive.CheckFolderAsync(folder, cancellation.Token);

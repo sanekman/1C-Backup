@@ -50,6 +50,20 @@
         yield return ("Название", before.Name, after.Name);
         yield return ("Тип источника", SourceKind(before), SourceKind(after));
         yield return ("Источник", before.Source, after.Source);
+        if (before.ManagedSecrets?.PostgreSql != null || after.ManagedSecrets?.PostgreSql != null)
+        {
+            var oldPg = before.ManagedSecrets?.PostgreSql;
+            var newPg = after.ManagedSecrets?.PostgreSql;
+            yield return ("Сервер PostgreSQL", oldPg?.Host ?? "—", newPg?.Host ?? "—");
+            yield return ("Порт", oldPg?.Port.ToString() ?? "—", newPg?.Port.ToString() ?? "—");
+            yield return ("Пользователь", oldPg?.Username ?? "—", newPg?.Username ?? "—");
+        }
+        if (before.SqlServer != null || after.SqlServer != null)
+        {
+            yield return ("Сервер MS SQL", before.SqlServer?.Server ?? "—", after.SqlServer?.Server ?? "—");
+            yield return ("Запись BAK", before.SqlServer?.ServerBackupDirectory ?? "—", after.SqlServer?.ServerBackupDirectory ?? "—");
+            yield return ("Чтение агентом", before.SqlServer?.AgentReadDirectory ?? "—", after.SqlServer?.AgentReadDirectory ?? "—");
+        }
         yield return ("Расписание", Schedule(before), Schedule(after));
         yield return ("Хранилища и лимиты", Destinations(before), Destinations(after));
         yield return ("Пароль ZIP", Password(before), Password(after));
@@ -60,7 +74,7 @@
         yield return ("Открытая база 1С", OpenDatabase(before), OpenDatabase(after));
     }
 
-    private static string SourceKind(ManagedFileJob job) => job.Kind == "OneCFile" ? "Файловая база 1С" : "Файлы и папки";
+    private static string SourceKind(ManagedFileJob job) => job.Kind == "PostgreSql" ? "PostgreSQL — полный дамп" : job.Kind == "SqlServer" ? "MS SQL — полная копия" : job.Kind == "OneCFile" ? "Файловая база 1С" : "Файлы и папки";
     private static string Password(ManagedFileJob job) => job.ManagedSecrets?.ArchivePassword == true ? "Требуется" : "Не требуется";
     private static string Freshness(ManagedFileJob job) => job.MaximumBackupAgeHours is { } hours ? $"{hours} ч" : "Контроль выключен";
     private static string OpenDatabase(ManagedFileJob job) => job.Kind != "OneCFile" ? "—" : job.AllowOpenOneCDatabase ? "Разрешена" : "Требуется закрыть";
@@ -73,7 +87,7 @@
     private static string Destinations(ManagedFileJob job)
     {
         static string Label(string path, string kind, int count) =>
-            $"{path} ({(kind == "NetworkShare" ? "сетевая папка" : "локальная папка")}, лимит {count})";
+            $"{path} ({(kind == "Ftp" ? "FTP/FTPS" : kind == "GoogleDrive" ? "Google Drive" : kind == "WebDav" ? "WebDAV" : kind == "NetworkShare" ? "сетевая папка" : "локальная папка")}, лимит {count})";
 
         return string.Join(" · ", (job.AdditionalDestinations ?? []).Select(item =>
             Label(item.DestinationDirectory, item.StorageKind, item.KeepLast ?? job.KeepLast))

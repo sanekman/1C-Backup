@@ -30,6 +30,23 @@ internal static class ConfigurationCompatibility
                     required.Add(AgentCapabilities.ManagedSecretsV1);
                 if (job.EnumerateObject().Any(p => p.Name.Equals("maximumBackupAgeHours", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind != JsonValueKind.Null))
                     required.Add(AgentCapabilities.BackupAgeV1);
+                if (job.EnumerateObject().Any(p =>
+                    p.Name.Equals("sqlServer", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind != JsonValueKind.Null ||
+                    p.Name.Equals("kind", StringComparison.OrdinalIgnoreCase) && string.Equals(p.Value.GetString(), "SqlServer", StringComparison.OrdinalIgnoreCase)))
+                    required.Add(AgentCapabilities.ManagedSqlServerV1);
+                foreach (var secrets in job.EnumerateObject().Where(p => p.Name.Equals("managedSecrets", StringComparison.OrdinalIgnoreCase)
+                    && p.Value.ValueKind == JsonValueKind.Object))
+                {
+                    if (secrets.Value.EnumerateObject().Any(p => p.Name.Equals("remoteFolders", StringComparison.OrdinalIgnoreCase)
+                        && p.Value.ValueKind == JsonValueKind.True))
+                        required.Add(AgentCapabilities.ManagedRemoteFoldersV1);
+                    if (secrets.Value.EnumerateObject().Any(p => p.Name.Equals("webDav", StringComparison.OrdinalIgnoreCase)
+                        && p.Value.ValueKind == JsonValueKind.True))
+                        required.Add(AgentCapabilities.ManagedWebDavV1);
+                    if (secrets.Value.EnumerateObject().Any(p => p.Name.Equals("postgreSql", StringComparison.OrdinalIgnoreCase)
+                        && p.Value.ValueKind != JsonValueKind.Null))
+                        required.Add(AgentCapabilities.ManagedPostgreSqlV1);
+                }
                 // Inspect every spelling, not just the first matching property. Ambiguous JSON
                 // must not hide a TLS requirement from compatibility negotiation.
                 foreach (var field in job.EnumerateObject().Where(p => p.Name.Equals("postgreSql", StringComparison.OrdinalIgnoreCase)))

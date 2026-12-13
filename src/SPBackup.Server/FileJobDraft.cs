@@ -15,6 +15,16 @@ public sealed partial class FileJobDraft
     public string SuggestedName { get; set; } = "";
     public string Kind { get; set; } = "FilesAndFolders";
     public string Source { get; set; } = "";
+    public string PgHost { get; set; } = "";
+    public string PgPort { get; set; } = "5432";
+    public string PgUser { get; set; } = "";
+    private ManagedPostgreSqlSource PgSource => new(PgHost?.Trim() ?? "",
+        int.TryParse(PgPort, out var port) ? port : 0, PgUser?.Trim() ?? "");
+    public string SqlInstance { get; set; } = "";
+    public string SqlDirectory { get; set; } = "";
+    public string SqlReadDirectory { get; set; } = "";
+    private ManagedSqlSettings? SqlSettings => Kind == "SqlServer"
+        ? new(SqlInstance?.Trim() ?? "", SqlDirectory?.Trim() ?? "", SqlReadDirectory?.Trim() ?? "") : null;
     public bool AllowOpen { get; set; }
     public string Schedule { get; set; } = "Manual";
     public bool Enabled { get; set; } = true;
@@ -48,8 +58,18 @@ public sealed partial class FileJobDraft
         if (step == 1)
         {
             if (string.IsNullOrWhiteSpace(Name) || Name.Trim().Length > 256 || Name.Any(char.IsControl)) errors.Add("Введите название задания: от 1 до 256 символов.");
-            if (Kind is not ("FilesAndFolders" or "OneCFile")) errors.Add("Выберите файлы и папки или файловую базу 1С.");
-            if (!FileConfigurationContract.WindowsPath(Source?.Trim())) errors.Add("Укажите полный путь на компьютере агента: C:\\Данные или \\\\сервер\\папка. Относительные пути и адреса сайтов не подходят.");
+            if (Kind == "PostgreSql")
+            {
+                if (!PgSource.Valid() || !ManagedPostgreSqlSource.ValidDatabase(Source?.Trim()))
+                    errors.Add("Укажите имя базы PostgreSQL, один сервер, порт от 1 до 65535 и пользователя.");
+            }
+            else if (Kind == "SqlServer")
+            {
+                if (!FileConfigurationContract.ValidSqlSource(Source?.Trim(), SqlSettings))
+                    errors.Add("Укажите имя базы до 128 символов, адрес MS SQL без строки подключения и оба полных пути к папке BAK.");
+            }
+            else if (Kind is not ("FilesAndFolders" or "OneCFile")) errors.Add("Выберите тип источника.");
+            else if (!FileConfigurationContract.WindowsPath(Source?.Trim())) errors.Add("Укажите полный путь на компьютере агента: C:\\Данные или \\\\сервер\\папка. Относительные пути и адреса сайтов не подходят.");
         }
         if (step == 2)
         {
@@ -61,13 +81,13 @@ public sealed partial class FileJobDraft
         }
         if (step == 3)
         {
-            if (!FileConfigurationContract.WindowsPath(Destination?.Trim())) errors.Add("Укажите полную папку для копий на диске агента или сетевой путь UNC.");
+            if (!FileConfigurationContract.ValidFolder(Destination?.Trim())) errors.Add("Укажите путь на диске агента, UNC, WebDAV, FTP/FTPS или gdrive:ID. Укажите адрес без логина, пароля и параметров.");
             if (!string.IsNullOrWhiteSpace(Temporary) && !FileConfigurationContract.WindowsPath(Temporary.Trim())) errors.Add("Рабочая папка должна быть полным Windows-путём. Можно оставить её пустой.");
             if (!int.TryParse(Keep, out var keep) || keep is < 1 or > 10000) errors.Add("Количество хранимых архивов должно быть от 1 до 10000.");
             if (BackupMode is not ("Full" or "Incremental")) errors.Add("Выберите полные или инкрементные копии.");
             if (!int.TryParse(FullEvery, out var every) || every is < 1 or > 365) errors.Add("Интервал полной копии должен быть от 1 до 365 архивов.");
             if (FullDay != "" && (!int.TryParse(FullDay, out var day) || day is < 0 or > 6)) errors.Add("Выберите день полной копии или вариант «По числу архивов».");
-            var source = (Source?.Trim() ?? "").Replace('/', '\\');
+            var source = (SqlSettings?.AgentReadDirectory ?? Source?.Trim() ?? "").Replace('/', '\\');
             if (Kind == "OneCFile" && source.EndsWith("\\1Cv8.1CD", StringComparison.OrdinalIgnoreCase)) source = source[..source.LastIndexOf('\\')];
             if (FileConfigurationContract.WindowsPath(source) && FileConfigurationContract.WindowsPath(Destination?.Trim())
                 && FileConfigurationContract.Overlap(source, Destination!.Trim())) errors.Add("Источник и папка копий должны находиться отдельно: одна не должна содержать другую.");
@@ -97,14 +117,14 @@ public sealed partial class FileJobDraft
         if (errors.Length != 0) throw new InvalidDataException(string.Join(" ", errors));
         _ = TryTimes(out var times);
         var path = Destination.Trim();
-        var job = new ManagedFileJob { Id = Guid.Parse(JobId), Name = Name.Trim(), Kind = Kind, Source = Source.Trim(),
+        var job = new ManagedFileJob { Id = Guid.Parse(JobId), Name = Name.Trim(), Kind = Kind, SqlServer = SqlSettings, Source = Source.Trim(),
             AllowOpenOneCDatabase = Kind == "OneCFile" && AllowOpen, ScheduleKind = Schedule, Enabled = Enabled,
             DailyAt = times.Length == 0 ? new(23, 0) : times[0], AdditionalDailyTimes = times.Length > 1 ? times[1..] : null,
             DaysOfWeek = SelectedDays.Count == 0 ? "None" : string.Join(", ", SelectedDays), TimeZoneId = TimeZone,
-            DestinationDirectory = path, StorageKind = path.StartsWith(@"\\") ? "NetworkShare" : "LocalDirectory",
+            DestinationDirectory = path, StorageKind = FileConfigurationContract.StorageType(path),
             TemporaryDirectory = string.IsNullOrWhiteSpace(Temporary) ? null : Temporary.Trim(), KeepLast = int.Parse(Keep),
-            FileBackupMode = Kind == "OneCFile" ? "Full" : BackupMode, FullBackupEvery = int.Parse(FullEvery),
-            FullBackupDayOfWeek = Kind == "OneCFile" || FullDay == "" ? null : (DayOfWeek)int.Parse(FullDay),
+            FileBackupMode = Kind != "FilesAndFolders" ? "Full" : BackupMode, FullBackupEvery = int.Parse(FullEvery),
+            FullBackupDayOfWeek = Kind != "FilesAndFolders" || FullDay == "" ? null : (DayOfWeek)int.Parse(FullDay),
             MaximumBackupAgeHours = string.IsNullOrWhiteSpace(MaximumAge) ? null : int.Parse(MaximumAge), ManagedSecrets = BuildRequirements(), AdditionalDestinations = BuildAdditionalDestinations() };
         FileConfigurationContract.Validate(1, [job]); return job;
     }
@@ -112,12 +132,21 @@ public sealed partial class FileJobDraft
     {
         var indices = (NetworkLogin ? new[] { 0 } : []).Concat(AdditionalDestinations.Select((d, i) => (d, i))
             .Where(pair => pair.d.NetworkLogin).Select(pair => pair.i + 1)).ToArray();
-        return Encrypt || indices.Length > 0 ? new(Encrypt, indices) : null;
+        var dav = ManagedSecretRequirements.WebDavFolder(Destination.Trim())
+            || AdditionalDestinations.Any(row => ManagedSecretRequirements.WebDavFolder(row.Destination.Trim()));
+        var remote = FileConfigurationContract.StorageType(Destination.Trim()) is "Ftp" or "GoogleDrive"
+            || AdditionalDestinations.Any(row => FileConfigurationContract.StorageType(row.Destination.Trim()) is "Ftp" or "GoogleDrive");
+        if (!dav && !remote && Kind != "PostgreSql" && !Encrypt && indices.Length == 0) return null;
+        return new(Encrypt, indices) { PostgreSql = Kind == "PostgreSql" ? PgSource : null, WebDav = dav, RemoteFolders = remote };
     }
     public static FileJobDraft From(ManagedFileJob job, long revision) => new() {
         MaximumAge = job.MaximumBackupAgeHours?.ToString(CultureInfo.InvariantCulture) ?? "",
         Encrypt = job.ManagedSecrets?.ArchivePassword == true, NetworkLogin = job.ManagedSecrets?.NetworkDestinations.Contains(0) == true,
         Revision = revision.ToString(CultureInfo.InvariantCulture), JobId = job.Id.ToString(), Name = job.Name, Kind = job.Kind,
+        PgHost = job.ManagedSecrets?.PostgreSql?.Host ?? "", PgUser = job.ManagedSecrets?.PostgreSql?.Username ?? "",
+        PgPort = job.ManagedSecrets?.PostgreSql?.Port.ToString(CultureInfo.InvariantCulture) ?? "5432",
+        SqlInstance = job.SqlServer?.Server ?? "", SqlDirectory = job.SqlServer?.ServerBackupDirectory ?? "",
+        SqlReadDirectory = job.SqlServer?.AgentReadDirectory ?? "",
         Source = job.Source, AllowOpen = job.AllowOpenOneCDatabase, Schedule = job.ScheduleKind, Enabled = job.Enabled,
         Times = string.Join(", ", new[] { job.DailyAt }.Concat(job.AdditionalDailyTimes ?? []).Select(t => t.ToString(t.Second == 0 && t.Ticks % TimeSpan.TicksPerSecond == 0 ? "HH:mm" : "HH:mm:ss.fffffff", CultureInfo.InvariantCulture))),
         TimeZone = job.TimeZoneId, Monday = job.DaysOfWeek.Split(',').Any(d => d.Trim() == "Monday"),
@@ -131,11 +160,11 @@ public sealed partial class FileJobDraft
 
     public IEnumerable<KeyValuePair<string, string>> HiddenFields()
     {
-        string[][] visible = [[], [nameof(Name), nameof(Kind), nameof(Source), nameof(AllowOpen)],
+        string[][] visible = [[], [nameof(Name), nameof(Kind), nameof(Source), nameof(PgHost), nameof(PgPort), nameof(PgUser), nameof(SqlInstance), nameof(SqlDirectory), nameof(SqlReadDirectory), nameof(AllowOpen)],
             [nameof(MaximumAge), nameof(Schedule), nameof(Enabled), nameof(Times), nameof(TimeZone), ..Days.Select(d => d.Key)],
             [nameof(Encrypt), nameof(NetworkLogin), nameof(Destination), nameof(Temporary), nameof(Keep), nameof(BackupMode), nameof(FullEvery), nameof(FullDay)]];
         // Only simple explicit form properties are carried forward; computed properties are never posted.
-        string[] all = [nameof(MaximumAge), nameof(Encrypt), nameof(NetworkLogin), nameof(Step), nameof(Revision), nameof(JobId), nameof(Name), nameof(SuggestedName), nameof(Kind), nameof(Source), nameof(AllowOpen),
+        string[] all = [nameof(MaximumAge), nameof(Encrypt), nameof(NetworkLogin), nameof(Step), nameof(Revision), nameof(JobId), nameof(Name), nameof(SuggestedName), nameof(Kind), nameof(Source), nameof(PgHost), nameof(PgPort), nameof(PgUser), nameof(SqlInstance), nameof(SqlDirectory), nameof(SqlReadDirectory), nameof(AllowOpen),
             nameof(Schedule), nameof(Enabled), nameof(Times), nameof(TimeZone), ..Days.Select(d => d.Key), nameof(Destination),
             nameof(Temporary), nameof(Keep), nameof(BackupMode), nameof(FullEvery), nameof(FullDay)];
         foreach (var key in all.Where(k => Step is < 1 or > 3 || !visible[Step].Contains(k)))

@@ -264,10 +264,19 @@ internal static partial class DesktopSmoke
             VerifyAutomationOverview(window, name => Screenshot(name));
             await window.SmokeVerifyCrashProgressAsync();
             VerifyAutostartOwnership();
-            var expectedVersion = Environment.GetEnvironmentVariable("GITHUB_REF_TYPE") == "tag"
-                ? Environment.GetEnvironmentVariable("GITHUB_REF_NAME")![1..] : "0.1.0-dev";
-            if (ApplicationBuildInfo.Version != expectedVersion || Control<TextBlock>("AppVersion").Text != expectedVersion)
-                throw new InvalidOperationException("Версия программы не соответствует сборке: " + ApplicationBuildInfo.Version);
+            var buildVersion = ApplicationBuildInfo.Version;
+            ApplicationReleaseVersion.Parse(buildVersion);
+            var displayedVersion = Control<TextBlock>("AppVersion").Text;
+            if (displayedVersion != buildVersion)
+                throw new InvalidOperationException($"В окне указана версия «{displayedVersion}», в сборке — «{buildVersion}».");
+            if (Environment.GetEnvironmentVariable("GITHUB_REF_TYPE") == "tag")
+            {
+                var tag = Environment.GetEnvironmentVariable("GITHUB_REF_NAME");
+                if (tag != "v" + buildVersion)
+                    throw new InvalidOperationException($"Версия сборки «{buildVersion}» не соответствует тегу «{tag}».");
+            }
+            else if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" && buildVersion != "0.1.0-dev")
+                throw new InvalidOperationException($"Для сборки без тега ожидалась версия 0.1.0-dev, получена «{buildVersion}».");
             var expectedRevision = Environment.GetEnvironmentVariable("GITHUB_SHA");
             if (expectedRevision is not null && ApplicationBuildInfo.Revision != expectedRevision)
                 throw new InvalidOperationException("Идентификатор сборки не соответствует исходному коду.");

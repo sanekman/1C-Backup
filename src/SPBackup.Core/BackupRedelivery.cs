@@ -38,9 +38,11 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
     public async Task<string> RetryAsync(Guid runId, BackupJob job, string workRoot, CancellationToken token)
     {
         var run = (await history.ReadAsync(token)).SingleOrDefault(r => r.RunId == runId);
-        if (run is not { Configuration: null, Status: BackupRunStatus.PartiallySucceeded, Destinations: { } deliveries }
-            || run.JobId != job.Id || job.Validate().Count != 0)
-            throw new InvalidOperationException("Для повтора нужно действующее локальное задание с частичной доставкой.");
+        if (run is not { Status: BackupRunStatus.PartiallySucceeded, Destinations: { } deliveries }
+            || run.Configuration != job.ExecutionConfiguration
+            || run.Configuration != null && (job.ManagedSecrets is not ({ WebDav: true } or { RemoteFolders: true }) || run.Configuration.JobScope != ManagedJobBindings.Scope(job))
+            || !ManagedJobBindings.Ready(job) || run.JobId != job.Id || job.Validate().Count != 0)
+            throw new InvalidOperationException("Для повтора нужно действующее задание той же ревизии с частичной доставкой.");
         var targets = job.StorageJobs;
         if (targets.Count != deliveries.Count)
             throw new InvalidOperationException("Список хранилищ изменился. Создайте новую копию.");
@@ -100,7 +102,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     var message = ex.Message.Length > 1024 ? ex.Message[..1024] : ex.Message;
-                    await history.RecordRedeliveryAsync(runId, i, deliveries[i], deliveries[i] with
+                    await history.RecordRedeliveryAsync(runId, run.Configuration, i, deliveries[i], deliveries[i] with
                         { LastRetryUtc = DateTimeOffset.UtcNow, RetryError = message });
                     errors.Add($"№{i+1}: {message}");
                     continue;
@@ -108,7 +110,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 var now = DateTimeOffset.UtcNow;
                 results[i] = results[i] with { Record = receipt, RedeliveredUtc = now, LastRetryUtc = now, RetryError = null, Error = null };
                 // Preserve original status, errors, time and run ID. Commit each verified destination before moving on.
-                await history.RecordRedeliveryAsync(runId, i, deliveries[i], results[i]);
+                await history.RecordRedeliveryAsync(runId, run.Configuration, i, deliveries[i], results[i]);
             }
             return $"Повторная доставка: подтверждено {pending.Length - errors.Count} из {pending.Length}. " + string.Join(" · ", errors);
         }

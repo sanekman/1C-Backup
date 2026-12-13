@@ -39,7 +39,18 @@ else
         {
             <section class="card"><h2>@job.Name</h2><dl>
                 <dt>Источник</dt><dd class="path">@job.Source</dd>
-                <dt>Тип</dt><dd>@(job.Kind == "OneCFile" ? "Файловая база 1С — полный ZIP" : "Файлы и папки")</dd>
+                    @if (job.ManagedSecrets?.PostgreSql is { } pg)
+                    {
+                        <dt>Сервер PostgreSQL</dt><dd>@pg.Host · порт @pg.Port</dd>
+                        <dt>Пользователь</dt><dd>@pg.Username · пароль задаётся на агенте</dd>
+                    }
+                    @if (job.SqlServer is { } sql)
+                    {
+                        <dt>Сервер MS SQL</dt><dd>@sql.Server</dd>
+                        <dt>Запись BAK</dt><dd class="path">@sql.ServerBackupDirectory</dd>
+                        <dt>Чтение агентом</dt><dd class="path">@sql.AgentReadDirectory</dd>
+                    }
+                <dt>Тип</dt><dd>@(job.Kind == "PostgreSql" ? "PostgreSQL — полный дамп" : job.Kind == "SqlServer" ? "MS SQL — полная копия" : job.Kind == "OneCFile" ? "Файловая база 1С — полный ZIP" : "Файлы и папки")</dd>
                 <dt>Запуск</dt><dd>@FileJobDraft.ScheduleLabel(job.ScheduleKind) · @(job.Enabled ? "расписание включено" : "расписание выключено")</dd>
                 @if (job.ScheduleKind is "Daily" or "Weekly")
                 { <dt>Время</dt><dd>@string.Join(", ", new[] { job.DailyAt }.Concat(job.AdditionalDailyTimes ?? []).Select(t => t.ToString("HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture))) · @(job.TimeZoneId == "Local" ? "Время компьютера агента" : job.TimeZoneId)</dd> }

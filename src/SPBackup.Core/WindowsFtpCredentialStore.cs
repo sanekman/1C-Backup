@@ -44,10 +44,12 @@ public sealed class WindowsFtpCredentialStore : IFtpCredentialStore
             .Select(job => job.SqlServer?.CredentialKey).OfType<string>().Distinct(StringComparer.Ordinal))
             await sql.ExportForServiceAsync(key);
         foreach (var key in jobs.SelectMany(job => job.StorageJobs).Where(job => job.StorageKind == StorageKind.GoogleDrive)
-            .Select(job => job.GoogleDrive!.CredentialKey).Distinct(StringComparer.Ordinal))
+            .Select(job => job.GoogleDrive?.CredentialKey).OfType<string>().Where(key => !string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.Ordinal))
             await google.ExportForServiceAsync(key);
         foreach (var key in jobs.SelectMany(job => job.StorageJobs).Where(job => job.StorageKind == StorageKind.Ftp)
-            .Select(job => job.Ftp?.CredentialKey).OfType<string>().Distinct()) await ftp.ExportForServiceAsync(key);
+            .Select(job => job.Ftp?.CredentialKey).OfType<string>().Where(key => !string.IsNullOrWhiteSpace(key)).Distinct()) await ftp.ExportForServiceAsync(key);
+        foreach (var key in jobs.SelectMany(job => job.StorageJobs).Where(job => job.StorageKind == StorageKind.WebDav)
+            .Select(job => job.WebDavStorageKey).OfType<string>().Distinct()) await dav.ExportForServiceAsync(key);
         foreach (var key in jobs.Where(job => job.Kind == DatabaseKind.WebDav).Select(job => job.WebDav?.CredentialKey)
             .OfType<string>().Distinct()) await dav.ExportForServiceAsync(key);
         foreach (var key in jobs.Select(job => job.ArchivePasswordKey).Concat(copies.Select(copy => copy.Backup.ArchivePasswordKey))

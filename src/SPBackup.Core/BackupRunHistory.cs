@@ -76,7 +76,7 @@ public sealed class BackupRunHistory(string path)
     }
 
     // Amend only the delivery receipt. Saving a completed run again would enqueue old notifications.
-    internal async Task RecordRedeliveryAsync(Guid runId, int index, DestinationResult previous, DestinationResult result)
+    internal async Task RecordRedeliveryAsync(Guid runId, BackupConfigurationStamp? configuration, int index, DestinationResult previous, DestinationResult result)
     {
         await gate.WaitAsync();
         try
@@ -85,7 +85,7 @@ public sealed class BackupRunHistory(string path)
             var position = runs.FindIndex(item => item.RunId == runId);
             if (position < 0 || runs[position].Destinations is not { } deliveries || index >= deliveries.Count
                 || deliveries[index].Record is not null || deliveries[index].Destination != previous.Destination
-                || deliveries[index].RetryIdentity != previous.RetryIdentity || runs[position].Configuration is not null)
+                || deliveries[index].RetryIdentity != previous.RetryIdentity || runs[position].Configuration != configuration)
                 throw new InvalidOperationException("Запуск изменился. Обновите историю перед повтором.");
             var amended = deliveries.ToArray();
             amended[index] = result;

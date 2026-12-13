@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SPBackup.Core.Tests;
 
-public sealed class FileFolderBackupTests : IDisposable
+public sealed partial class FileFolderBackupTests : IDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "onec-file-folders-" + Guid.NewGuid().ToString("N"));
     private readonly BackupCatalog catalog;

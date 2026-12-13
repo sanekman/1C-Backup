@@ -149,11 +149,21 @@ public partial class MainWindow
             var work = EffectiveWorkDirectory;
             using var lease = engine.Acquire();
             var token = cancellation.Token;
-            var saved = (await store.LoadAsync(token)).SingleOrDefault(item => item.Id == job.Id);
-            if (saved is null || JsonSerializer.Serialize(saved) != JsonSerializer.Serialize(job) ||
-                (await agentSettingsStore.LoadAsync(token)).Mode != AgentMode.Standalone)
+            var settings = await agentSettingsStore.LoadAsync(token);
+            if (settings.Mode != agentSettings?.Mode)
+                throw new InvalidOperationException("Режим агента изменился. Обновите список заданий.");
+            IBackupJobSource source = store;
+            if (settings.Mode == AgentMode.Managed)
+            {
+                var connection = await ServerMonitoringDispatcher.LoadSettingsAsync(DesktopPaths.DataDirectory)
+                    ?? throw new InvalidOperationException("Проверьте подключение к серверу.");
+                var profile = new ManagedAgentProfile(DesktopPaths.DataDirectory, settings, connection);
+                source = new AgentExecutionJobSource(profile.CreateConfiguration(), settings, profile.Bindings);
+            }
+            var saved = (await source.LoadAsync(token)).SingleOrDefault(item => item.Id == job.Id);
+            if (saved is null || JsonSerializer.Serialize(saved) != JsonSerializer.Serialize(job))
                 throw new InvalidOperationException("Настройки изменились. Обновите список заданий.");
-            var retry = new BackupRedelivery(backupStorage, catalog, history, new WindowsArchivePasswordStore());
+            var retry = new BackupRedelivery(backupStorage, EffectiveCatalog, history, new WindowsArchivePasswordStore());
             Status.Text = await Task.Run(() => retry.RetryAsync(run.RunId, saved, work, token), token);
         }
         catch (OperationCanceledException) { Status.Text = "Повтор остановлен. Уже подтверждённые копии сохранены."; }

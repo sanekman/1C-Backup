@@ -25,6 +25,8 @@ public sealed record BackupJob
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TemporaryDirectory { get; init; }
     public StorageKind StorageKind { get; init; } = StorageKind.LocalDirectory;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WebDavStorageKey { get; init; }
     public FtpSettings? Ftp { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NetworkShareSettings? NetworkShare { get; init; }
@@ -83,6 +85,13 @@ public sealed record BackupJob
 
     public IReadOnlyList<string> Validate()
     {
+        if (ManagedSecrets?.RemoteFolders == true && AdditionalDestinations?.Any(d => d == null) != true)
+            return ManagedJobBindings.BindRemoteFolders(this, null).ValidateSettings(true);
+        return ValidateSettings(false);
+    }
+
+    private IReadOnlyList<string> ValidateSettings(bool pendingRemoteAccess)
+    {
         var errors = new List<string>();
         if (MaximumBackupAgeHours is < 1 or > 87600) errors.Add("Допустимый возраст копии: от 1 до 87600 часов.");
         if (Id == Guid.Empty) errors.Add("Не указан идентификатор задания.");
@@ -114,10 +123,12 @@ public sealed record BackupJob
         if (StorageKind == StorageKind.NetworkShare &&
             (!destination.StartsWith(@"\\") || destination.Split('\\', StringSplitOptions.RemoveEmptyEntries).Length < 2))
             errors.Add(@"Для сетевого диска укажите UNC-путь, например \\server\share\backups.");
+        if (StorageKind == StorageKind.WebDav && !ManagedSecretRequirements.WebDavFolder(destination))
+            errors.Add("Укажите HTTPS-адрес папки WebDAV без пароля, параметров и фрагмента.");
         if (StorageKind == StorageKind.Ftp)
         {
             if (Ftp is null) errors.Add("Укажите настройки FTP-сервера.");
-            else errors.AddRange(Ftp.Validate());
+            else errors.AddRange(Ftp.Validate(pendingRemoteAccess));
             if (!destination.StartsWith('/') || destination.Contains('\\') ||
                 destination.Any(char.IsControl) || destination.Split('/').Contains(".."))
                 errors.Add("Для FTP укажите абсолютный каталог, например /backups, без переходов '..'.");
@@ -125,7 +136,7 @@ public sealed record BackupJob
         if (StorageKind == StorageKind.GoogleDrive)
         {
             if (GoogleDrive is null) errors.Add("Подключите Google Drive.");
-            else errors.AddRange(GoogleDrive.Validate());
+            else if (!pendingRemoteAccess) errors.AddRange(GoogleDrive.Validate());
             if (!GoogleDriveSettings.IsId(destination)) errors.Add("Подключите папку Google Drive.");
         }
         if (StorageKind == StorageKind.RemoteGateway)
@@ -141,7 +152,7 @@ public sealed record BackupJob
                 var destinationSettings = AdditionalDestinations[index];
                 if (destinationSettings is null) { errors.Add("Не заданы параметры дополнительного хранилища."); continue; }
                 var target = destinationSettings.ApplyTo(this);
-                errors.AddRange(target.Validate().Select(error => $"Хранилище {index + 2}: {error}"));
+                errors.AddRange(target.ValidateSettings(pendingRemoteAccess).Select(error => $"Хранилище {index + 2}: {error}"));
                 if (target.StorageKind is StorageKind.LocalDirectory or StorageKind.NetworkShare && !Path.IsPathFullyQualified(target.DestinationDirectory))
                     errors.Add($"Хранилище {index + 2}: укажите полный путь к папке.");
             }
@@ -150,7 +161,7 @@ public sealed record BackupJob
                 try
                 {
                     var identities = StorageJobs.Select(target => target.StorageKind == StorageKind.Ftp
-                        ? StorageAddress.Identity(target with { Ftp = target.Ftp! with { UseTls = false } }) : target.StorageKind is StorageKind.GoogleDrive or StorageKind.RemoteGateway ? StorageAddress.Identity(target) : "file:" + (OperatingSystem.IsWindows()
+                        ? StorageAddress.Identity(target with { Ftp = target.Ftp! with { UseTls = false } }) : target.StorageKind is StorageKind.GoogleDrive or StorageKind.RemoteGateway or StorageKind.WebDav ? StorageAddress.Identity(target) : "file:" + (OperatingSystem.IsWindows()
                             ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(target.DestinationDirectory)).ToUpperInvariant()
                             : Path.TrimEndingDirectorySeparator(Path.GetFullPath(target.DestinationDirectory))));
                     if (identities.Distinct(StringComparer.Ordinal).Count() != AdditionalDestinations.Count + 1)
@@ -185,6 +196,8 @@ public sealed record BackupJob
             if (PostgreSql?.CredentialKey is not null && (Source is null || Source == "*" || Source.Any(char.IsControl)))
                 errors.Add("Для сохранённого пароля PostgreSQL укажите конкретное имя базы без управляющих символов.");
         }
+        if (ManagedSecrets?.PostgreSql != null && (Kind != DatabaseKind.PostgreSql || !ManagedPostgreSqlSource.ValidDatabase(Source)))
+            errors.Add("Проверьте имя базы и тип серверного задания PostgreSQL.");
         if (ManagedSecrets is { } required && (!required.Valid(1 + (AdditionalDestinations?.Count ?? 0))
             || required.NetworkDestinations.Any(i => StorageJobs.ElementAtOrDefault(i)?.StorageKind != StorageKind.NetworkShare)))
             errors.Add("Некорректные требования защищённого доступа серверного задания.");

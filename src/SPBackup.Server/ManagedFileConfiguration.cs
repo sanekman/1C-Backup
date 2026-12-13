@@ -4,7 +4,9 @@ using System.Text.Json.Serialization;
 
 namespace SPBackup.Server;
 
-// Limited to Windows file jobs. No credentials, executables, SQL or arbitrary JSON.
+// SQL uses the Windows identity of the agent and validated TLS. No remote credentials.
+public sealed record ManagedSqlSettings(string Server, string ServerBackupDirectory, string AgentReadDirectory);
+
 public sealed record ManagedFileJob
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -14,6 +16,10 @@ public sealed record ManagedFileJob
     public required Guid Id { get; init; }
     public required string Name { get; init; }
     public string Kind { get; init; } = "FilesAndFolders";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ManagedSqlSettings? SqlServer { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ArchiveCopies => Kind is "SqlServer" or "PostgreSql" && ManagedSecrets?.ArchivePassword == true;
     public required string Source { get; init; }
     public required string DestinationDirectory { get; init; }
     public string? TemporaryDirectory { get; init; }
@@ -105,11 +111,37 @@ internal static class FileConfigurationContract
             throw new ServerRequestException(400, "invalid_file_configuration");
     }
     private static bool Text(string? value, int limit) => !string.IsNullOrWhiteSpace(value) && value.Length <= limit && !value.Any(char.IsControl);
+    internal static bool ValidSqlSource(string? database, ManagedSqlSettings? settings) =>
+        Text(database, 128) && settings is not null && Text(settings.Server, 256)
+        && !settings.Server.Any(c => ";/=".Contains(c))
+        && WindowsPath(settings.ServerBackupDirectory) && !settings.ServerBackupDirectory.Contains('/')
+        && WindowsPath(settings.AgentReadDirectory);
+
+    internal static string StorageType(string path) => ManagedSecretRequirements.DriveFolder(path) ? "GoogleDrive"
+        : ManagedSecretRequirements.FtpFolder(path) != null ? "Ftp"
+        : ManagedSecretRequirements.WebDavFolder(path)
+        ? "WebDav" : path.StartsWith(@"\\") ? "NetworkShare" : "LocalDirectory";
+
+    internal static bool ValidFolder(string? path) => WindowsPath(path) || ManagedSecretRequirements.WebDavFolder(path)
+        || ManagedSecretRequirements.DriveFolder(path) || ManagedSecretRequirements.FtpFolder(path) != null;
+
     private static bool Valid(ManagedFileJob j)
     {
-        if (j.MaximumBackupAgeHours is < 1 or > 87600 || j.Id == Guid.Empty || !Text(j.Name, 256) || j.Kind is not ("FilesAndFolders" or "OneCFile")
-            || j.StorageKind is not ("LocalDirectory" or "NetworkShare") || !WindowsPath(j.Source)
-            || !WindowsPath(j.DestinationDirectory) || j.TemporaryDirectory is not null && !WindowsPath(j.TemporaryDirectory)
+        if ((j.Kind == "PostgreSql") != (j.ManagedSecrets?.PostgreSql != null)) return false;
+        if (j.Kind == "PostgreSql")
+        {
+            if (!ManagedPostgreSqlSource.ValidDatabase(j.Source) || j.SqlServer != null || j.FileBackupMode != "Full"
+                || j.FullBackupDayOfWeek != null || j.AllowOpenOneCDatabase) return false;
+        }
+        else if (j.Kind == "SqlServer")
+        {
+            if (!ValidSqlSource(j.Source, j.SqlServer) || j.FileBackupMode != "Full"
+                || j.FullBackupDayOfWeek != null || j.AllowOpenOneCDatabase) return false;
+        }
+        else if (j.Kind is not ("FilesAndFolders" or "OneCFile") || j.SqlServer != null || !WindowsPath(j.Source))
+            return false;
+        if (j.MaximumBackupAgeHours is < 1 or > 87600 || j.Id == Guid.Empty || !Text(j.Name, 256)
+            || !ValidFolder(j.DestinationDirectory) || StorageType(j.DestinationDirectory) != j.StorageKind || j.TemporaryDirectory is not null && !WindowsPath(j.TemporaryDirectory)
             || (j.StorageKind == "NetworkShare") != j.DestinationDirectory.Replace('/', '\\').StartsWith(@"\\")
             || j.KeepLast is < 1 or > 10000 || j.FullBackupEvery is < 1 or > 365
             || j.FileBackupMode is not ("Full" or "Incremental") || j.OneCMethod != "FileArchive"
@@ -124,15 +156,17 @@ internal static class FileConfigurationContract
         if (!Text(j.TimeZoneId, 128)) return false;
         try { if (j.TimeZoneId != "Local") _ = TimeZoneInfo.FindSystemTimeZoneById(j.TimeZoneId); }
         catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException) { return false; }
-        var source = Normal(j.Source);
+        var source = Normal(j.SqlServer?.AgentReadDirectory ?? j.Source);
         if (j.Kind == "OneCFile" && source.EndsWith(@"\1Cv8.1CD", StringComparison.OrdinalIgnoreCase)) source = source[..source.LastIndexOf('\\')];
         if (j.AdditionalDestinations is { Count: > 7 } || j.AdditionalDestinations?.Any(d => d is null
-            || !WindowsPath(d.DestinationDirectory) || d.StorageKind is not ("LocalDirectory" or "NetworkShare")
+            || !ValidFolder(d.DestinationDirectory) || StorageType(d.DestinationDirectory) != d.StorageKind
             || (d.StorageKind == "NetworkShare") != d.DestinationDirectory.Replace('/', '\\').StartsWith(@"\\")
             || d.KeepLast is < 1 or > 10000) == true) return false;
         if (j.ManagedSecrets is { } secrets && (!secrets.Valid(1 + (j.AdditionalDestinations?.Count ?? 0))
             || secrets.NetworkDestinations.Any(i => (i == 0 ? j.StorageKind : j.AdditionalDestinations![i - 1].StorageKind) != "NetworkShare"))) return false;
         var destinations = new[] { j.DestinationDirectory }.Concat(j.AdditionalDestinations?.Select(d => d.DestinationDirectory) ?? []).ToArray();
+        if (destinations.Any(path => StorageType(path) is "Ftp" or "GoogleDrive") != (j.ManagedSecrets?.RemoteFolders == true)) return false;
+        if (destinations.Any(ManagedSecretRequirements.WebDavFolder) != (j.ManagedSecrets?.WebDav == true)) return false;
         if (destinations.Any(path => Overlap(source, path) || j.TemporaryDirectory is not null && Overlap(j.TemporaryDirectory, path))
             || j.TemporaryDirectory is not null && Overlap(source, j.TemporaryDirectory)) return false;
         for (var index = 0; index < destinations.Length; index++)
@@ -142,6 +176,15 @@ internal static class FileConfigurationContract
     private static string Normal(string path) => path.Replace('/', '\\').TrimEnd('\\');
     internal static bool Overlap(string left, string right)
     {
+        if (ManagedSecretRequirements.FtpFolder(left) is { } ftp)
+            return ManagedSecretRequirements.FtpFolder(right) is { } other
+                && ftp.IdnHost.Equals(other.IdnHost, StringComparison.OrdinalIgnoreCase)
+                && (ftp.Port < 0 ? 21 : ftp.Port) == (other.Port < 0 ? 21 : other.Port)
+                && Uri.UnescapeDataString(ftp.AbsolutePath).TrimEnd('/') == Uri.UnescapeDataString(other.AbsolutePath).TrimEnd('/');
+        if (ManagedSecretRequirements.DriveFolder(left)) return left == right;
+        if (ManagedSecretRequirements.WebDavFolder(left) || ManagedSecretRequirements.WebDavFolder(right))
+            return ManagedSecretRequirements.WebDavFolder(left) && ManagedSecretRequirements.WebDavFolder(right)
+                && new Uri(left.TrimEnd('/') + "/") == new Uri(right.TrimEnd('/') + "/");
         left = Normal(left); right = Normal(right);
         return left.Equals(right, StringComparison.OrdinalIgnoreCase) || left.StartsWith(right + "\\", StringComparison.OrdinalIgnoreCase)
             || right.StartsWith(left + "\\", StringComparison.OrdinalIgnoreCase);

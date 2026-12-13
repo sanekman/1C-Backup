@@ -11,7 +11,8 @@ public interface IFtpCredentialStore
 public sealed class RoutedBackupStorage(IFtpCredentialStore credentials, string verificationDirectory,
     Func<NetworkCredential, string, IBackupStorage>? ftpFactory = null, IFtpCredentialStore? googleCredentials = null,
     Func<GoogleDriveCredentials, IBackupStorage>? googleFactory = null,
-    Func<RemoteGatewaySettings, CancellationToken, Task<SPBackup.Remote.ClientPairing>>? remoteConnections = null) : IBackupStorage
+    Func<RemoteGatewaySettings, CancellationToken, Task<SPBackup.Remote.ClientPairing>>? remoteConnections = null,
+    IFtpCredentialStore? webDavCredentials = null, Func<NetworkCredential, IBackupStorage>? webDavFactory = null) : IBackupStorage
 {
     private readonly FileBackupStorage files = new();
     private static readonly HttpClient googleHttp = GoogleDriveClient.CreateHttpClient();
@@ -21,7 +22,7 @@ public sealed class RoutedBackupStorage(IFtpCredentialStore credentials, string 
         cancellationToken.ThrowIfCancellationRequested();
         var errors = job.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
-        if (job.StorageKind == StorageKind.Ftp) await ResolveAsync(job, cancellationToken);
+        if (job.StorageKind is StorageKind.Ftp or StorageKind.WebDav) await ResolveAsync(job, cancellationToken);
         if (job.NetworkShare is not null) await ResolveAsync(job, cancellationToken);
         if (job.StorageKind == StorageKind.GoogleDrive) await (await ResolveAsync(job, cancellationToken)).PrepareAsync(job, cancellationToken);
         if (job.StorageKind == StorageKind.RemoteGateway) await (await ResolveAsync(job, cancellationToken)).PrepareAsync(job, cancellationToken);
@@ -48,6 +49,15 @@ public sealed class RoutedBackupStorage(IFtpCredentialStore credentials, string 
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Отдельный вход в сетевую папку доступен в Windows.");
             var networkLogin = await new WindowsNetworkShareCredentialStore().GetAsync(job.NetworkShare.CredentialKey, cancellationToken);
             return new WindowsNetworkShareStorage(files, networkLogin, job.NetworkShare.ShareRoot);
+        }
+        if (job.StorageKind == StorageKind.WebDav)
+        {
+            if (string.IsNullOrWhiteSpace(job.WebDavStorageKey))
+                throw new InvalidOperationException("Задайте доступ к WebDAV на Windows-агенте.");
+            var store = webDavCredentials ?? (OperatingSystem.IsWindows() ? new WindowsWebDavCredentialStore()
+                : throw new PlatformNotSupportedException("Для доступа к WebDAV требуется Windows."));
+            var dav = await store.GetAsync(job.WebDavStorageKey, cancellationToken);
+            return webDavFactory?.Invoke(dav) ?? new WebDavBackupStorage(dav);
         }
         if (job.StorageKind == StorageKind.RemoteGateway)
         {

@@ -24,7 +24,7 @@ public sealed partial class FileJobDraft
         var errors = new List<string>();
         if (AdditionalDestinations.Count > MaxAdditionalDestinations) errors.Add("Можно указать не более 8 хранилищ: основное и 7 дополнительных.");
         var paths = new List<string>();
-        if (FileConfigurationContract.WindowsPath(Destination?.Trim())) paths.Add(Destination!.Trim());
+        if (FileConfigurationContract.ValidFolder(Destination?.Trim())) paths.Add(Destination!.Trim());
         for (var index = 0; index < AdditionalDestinations.Count; index++)
         {
             var row = AdditionalDestinations[index]; var label = $"Хранилище {index + 2}: ";
@@ -32,7 +32,7 @@ public sealed partial class FileJobDraft
             if (!string.IsNullOrWhiteSpace(row.Keep) && (!int.TryParse(row.Keep, out var count) || count is < 1 or > 10000))
                 errors.Add(label + "укажите от 1 до 10000 архивов или оставьте лимит пустым, чтобы использовать основной.");
             var path = row.Destination?.Trim();
-            if (!FileConfigurationContract.WindowsPath(path)) { errors.Add(label + "укажите полный путь на диске агента или сетевой путь UNC."); continue; }
+            if (!FileConfigurationContract.ValidFolder(path)) { errors.Add(label + "укажите путь на диске агента, UNC, WebDAV, FTP/FTPS или gdrive:ID."); continue; }
             if (FileConfigurationContract.WindowsPath(source) && FileConfigurationContract.Overlap(source, path!))
                 errors.Add(label + "папка копий не должна пересекаться с источником.");
             if (!string.IsNullOrWhiteSpace(Temporary) && FileConfigurationContract.Overlap(Temporary.Trim(), path!))
@@ -46,7 +46,7 @@ public sealed partial class FileJobDraft
 
     private IReadOnlyList<ManagedFileDestination>? BuildAdditionalDestinations() => AdditionalDestinations.Count == 0 ? null
         : AdditionalDestinations.Select(row => new ManagedFileDestination {
-            StorageKind = row.Destination.Trim().StartsWith(@"\\") ? "NetworkShare" : "LocalDirectory",
+            StorageKind = FileConfigurationContract.StorageType(row.Destination.Trim()),
             DestinationDirectory = row.Destination.Trim(), KeepLast = string.IsNullOrWhiteSpace(row.Keep) ? null : int.Parse(row.Keep, CultureInfo.InvariantCulture)
         }).ToArray();
 }

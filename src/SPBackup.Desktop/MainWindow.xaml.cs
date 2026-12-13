@@ -370,6 +370,18 @@ public partial class MainWindow : Window
         else configuration = new AgentConfiguration(store, agentCache);
         var snapshot = await configuration.GetSnapshotAsync(agentSettings);
         jobs = snapshot.Jobs.ToList(); managedRevision = snapshot.Revision;
+        if (Storage.ItemsSource is Dictionary<StorageKind, string> choices)
+        {
+            var showDav = agentSettings.Mode == AgentMode.Managed;
+            if (showDav != choices.ContainsKey(StorageKind.WebDav))
+            {
+                var updated = new Dictionary<StorageKind, string>(choices);
+                if (showDav) updated.Add(StorageKind.WebDav, "WebDAV");
+                else updated.Remove(StorageKind.WebDav);
+                Storage.ItemsSource = updated;
+                Storage.SelectedValue = StorageKind.LocalDirectory;
+            }
+        }
         if (agentSettings.Mode == AgentMode.Managed)
         {
             var bindings = new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings).Bindings;
@@ -740,13 +752,18 @@ public partial class MainWindow : Window
         UpdateJobActionsLayout();
         UpdateRunGuidance();
         var retryAllowed = RunHistory.SelectedItem is BackupRun
-            { Configuration: null, Status: BackupRunStatus.PartiallySucceeded, Destinations: { } destinations } partialRun
+            { Status: BackupRunStatus.PartiallySucceeded, Destinations: { } destinations } partialRun
             && destinations.Any(d => d.Record is null) && destinations.Any(d => d.Record is not null)
-            && agentSettings?.Mode == AgentMode.Standalone && jobs.Any(j => j.Id == partialRun.JobId);
+            && jobs.Any(j => j.Id == partialRun.JobId && (partialRun.Configuration is null
+                ? agentSettings?.Mode == AgentMode.Standalone
+                : agentSettings?.Mode == AgentMode.Managed && j.ManagedSecrets is { WebDav: true } or { RemoteFolders: true }
+                    && partialRun.Configuration.Revision == managedRevision && ManagedJobBindings.Ready(j)
+                    && partialRun.Configuration.ConnectionId == new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings).ConnectionId
+                    && partialRun.Configuration.JobScope == ManagedJobBindings.Scope(j)));
         RetryDeliveryButton.Visibility = redelivering || retryAllowed ? Visibility.Visible : Visibility.Collapsed;
         RetryDeliveryButton.Content = redelivering ? "Остановить доставку" : "Повторить доставку";
         RetryDeliveryButton.IsEnabled = redelivering ? copyVerification is { IsCancellationRequested: false }
-            : retryAllowed && ready && idle && canSave && engineAvailable && schedulingTask is null &&
+            : retryAllowed && ready && idle && configurationReady && engineAvailable && schedulingTask is null &&
                 !editorOpen && !copiesRefreshing && !historyRefreshing;
         RetryDeliveryButton.ToolTip = redelivering ? "Уже записанные копии сохранятся."
             : !engineAvailable || schedulingTask is not null ? "Сначала остановите фоновое копирование."

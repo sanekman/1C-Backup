@@ -89,6 +89,10 @@ public partial class JobWizard
         catch (ServerRequestException e)
         {
             Error = e.Code switch { "invalid_session" => "Сеанс завершён. Войдите в панель заново.",
+                "managed_remote_folders_unsupported" => "Агент не подтвердил поддержку FTP и Google Drive. Обновите Windows-агент и дождитесь отчёта.",
+                "managed_webdav_unsupported" => "Агент не подтвердил поддержку хранения на WebDAV. Обновите Windows-агент и дождитесь отчёта.",
+                "managed_postgresql_unsupported" => "Агент не подтвердил поддержку PostgreSQL. Обновите Windows-агент, установите pg_dump и pg_restore из одного комплекта и дождитесь отчёта.",
+                "managed_sql_unsupported" => "Агент не подтвердил поддержку MS SQL. Обновите Windows-агент и дождитесь отчёта в режиме управления сервером.",
                 "agent_revoked" => "Доступ агента отозван. Изменения не сохранены.",
                 "invalid_file_configuration" => "Не удалось принять настройки. Проверьте пути, расписание и лимит заданий (не больше 256).",
                 _ => "Изменения не сохранены. Обновите список заданий и проверьте доступ к агенту." };

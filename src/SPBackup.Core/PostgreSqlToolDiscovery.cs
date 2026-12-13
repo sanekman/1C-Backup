@@ -32,6 +32,9 @@ public static class PostgreSqlToolDiscovery
             .ThenBy(item => item.Directory, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    public static PostgreSqlToolInstallation? DefaultInstallation() =>
+        OperatingSystem.IsWindows() ? FindInstalledOnWindows().FirstOrDefault() : null;
+
     [SupportedOSPlatform("windows")]
     public static IReadOnlyList<PostgreSqlToolInstallation> FindInstalledOnWindows()
     {

@@ -69,6 +69,25 @@ public sealed partial class ServerStore
             request = new(agent, old.ProtocolVersion, old.Jobs);
         }
         var document = new ManagedFileConfiguration(agent, expected + 1, request!.Jobs);
+        var needsSql = document.Jobs.Any(job => job.Kind == "SqlServer");
+        var needsPostgres = document.Jobs.Any(job => job.Kind == "PostgreSql");
+        var needsDav = document.Jobs.Any(job => job.ManagedSecrets?.WebDav == true);
+        var needsRemote = document.Jobs.Any(job => job.ManagedSecrets?.RemoteFolders == true);
+        if (needsSql || needsPostgres || needsDav || needsRemote)
+        {
+            await using var monitor = Command(db, tx, "SELECT document::text FROM server_monitoring WHERE agent_id=@id", ("id", agent));
+            var snapshot = await monitor.ExecuteScalarAsync(token) is string report
+                ? JsonSerializer.Deserialize<Monitoring.MonitoringSnapshot>(report, MonitoringJson) : null;
+            var capabilities = snapshot?.ExecutionMode == "Managed" ? snapshot.ConfigurationCapabilities : null;
+            if (needsRemote && capabilities?.Contains(AgentCapabilities.ManagedRemoteFoldersV1) != true)
+                throw new ServerRequestException(409, "managed_remote_folders_unsupported");
+            if (needsDav && capabilities?.Contains(AgentCapabilities.ManagedWebDavV1) != true)
+                throw new ServerRequestException(409, "managed_webdav_unsupported");
+            if (needsPostgres && capabilities?.Contains(AgentCapabilities.ManagedPostgreSqlV1) != true)
+                throw new ServerRequestException(409, "managed_postgresql_unsupported");
+            if (needsSql && capabilities?.Contains(AgentCapabilities.ManagedSqlServerV1) != true)
+                throw new ServerRequestException(409, "managed_sql_unsupported");
+        }
         var json = JsonSerializer.Serialize(document, FileConfigurationContract.Json);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > FileConfigurationContract.MaxBytes)
             throw new ServerRequestException(413, "configuration_too_large");

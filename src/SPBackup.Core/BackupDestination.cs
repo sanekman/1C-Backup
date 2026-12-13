@@ -7,6 +7,8 @@ public sealed record BackupDestination
 {
     public StorageKind StorageKind { get; init; }
     public string DestinationDirectory { get; init; } = "";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WebDavStorageKey { get; init; }
     public FtpSettings? Ftp { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public NetworkShareSettings? NetworkShare { get; init; }
@@ -22,6 +24,7 @@ public sealed record BackupDestination
     {
         StorageKind.LocalDirectory => "Локальный диск",
         StorageKind.NetworkShare => "Сетевая папка" + (NetworkShare is not null ? " · отдельный сетевой вход" : ""),
+        StorageKind.WebDav => "WebDAV",
         StorageKind.Ftp => (Ftp?.UseTls == true ? "FTPS" : "FTP") + " · " + Ftp?.Host + ":" + Ftp?.Port,
         StorageKind.GoogleDrive => "Google Drive · " + GoogleDrive?.FolderName,
         StorageKind.RemoteGateway => "Удалённый шлюз · " + RemoteGateway?.GatewayId.ToString("N")[..8],
@@ -30,7 +33,7 @@ public sealed record BackupDestination
 
     public BackupJob ApplyTo(BackupJob job) => job with
     {
-        StorageKind = StorageKind, DestinationDirectory = DestinationDirectory, Ftp = Ftp, NetworkShare = NetworkShare, GoogleDrive = GoogleDrive, RemoteGateway = RemoteGateway,
+        StorageKind = StorageKind, DestinationDirectory = DestinationDirectory, WebDavStorageKey = WebDavStorageKey, Ftp = Ftp, NetworkShare = NetworkShare, GoogleDrive = GoogleDrive, RemoteGateway = RemoteGateway,
         KeepLast = KeepLast ?? job.KeepLast,
         AdditionalDestinations = null, ManagedSecrets = null
     };

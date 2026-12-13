@@ -43,13 +43,30 @@ else if (Model is { } model && Configuration is not null && Agent is { Revoked: 
                 <label>Тип источника<select name="Model.Kind">
                     <option value="FilesAndFolders" selected="@(model.Kind == "FilesAndFolders")">Файлы и папки</option>
                     <option value="OneCFile" selected="@(model.Kind == "OneCFile")">Файловая база 1С — архив ZIP</option>
+                    <option value="PostgreSql" selected="@(model.Kind == "PostgreSql")">PostgreSQL — полный дамп</option>
+                    <option value="SqlServer" selected="@(model.Kind == "SqlServer")">MS SQL — полная копия</option>
                 </select></label>
-                <label>Полный путь к источнику<input name="Model.Source" value="@model.Source" maxlength="4096" required placeholder="C:\Данные или \\сервер\папка" spellcheck="false" /></label>
+                <label><span class="file-source">Полный путь к источнику</span><span class="sql-source">Имя базы MS SQL</span><span class="pg-source">Имя базы PostgreSQL</span>
+                    <input name="Model.Source" value="@model.Source" maxlength="4096" required spellcheck="false" /></label>
+                <div class="pg-source">
+                    <label>Сервер PostgreSQL<input name="Model.PgHost" value="@model.PgHost" maxlength="255" placeholder="db.example.org" /></label>
+                    <label>Порт<input name="Model.PgPort" value="@model.PgPort" inputmode="numeric" maxlength="5" /></label>
+                    <label>Пользователь PostgreSQL<input name="Model.PgUser" value="@model.PgUser" maxlength="63" /></label>
+                    <p>После принятия задания задайте пароль на агенте через «Доступ…». Агент выберет установленный комплект pg_dump и pg_restore. Для TLS нужен доверенный сертификат в профиле исполнителя.</p>
+                </div>
+                <div class="sql-source">
+                    <label>Сервер или экземпляр<input name="Model.SqlInstance" value="@model.SqlInstance" maxlength="256" placeholder="SQL01\SQLEXPRESS" /></label>
+                    <label>Папка записи BAK на сервере SQL<input name="Model.SqlDirectory" value="@model.SqlDirectory" placeholder="D:\SQLBackup" /></label>
+                    <label>Та же папка для чтения агентом<input name="Model.SqlReadDirectory" value="@model.SqlReadDirectory" placeholder="D:\SQLBackup" /></label>
+                    <p>Службе SQL нужна запись в папку. Агент подключается от имени службы Windows с проверкой сертификата и забирает BAK для доставки в хранилище.</p>
+                </div>
+                <div class="file-source">
                 <p>Укажите путь <strong>на компьютере агента</strong>. Проводник на сервере не показывает диски другого компьютера.
-                    Для 1С укажите папку файловой базы или её файл 1Cv8.1CD. Серверные базы 1С и SQL в этом мастере пока не поддерживаются.</p>
+                    Для 1С укажите папку файловой базы или её файл 1Cv8.1CD.</p>
                 <label class="check"><input type="checkbox" name="Model.AllowOpen" value="true" checked="@model.AllowOpen" />Для файловой 1С: разрешить архивирование открытой базы</label>
                 <input type="hidden" name="Model.AllowOpen" value="false" />
                 <p>Лучше закрыть 1С перед копированием. Разрешение действует только для файловой базы; предупреждение появится, если она действительно была открыта.</p>
+                </div>
             }
             else if (model.Step == 2)
             {
@@ -76,9 +93,13 @@ else if (Model is { } model && Configuration is not null && Agent is { Revoked: 
             else if (model.Step == 3)
             {
                 <h2>3. Где хранить копии</h2>
+                <details><summary>Как указать FTP, FTPS или Google Drive</summary>
+                    <p>Для любой папки введите ftps://backup.example.org:21/copies/ (явный TLS) или ftp://backup.example.org/copies/ (без шифрования). Логин и пароль задаются на агенте.</p>
+                    <p>Для Google Drive введите gdrive:ID, заменив ID на идентификатор папки после /folders/ в ссылке Google Drive. На агенте подтвердите доступ через Google. Папка должна быть доступна OAuth-приложению SP Backup.</p>
+                </details>
                 <h3>Хранилище 1 — основное</h3>
                 <label>Папка резервных копий<input name="Model.Destination" value="@model.Destination" maxlength="4096" required placeholder="D:\Копии или \\хранилище\копии" spellcheck="false" /></label>
-                <p>Это диск компьютера агента или сетевая папка UNC. Для службы используйте \\сервер\папка вместо буквы подключённого сетевого диска.
+                <p>Укажите папку на диске, UNC или адрес существующей папки WebDAV, например https://cloud.example.org/dav/backups/. Логин и пароль приложения задаются на агенте. Для службы используйте \\сервер\папка вместо буквы подключённого сетевого диска.
                     Доступ проверяется под пользователем агента или службы. Пароль Windows в панели не задаётся.</p>
                 <label class="check"><input type="checkbox" name="Model.NetworkLogin" value="true" checked="@model.NetworkLogin" />Для UNC: отдельный сетевой логин</label><input type="hidden" name="Model.NetworkLogin" value="false" />
                 <label class="check"><input type="checkbox" name="Model.Encrypt" value="true" checked="@model.Encrypt" />Шифровать архивы паролем (AES-256)</label><input type="hidden" name="Model.Encrypt" value="false" />
@@ -88,7 +109,7 @@ else if (Model is { } model && Configuration is not null && Agent is { Revoked: 
                 {
                     var row = model.AdditionalDestinations[index];
                     <fieldset class="storage-row"><legend>Хранилище @(index + 2)</legend>
-                        <label>Дополнительная папка копий<input name="@($"Model.AdditionalDestinations[{index}].Destination")" value="@row?.Destination" maxlength="4096" required placeholder="E:\Копии или \\другой-сервер\копии" spellcheck="false" /></label>
+                        <label>Дополнительная папка копий или адрес хранилища<input name="@($"Model.AdditionalDestinations[{index}].Destination")" value="@row?.Destination" maxlength="4096" required placeholder="E:\Копии или \\другой-сервер\копии" spellcheck="false" /></label>
                         <label class="check"><input type="checkbox" name="@($"Model.AdditionalDestinations[{index}].NetworkLogin")" value="true" checked="@row?.NetworkLogin" />Для UNC: отдельный сетевой логин</label><input type="hidden" name="@($"Model.AdditionalDestinations[{index}].NetworkLogin")" value="false" />
                         <label>Сколько архивов хранить<input name="@($"Model.AdditionalDestinations[{index}].Keep")" value="@row?.Keep" inputmode="numeric" maxlength="5" placeholder="Как в основном хранилище" /></label>
                         <p>Оставьте лимит пустым, чтобы использовать основной. Папка должна находиться отдельно от источника, рабочей папки и других хранилищ.</p>
@@ -99,6 +120,15 @@ else if (Model is { } model && Configuration is not null && Agent is { Revoked: 
                 { <button type="submit" name="Command" value="add-storage" class="quiet" formnovalidate>Добавить ещё одну папку копий</button> }
                 <p>Можно указать до восьми папок. Архив создаётся один раз и доставляется в каждую папку; ошибка одной доставки не отменяет остальные.
                     Убирая папку из задания, вы не удаляете уже сохранённые архивы.</p>
+                @if (model.Kind is "SqlServer" or "PostgreSql")
+                {
+                    <input type="hidden" name="Model.BackupMode" value="Full" />
+                    <input type="hidden" name="Model.FullEvery" value="7" />
+                    <input type="hidden" name="Model.FullDay" value="" />
+                    <p>При каждом запуске создаётся полная копия базы.</p>
+                }
+                else
+                {
                 <label>Копирование файлов и папок<select name="Model.BackupMode">
                     <option value="Full" selected="@(model.BackupMode == "Full")">Каждый раз полная копия</option>
                     <option value="Incremental" selected="@(model.BackupMode == "Incremental")">Полная основа, затем только изменения</option>
@@ -111,6 +141,7 @@ else if (Model is { } model && Configuration is not null && Agent is { Revoked: 
                 <label>Если «По числу архивов»: каждая N-я копия<input name="Model.FullEvery" value="@model.FullEvery" inputmode="numeric" maxlength="3" required /></label>
                 <p>Первая копия всегда полная. Если выбранный день пропущен, полная копия выполняется при ближайшем запуске.
                     Цепочка может временно превышать лимит архивов, чтобы оставаться пригодной для восстановления.</p>
+                }
                 <details><summary>Рабочая папка — при необходимости</summary>
                     <label>Временная папка на агенте<input name="Model.Temporary" value="@model.Temporary" maxlength="4096" placeholder="Оставьте пустой для стандартной папки" spellcheck="false" /></label>
                     <p>Нужно свободное место для архива. Рабочая папка, источник и папка копий должны находиться отдельно.</p>
@@ -121,7 +152,18 @@ else if (Model is { } model && Configuration is not null && Agent is { Revoked: 
                 <h2>4. Проверьте задание</h2>
                 <p>Шифрование: @(model.Encrypt ? "AES-256, пароль задаётся на агенте" : "без пароля"). Отдельный вход в основное UNC-хранилище: @(model.NetworkLogin ? "задать на агенте" : "пользователь исполнителя").</p>
                 <dl><dt>Название</dt><dd>@model.Name</dd><dt>Источник</dt><dd class="path">@model.Source</dd>
-                    <dt>Тип</dt><dd>@(model.Kind == "OneCFile" ? "Файловая база 1С — полный ZIP" : "Файлы и папки")</dd>
+                    @if (model.Kind == "PostgreSql")
+                    {
+                        <dt>Сервер PostgreSQL</dt><dd>@model.PgHost · порт @model.PgPort</dd>
+                        <dt>Пользователь</dt><dd>@model.PgUser · пароль задаётся на агенте</dd>
+                    }
+                    <dt>Тип</dt><dd>@(model.Kind == "PostgreSql" ? "PostgreSQL — полный дамп" : model.Kind == "SqlServer" ? "MS SQL — полная копия" : model.Kind == "OneCFile" ? "Файловая база 1С — полный ZIP" : "Файлы и папки")</dd>
+                    @if (model.Kind == "SqlServer")
+                    {
+                        <dt>Сервер MS SQL</dt><dd>@model.SqlInstance</dd>
+                        <dt>Запись BAK</dt><dd class="path">@model.SqlDirectory</dd>
+                        <dt>Чтение агентом</dt><dd class="path">@model.SqlReadDirectory</dd>
+                    }
                     <dt>Расписание</dt><dd>@FileJobDraft.ScheduleLabel(model.Schedule)@if (model.Schedule != "Manual") { <span> · @(model.Enabled ? "включено" : "выключено")</span> }</dd>
                     @if (model.Schedule is "Daily" or "Weekly") { <dt>Время</dt><dd>@model.Times · @ZoneLabel(model.TimeZone)</dd> }
                     @if (model.Schedule == "Weekly") { <dt>Дни</dt><dd>@string.Join(", ", FileJobDraft.Days.Where(d => model.DayValue(d.Key)).Select(d => d.Label))</dd> }
@@ -131,7 +173,7 @@ else if (Model is { } model && Configuration is not null && Agent is { Revoked: 
                         var row = model.AdditionalDestinations[index];
                         <dt>Хранилище @(index + 2)</dt><dd class="path">@row?.Destination<br />Архивов хранить: @(string.IsNullOrWhiteSpace(row?.Keep) ? $"как в основном ({model.Keep})" : row.Keep)</dd>
                     }
-                    <dt>Режим копирования</dt><dd>@(model.Kind == "OneCFile" || model.BackupMode == "Full" ? "Полные копии" : "Полная основа и изменения")</dd>
+                    <dt>Режим копирования</dt><dd>@(model.Kind != "FilesAndFolders" || model.BackupMode == "Full" ? "Полные копии" : "Полная основа и изменения")</dd>
                     @if (model.Kind == "FilesAndFolders" && model.BackupMode == "Incremental") { <dt>Следующая полная</dt><dd>@(model.FullDay == "" ? $"Каждая {model.FullEvery}-я копия" : FileJobDraft.Days.FirstOrDefault(d => ((int)Enum.Parse<DayOfWeek>(d.Key)).ToString() == model.FullDay).Label ?? "Выберите день")</dd> }
                     @if (!string.IsNullOrWhiteSpace(model.Temporary)) { <dt>Рабочая папка</dt><dd class="path">@model.Temporary</dd> }
                     @if (model.Kind == "OneCFile") { <dt>Открытая база</dt><dd>@(model.AllowOpen ? "Разрешено архивировать с предупреждением, если база открыта" : "Перед копированием база должна быть закрыта")</dd> }

@@ -22,6 +22,13 @@ public partial class MainWindow
         var executor = automationService == AutomationService.Running
             ? serviceExecutionAccount ?? "учётная запись службы Windows"
             : StorageCheckIdentity.Current().Account;
+        var ftp = new WindowsFtpCredentialStore();
+        var drive = new WindowsGoogleDriveCredentialStore();
+        var remoteKeys = new Dictionary<int, string>();
+        var dav = new WindowsWebDavCredentialStore();
+        var davKeys = new Dictionary<int, string>();
+        var postgres = new WindowsPostgreSqlCredentialStore();
+        string? postgresKey = null;
         var archive = new WindowsArchivePasswordStore();
         var network = new WindowsNetworkShareCredentialStore();
         string? passwordKey = null;
@@ -35,6 +42,16 @@ public partial class MainWindow
             var requirements = required.NetworkDestinations.Select(index => $"Хранилище {index + 1} · {job.StorageJobs[index].DestinationDirectory}\n"
                 + ManagedAccessCheck(job.Id, index, fingerprint));
             if (required.ArchivePassword) requirements = requirements.Prepend("Пароль ZIP для новых архивов");
+            if (required.PostgreSql is { } source)
+                requirements = requirements.Prepend($"PostgreSQL · {source.Host}:{source.Port} · {source.Username}");
+            var davTargets = job.StorageJobs.Select((target, index) => (target, index))
+                .Where(pair => pair.target.StorageKind == StorageKind.WebDav).ToArray();
+            requirements = requirements.Concat(davTargets.Select(pair => $"WebDAV · {pair.target.DestinationDirectory}"));
+            var remoteTargets = job.StorageJobs.Select((target, index) => (target, index))
+                .Where(pair => pair.target.StorageKind is StorageKind.Ftp or StorageKind.GoogleDrive).ToArray();
+            requirements = requirements.Concat(remoteTargets.Select(pair => pair.target.Ftp is { } server
+                ? $"{(server.UseTls ? "FTPS" : "FTP без шифрования")} · {server.Host}:{server.Port}{pair.target.DestinationDirectory}"
+                : $"Google Drive · {pair.target.DestinationDirectory}"));
             var summary = $"Задание: {job.Name}\nИсточник: {job.Source}\n\n" + string.Join("\n", requirements)
                 + $"\n\nИсполнитель: {executor}. Новые параметры будут использованы со следующего запуска.";
             if (!(ManagedAccessConfirmation?.Invoke(job) ?? (MessageBox.Show(this, summary,
@@ -42,6 +59,22 @@ public partial class MainWindow
             {
                 Status.Text = "Настройка доступа отменена.";
                 return;
+            }
+            if (required.PostgreSql is { } pg)
+            {
+                var tools = PostgreSqlToolDiscovery.DefaultInstallation()
+                    ?? throw new InvalidDataException("Установите комплект pg_dump и pg_restore на агенте.");
+                var key = Guid.NewGuid().ToString("N");
+                var dialog = new FtpCredentialsWindow(key, postgres.Save, "Пароль PostgreSQL") { Owner = this };
+                dialog.DescribeJobDraft($"{pg.Host}:{pg.Port} · {job.Source}", pg.Username, "Пользователь PostgreSQL",
+                    $"{tools.Label}. Для TLS требуется доверенный корневой сертификат в профиле исполнителя.");
+                ((System.Windows.Controls.TextBox)dialog.FindName("Username")).IsReadOnly = true;
+                if (dialog.ShowDialog() != true)
+                {
+                    Status.Text = "Настройка доступа отменена.";
+                    return;
+                }
+                postgresKey = key;
             }
             if (required.ArchivePassword)
             {
@@ -55,6 +88,47 @@ public partial class MainWindow
                     return;
                 }
                 passwordKey = dialog.NewKey;
+            }
+            foreach (var (target, index) in remoteTargets)
+            {
+                if (target.StorageKind == StorageKind.GoogleDrive)
+                {
+                    var dialog = new GoogleDriveWindow(target.DestinationDirectory, target.GoogleDrive?.CredentialKey is { Length: > 0 } previous ? previous : null) { Owner = this };
+                    if (dialog.ShowDialog() != true || dialog.Settings == null)
+                    {
+                        Status.Text = "Настройка доступа отменена.";
+                        return;
+                    }
+                    remoteKeys.Add(index, dialog.Settings.CredentialKey);
+                }
+                else
+                {
+                    var server = target.Ftp ?? throw new InvalidDataException("Проверьте адрес FTP в плане.");
+                    var key = Guid.NewGuid().ToString("N");
+                    var dialog = new FtpCredentialsWindow(key, ftp.Save, $"Хранилище {index + 1} · {(server.UseTls ? "FTPS" : "FTP")}") { Owner = this };
+                    dialog.DescribeJobDraft($"{server.Host}:{server.Port}{target.DestinationDirectory}",
+                        ftp.TryReadUsername(server.CredentialKey), "Логин FTP", server.UseTls
+                            ? "Явный TLS для входа и передачи файлов." : "FTP передаёт пароль и данные без шифрования.");
+                    if (dialog.ShowDialog() != true)
+                    {
+                        Status.Text = "Настройка доступа отменена.";
+                        return;
+                    }
+                    remoteKeys.Add(index, key);
+                }
+            }
+            foreach (var (target, index) in davTargets)
+            {
+                var key = Guid.NewGuid().ToString("N");
+                var dialog = new FtpCredentialsWindow(key, dav.Save, $"WebDAV — хранилище {index + 1}") { Owner = this };
+                dialog.DescribeJobDraft(target.DestinationDirectory, dav.TryReadUsername(target.WebDavStorageKey),
+                    "Логин WebDAV", "Введите пароль приложения для этой папки.");
+                if (dialog.ShowDialog() != true)
+                {
+                    Status.Text = "Настройка доступа отменена.";
+                    return;
+                }
+                davKeys.Add(index, key);
             }
             foreach (var index in required.NetworkDestinations)
             {
@@ -74,17 +148,19 @@ public partial class MainWindow
                 keys.Add(index, key);
             }
             var profile = new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings);
-            var resolved = job with { ArchivePasswordKey = passwordKey,
+            var resolved = job with { WebDavStorageKey = davKeys.GetValueOrDefault(0), ArchivePasswordKey = passwordKey,
                 NetworkShare = keys.TryGetValue(0, out var primary) ? new() { ShareRoot = NetworkShareSettings.Root(job.DestinationDirectory), CredentialKey = primary } : null,
-                AdditionalDestinations = job.AdditionalDestinations?.Select((d, i) => d with { NetworkShare = keys.TryGetValue(i + 1, out var key)
+                AdditionalDestinations = job.AdditionalDestinations?.Select((d, i) => d with { WebDavStorageKey = davKeys.GetValueOrDefault(i + 1), NetworkShare = keys.TryGetValue(i + 1, out var key)
                     ? new() { ShareRoot = NetworkShareSettings.Root(d.DestinationDirectory), CredentialKey = key } : null }).ToArray() };
             var scope = ManagedJobBindings.Scope(job);
             var snapshot = await profile.CreateConfiguration().GetSnapshotAsync(agentSettings);
             if (snapshot.Jobs.FirstOrDefault(candidate => candidate.Id == job.Id) is not { } current
                 || ManagedJobBindings.Scope(current) != scope)
                 throw new InvalidDataException("В серверном задании изменились источник или хранилища. Обновите задания и настройте доступ заново.");
+            if (required.RemoteFolders) resolved = ManagedJobBindings.BindRemoteFolders(resolved, remoteKeys);
             await WindowsFtpCredentialStore.ExportProfileForServiceAsync([resolved], []);
-            await profile.Bindings.SaveAsync(job, new(job.Id, scope, passwordKey, keys));
+            if (postgresKey != null) await postgres.ExportForServiceAsync(postgresKey);
+            await profile.Bindings.SaveAsync(job, new(job.Id, scope, passwordKey, keys) { PostgreSqlKey = postgresKey, WebDavKeys = davKeys, RemoteKeys = remoteKeys });
             saved = true;
             await LoadEffectiveJobsAsync();
             Jobs.SelectedItem = jobs.FirstOrDefault(j => j.Id == job.Id);
@@ -103,6 +179,17 @@ public partial class MainWindow
         {
             if (!saved)
             {
+                foreach (var (index, key) in remoteKeys)
+                {
+                    try
+                    {
+                        if (job.StorageJobs[index].StorageKind == StorageKind.GoogleDrive) drive.Delete(key);
+                        else ftp.Delete(key);
+                    }
+                    catch (Exception) { }
+                }
+                foreach (var key in davKeys.Values) try { dav.Delete(key); } catch (Exception) { }
+                if (postgresKey != null) try { postgres.Delete(postgresKey); } catch (Exception) { }
                 if (passwordKey is not null) try { archive.Delete(passwordKey); } catch (Exception) { }
                 foreach (var key in keys.Values) try { network.Delete(key); } catch (Exception) { }
             }

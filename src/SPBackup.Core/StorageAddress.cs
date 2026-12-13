@@ -6,6 +6,7 @@ internal static class StorageAddress
 {
     public static string Identity(BackupJob job)
     {
+        if (job.StorageKind == StorageKind.WebDav) return WebDavBackupStorage.Root(job);
         if (job.StorageKind == StorageKind.GoogleDrive) return "GoogleDrive:" + job.DestinationDirectory;
         if (job.StorageKind == StorageKind.RemoteGateway) return "RemoteGateway:" + job.RemoteGateway!.GatewayId;
         if (job.StorageKind == StorageKind.Ftp)
@@ -17,6 +18,7 @@ internal static class StorageAddress
 
     public static string ValidateLocation(BackupJob job, StoredBackup backup)
     {
+        if (job.StorageKind == StorageKind.WebDav) return WebDavBackupStorage.Location(job, backup);
         if (job.StorageKind == StorageKind.GoogleDrive) return GoogleDriveSettings.FileId(job, backup);
         if (job.StorageKind == StorageKind.RemoteGateway) return RemoteGatewaySettings.ObjectId(job, backup).ToString("N");
         if (job.StorageKind == StorageKind.Ftp)
