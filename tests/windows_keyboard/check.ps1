@@ -135,7 +135,7 @@ function Test-BackupAndRestore([string]$theme) {
         try {
             $focus = [Windows.Automation.AutomationElement]::FocusedElement
             if ($focus.Current.ProcessId -eq $app.Id -and $focus.Current.Name -eq 'Select Folder') {
-                Send-Key '{SPACE}'
+                Send-Key ' '
                 $selected = $true
                 break
             }
