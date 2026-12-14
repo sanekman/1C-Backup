@@ -41,6 +41,102 @@ function Find-ByTab([string]$expected) {
     }
     throw "Tab did not reach $expected. Last focus: $(Get-FocusId)"
 }
+function Activate-ByTab([string]$id) {
+    Find-ByTab $id
+    Send-Key '{ENTER}'
+}
+function Set-TextByKeys([string]$id, [string]$value) {
+    Find-ByTab $id
+    Send-Key '^a'
+    $escaped = [regex]::Replace($value, '[+^%~(){}\[\]]', { param($match) '{' + $match.Value + '}' })
+    Send-Key $escaped
+}
+function Wait-ForCondition([scriptblock]$condition, [string]$failure) {
+    for ($i=0; $i -lt 80; $i++) {
+        if (& $condition) { return }
+        Start-Sleep -Milliseconds 250
+    }
+    throw $failure
+}
+function Select-TestRow([string]$gridId) {
+    $element = [Windows.Automation.AutomationElement]::FocusedElement
+    $walker = [Windows.Automation.TreeWalker]::RawViewWalker
+    for ($i=0; $element -and $i -lt 12; $i++) {
+        if ($element.Current.AutomationId -eq $gridId) { return }
+        $element = $walker.GetParent($element)
+    }
+    for ($i=0; $i -lt 90; $i++) {
+        Send-Key '{TAB}'
+        $element = [Windows.Automation.AutomationElement]::FocusedElement
+        for ($j=0; $element -and $j -lt 12; $j++) {
+            if ($element.Current.AutomationId -eq $gridId) {
+                Send-Key '{HOME}'
+                Send-Key '{DOWN}'
+                return
+            }
+            $element = $walker.GetParent($element)
+        }
+    }
+    throw "Tab did not reach the $gridId table."
+}
+function Test-BackupAndRestore([string]$theme) {
+    Write-Output "Filled profile: $theme"
+    $fixture = Join-Path $env:RUNNER_TEMP "Keyboard-$theme"
+    $source = New-Item -ItemType Directory (Join-Path $fixture 'Source') -Force
+    $backup = New-Item -ItemType Directory (Join-Path $fixture 'Backup') -Force
+    $restore = New-Item -ItemType Directory (Join-Path $fixture 'Restore') -Force
+    $sample = Join-Path $source.FullName 'keyboard.txt'
+    Set-Content -LiteralPath $sample -Value "SP Backup keyboard recovery: $theme"
+    Activate-ByTab 'JobsNavigation'
+    if ($theme -eq 'Light') { Activate-ByTab 'FirstJobButton' }
+    else { Activate-ByTab 'NewJobButton' }
+    Check-Focus 'JobName'
+    Find-ByTab 'Kind'
+    Send-Key '{HOME}'
+    Send-Key '{DOWN 3}'
+    Activate-ByTab 'NextStepButton'
+    Check-Focus 'JobName'
+    Set-TextByKeys 'JobName' "Keyboard $theme"
+    Set-TextByKeys 'Source' $source.FullName
+    Activate-ByTab 'NextStepButton'
+    Set-TextByKeys 'Destination' $backup.FullName
+    Activate-ByTab 'NextStepButton'
+    Find-ByTab 'Schedule'
+    Send-Key '{HOME}'
+    Activate-ByTab 'NextStepButton'
+    Activate-ByTab 'PreviousStepButton'
+    Activate-ByTab 'NextStepButton'
+    Save-View "$theme-filled-review"
+    Activate-ByTab 'SaveButton'
+    Wait-ForCondition { (Test-Path "$profilePath\jobs.json") -and ((Get-Content "$profilePath\jobs.json" -Raw) -match "Keyboard $theme") } 'Job was not saved.'
+    Activate-ByTab 'RunButton'
+    Wait-ForCondition { Get-ChildItem -LiteralPath $backup.FullName -Filter '*.zip' -Recurse | Select-Object -First 1 } 'No backup archive was written.'
+    Activate-ByTab 'HistoryNavigation'
+    Send-Key '^f'
+    Set-TextByKeys 'HistorySearch' "Keyboard $theme"
+    Select-TestRow 'RunHistory'
+    Save-View "$theme-filled-history"
+    Activate-ByTab 'CopiesNavigation'
+    Send-Key '^f'
+    Set-TextByKeys 'CopySearch' "Keyboard $theme"
+    Select-TestRow 'Copies'
+    Activate-ByTab 'RestoreFilesButton'
+    Activate-ByTab 'PickFolderButton'
+    Send-Key '%d'
+    Send-Key $restore.FullName
+    Send-Key '{ENTER}'
+    Find-ByTab '1'
+    Send-Key '{ENTER}'
+    Activate-ByTab 'ReviewButton'
+    Save-View "$theme-filled-restore"
+    Activate-ByTab 'RestoreButton'
+    Wait-ForCondition { Get-ChildItem -LiteralPath $restore.FullName -Filter 'keyboard.txt' -Recurse | Select-Object -First 1 } 'No restored file.'
+    $result = @(Get-ChildItem -LiteralPath $restore.FullName -Filter 'keyboard.txt' -Recurse)
+    if ($result.Count -ne 1 -or (Get-FileHash $result[0].FullName).Hash -ne (Get-FileHash $sample).Hash) {
+        throw 'Restored bytes differ from the source.'
+    }
+    Write-Output "Restored bytes verified: $theme"
+}
 function Save-View([string]$name) {
     [uint32]$ownerId = 0
     [void][DesktopFocus]::GetWindowThreadProcessId([DesktopFocus]::GetForegroundWindow(), [ref]$ownerId)
@@ -114,6 +210,15 @@ try {
         Save-View "$theme-SQL"
         Send-Key '%{F4}'
         Check-Focus 'ExternalMonitoringButton'
+    }
+    foreach ($theme in 'Light','Dark') {
+        Find-ByTab 'AgentNavigation'
+        Send-Key ' '
+        Find-ByTab 'ThemePicker'
+        Send-Key '{HOME}'
+        Send-Key '{DOWN}'
+        if ($theme -eq 'Dark') { Send-Key '{DOWN}' }
+        Test-BackupAndRestore $theme
     }
 } catch {
     Save-View 'failure'
