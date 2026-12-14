@@ -125,7 +125,6 @@ function Test-BackupAndRestore([string]$theme) {
     Activate-ByTab 'CopiesNavigation'
     Send-Key '^f'
     Set-TextByKeys 'CopySearch' "Keyboard $theme"
-    Select-TestRow 'Copies'
     Activate-ByTab 'RestoreFilesButton'
     Activate-ByTab 'PickFolderButton'
     Send-Key '%d'
