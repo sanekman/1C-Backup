@@ -18,8 +18,14 @@ $out = New-Item -ItemType Directory -Force artifacts/keyboard
 $exe = "$env:RUNNER_TEMP\keyboard\SP-Backup\SPBackup.Desktop.exe"
 $app = Start-Process $exe -PassThru
 function Get-FocusId {
-    $element = [Windows.Automation.AutomationElement]::FocusedElement
-    if ($element -and $element.Current.ProcessId -eq $app.Id) { return $element.Current.AutomationId }
+    try {
+        $element = [Windows.Automation.AutomationElement]::FocusedElement
+        if ($element -and $element.Current.ProcessId -eq $app.Id) {
+            return $element.Current.AutomationId
+        }
+    } catch [Windows.Automation.ElementNotAvailableException] {
+        # The native picker can rebuild its controls after changing folders.
+    }
     return ''
 }
 function Send-Key([string]$key) {
@@ -125,8 +131,19 @@ function Test-BackupAndRestore([string]$theme) {
     Send-Key '%d'
     Send-Key $restore.FullName
     Send-Key '{ENTER}'
-    Find-ByTab '1'
-    Send-Key '{ENTER}'
+    $selected = $false
+    for ($i=0; $i -lt 25; $i++) {
+        try {
+            $focus = [Windows.Automation.AutomationElement]::FocusedElement
+            if ($focus.Current.ProcessId -eq $app.Id -and $focus.Current.Name -eq 'Select Folder') {
+                Send-Key '{SPACE}'
+                $selected = $true
+                break
+            }
+        } catch [Windows.Automation.ElementNotAvailableException] {}
+        Send-Key '{TAB}'
+    }
+    if (!$selected) { throw 'Tab did not reach Select Folder.' }
     Activate-ByTab 'ReviewButton'
     Save-View "$theme-filled-restore"
     Activate-ByTab 'RestoreButton'
