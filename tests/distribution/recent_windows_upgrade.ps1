@@ -82,7 +82,27 @@ if ((Get-Content (Join-Path $install 'VERSION.txt') -Raw).Trim() -ne $version) {
 $newProbe = Build-Probe 'new'
 dotnet $newProbe verify-one $state $install
 if ($candidate) {
-    & (Join-Path $install 'SPBackup.Agent.exe') --run-job $fixture.JobId --data-dir $profile
+    $scheduled = $env:SPBACKUP_VERIFY_UPGRADE_SCHEDULE -eq '1'
+    $agent = Join-Path $install 'SPBackup.Agent.exe'
+    if ($scheduled) {
+        $due = [DateTimeOffset]$fixture.DueUtc
+        if ([DateTimeOffset]::UtcNow -ge $due) { throw 'Upgrade missed the scheduled slot.' }
+        $process = Start-Process $agent -ArgumentList @('--run','--quiet','--poll-seconds','1','--data-dir',('"'+$profile+'"')) -PassThru
+        try {
+            while ([DateTimeOffset]::UtcNow -lt $due.AddMinutes(2)) {
+                if ($process.HasExited) { throw 'Background agent exited before completing the slot.' }
+                try { $runs = @(Get-Content (Join-Path $profile 'runs.json') -Raw | ConvertFrom-Json) }
+                catch { $runs = @() }
+                if ($runs.Count -eq 2 -and $runs[0].FinishedUtc -and $runs[1].FinishedUtc) { break }
+                Start-Sleep -Seconds 1
+            }
+        } finally {
+            & $agent --stop --data-dir $profile
+            if (!$process.WaitForExit(30000)) { throw 'Background agent did not stop.' }
+        }
+    } else {
+        & $agent --run-job $fixture.JobId --data-dir $profile
+    }
     dotnet $newProbe verify-two $state $install
     $uninstaller = Join-Path $install 'unins000.exe'
     $process = Start-Process $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
@@ -93,7 +113,7 @@ if ($candidate) {
     if ((Get-Content (Join-Path $install 'VERSION.txt') -Raw).Trim() -ne $baseline) { throw 'Unexpected rollback version.' }
     dotnet $oldProbe verify-one $state $install
     @{success=$true; source=$env:GITHUB_SHA; baseline=$baseline; candidate=$version;
-        sha256=$expected; restoredAfterUpgrade=$true; savedProfileRestored=$true} |
+        sha256=$expected; scheduledAfterUpgrade=$scheduled; restoredAfterUpgrade=$true; savedProfileRestored=$true} |
         ConvertTo-Json | Set-Content artifacts/alpha44-upgrade-result.json
 }
 dotnet $newProbe cleanup $state $install

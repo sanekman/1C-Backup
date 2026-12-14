@@ -26,6 +26,10 @@ on:
         type: choice
         default: full
         options: [full, management, recovery, performance, packaging, published-installer, installed-schedule, installed-outage, installed-access, installed-recovery, installed-unc, installed-sql, recent-upgrade, dpi-check, notifications]
+      alpha44_published_schedule:
+        description: 'Verify the first scheduled run after updating to published alpha.44'
+        type: boolean
+        default: false
       alpha44_candidate:
         description: 'Build the alpha.44 candidate and verify upgrade and rollback from alpha.43'
         type: boolean
@@ -532,7 +536,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
 
   alpha44-upgrade:
-    if: inputs.alpha44_candidate
+    if: ${{ !cancelled() && (inputs.alpha44_candidate && needs.package.result == 'success' || inputs.alpha44_published_schedule && inputs.scope == 'published-installer') }}
     needs: package
     runs-on: windows-2022
     timeout-minutes: 20
@@ -541,7 +545,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.402
-      - uses: actions/download-artifact@v4
+      - if: inputs.alpha44_candidate && !inputs.alpha44_published_schedule
+        uses: actions/download-artifact@v4
         with:
           name: windows-x64-distribution
           path: artifacts/candidate
@@ -551,10 +556,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SPBACKUP_UPGRADE_SMOKE: '1'
           SPBACKUP_UPGRADE_BASELINE: '0.2.0-alpha.43'
+          VERIFY_PUBLISHED_SCHEDULE: ${{ inputs.alpha44_published_schedule }}
         run: |
           $name = 'SP-Backup-0.2.0-alpha.44-windows-x64-setup.exe'
           $path = Join-Path $PWD "artifacts/candidate/$name"
-          $digest = ((Get-Content -LiteralPath "$path.sha256" -Raw).Trim() -split '\s+')[0]
+          if ($env:VERIFY_PUBLISHED_SCHEDULE -eq 'true') {
+            gh release download v0.2.0-alpha.44 -p $name -D artifacts/candidate
+            if ($LASTEXITCODE -ne 0) { throw 'Published download failed.' }
+            $env:SPBACKUP_VERIFY_UPGRADE_SCHEDULE = '1'
+          }
+          $digest = if ($env:VERIFY_PUBLISHED_SCHEDULE -eq 'true') {
+            'f4ab0cbbc418513750f7e7cf797a18fe8e0d78c8cf3c1c3e0d66e82843f1c820'
+          } else { ((Get-Content -LiteralPath "$path.sha256" -Raw).Trim() -split '\s+')[0] }
           $env:CANDIDATE_SHA256 = $digest
           $env:SPBACKUP_CANDIDATE_INSTALLER = $path
           & ./tests/distribution/recent_windows_upgrade.ps1

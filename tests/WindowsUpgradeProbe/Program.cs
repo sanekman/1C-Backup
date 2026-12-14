@@ -32,7 +32,7 @@ internal static class Probe
     private static string Hash(string path) { using var input = File.OpenRead(path); return Convert.ToHexString(SHA256.HashData(input)); }
     private static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     private sealed record Fixture(Guid JobId, string Key, Guid? CopyId = null, string? CopyPath = null, string? CopySha256 = null,
-        Dictionary<string, string>? ProfileHashes = null);
+        Dictionary<string, string>? ProfileHashes = null, DateTimeOffset? DueUtc = null);
 
     public static async Task<int> RunAsync(string phase, string state)
     {
@@ -110,7 +110,11 @@ internal static class Probe
             var source = Path.Combine(state, "source"); Directory.CreateDirectory(source);
             await File.WriteAllTextAsync(Path.Combine(source, "1Cv8.1CD"), Payload);
             var key = vault.SaveNew(Password);
-            fixture = new(Guid.NewGuid(), key);
+            var now = DateTimeOffset.UtcNow;
+            DateTimeOffset? due = Environment.GetEnvironmentVariable("SPBACKUP_VERIFY_UPGRADE_SCHEDULE") == "1"
+                ? new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, TimeSpan.Zero).AddMinutes(5)
+                : null;
+            fixture = new(Guid.NewGuid(), key, DueUtc: due);
             // Persist ownership before subsequent steps so cleanup can remove only this credential.
             await File.WriteAllTextAsync(metadata, JsonSerializer.Serialize(fixture));
             cache.Save("Archive", key, new NetworkCredential("archive", Password));
@@ -118,6 +122,9 @@ internal static class Probe
                 DestinationDirectory = Path.Combine(state, "copies"), TemporaryDirectory = Path.Combine(state, "work"),
                 OneCMethod = OneCBackupMethod.FileArchive, ScheduleKind = Environment.GetEnvironmentVariable("SPBACKUP_UPGRADE_BASELINE") is null ? ScheduleKind.Manual : ScheduleKind.Daily,
                 ArchivePasswordKey = key, KeepLast = 4 };
+            if (due is { } slot)
+                job = job with { Enabled = true, ScheduleKind = ScheduleKind.Daily,
+                    TimeZoneId = BackupSchedule.LocalTimeZone, DailyAt = TimeOnly.FromDateTime(slot.LocalDateTime) };
             await new JobStore(FileInProfile("jobs.json")).SaveAsync([job]);
             await BackupJobTransfer.ExportAsync(job, Path.Combine(state, "legacy-job.json"));
 #endif
@@ -143,6 +150,9 @@ internal static class Probe
             var history = await new BackupRunHistory(FileInProfile("runs.json")).ReadAsync();
             Require(records.Count == expected && history.Count == expected && history.All(run => run.Status == BackupRunStatus.Succeeded),
                 "Expected successful backups and their original history.");
+            if (phase == "verify-two" && fixture.DueUtc is { } dueAt)
+                Require(history.Count(run => run.StartedUtc >= dueAt && run.StartedUtc < dueAt.AddMinutes(2)) == 1,
+                    "Expected one successful run in the original scheduled slot.");
             if (phase == "snapshot")
             {
                 var paths = new[] { FileInProfile("jobs.json"), FileInProfile("runs.json"), FileInProfile("copies.json") }
