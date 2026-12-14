@@ -611,6 +611,7 @@ public partial class MainWindow : Window
         var firstJob = empty && agentSettings?.Mode != AgentMode.Managed && JobSearch.Text.Length == 0;
         FirstJobButton.Visibility = FirstCopyGuideButton.Visibility = firstJob ? Visibility.Visible : Visibility.Collapsed;
         NewJobButton.Visibility = NewBackupTaskMenuItem.Visibility = firstJob ? Visibility.Collapsed : Visibility.Visible;
+        NewTaskOptionsButton.Content = firstJob ? "Наблюдение SQL и импорт ▾" : "▾";
         JobSearchPanel.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         JobActionsContainer.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         JobActions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;

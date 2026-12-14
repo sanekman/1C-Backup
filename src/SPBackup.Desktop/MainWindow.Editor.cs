@@ -442,11 +442,11 @@ public partial class MainWindow
     {
         if (SelectedJobSummary is null) return;
         SelectedJobSummary.ToolTip = null;
+        SelectedJobSummary.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         JobProgress.Visibility = Visibility.Collapsed;
         System.Windows.Automation.AutomationProperties.SetName(JobProgress, checkingLatestCopies ? "Проверка последних копий" : checkingSource ? "Проверка источника" : checkingStorages ? "Проверка хранилищ" : "Создание резервной копии");
         if (checkingStorages)
         {
-            SelectedJobSummary.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
             JobProgress.Visibility = Visibility.Visible;
             SelectedJobSummary.Text = checkingSource
                 ? "Проверяется источник из окна программы. Резервная копия не создаётся; дождитесь результата или отмените проверку."
@@ -455,7 +455,6 @@ public partial class MainWindow
                 : "Проверяются временная папка и хранилища. Дождитесь результата или отмените проверку.";
             return;
         }
-        SelectedJobSummary.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
         if (Jobs.SelectedItem is ExternalBackupTask task) { SelectedJobSummary.Text = task.ResultDetails + (task.Enabled ? "\nАвтоматический опрос включён; должен работать агент или служба." : "\nАвтоматический опрос выключен."); return; }
         if (Jobs.SelectedItem is not BackupJob job) { SelectedJobSummary.Text = "Выберите задание, чтобы создать копию или изменить настройки."; return; }
         var latest = LatestJobRuns.Runs?.GetValueOrDefault(job.Id);
@@ -501,7 +500,7 @@ public partial class MainWindow
             resultText += " · " + (latest.FinishedUtc ?? latest.StartedUtc).ToLocalTime().ToString("dd.MM HH:mm");
             var brush = latest.Status == BackupRunStatus.Succeeded
                 ? latest.HasWarnings ? "WarningBrush" : "SuccessBrush" : "ErrorBrush";
-            SelectedJobSummary.Foreground = (System.Windows.Media.Brush)FindResource(brush);
+            SelectedJobSummary.SetResourceReference(TextBlock.ForegroundProperty, brush);
         }
         var filePlan = !job.IsFileSnapshot ? "" : job.FileBackupMode == FileBackupMode.Full ? "Полная при каждом запуске"
             : job.FullBackupDayOfWeek is { } day

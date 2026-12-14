@@ -354,6 +354,10 @@ internal static partial class DesktopSmoke
             }
             if (Control<WrapPanel>("JobActions").IsVisible || Control<Button>("NewJobButton").IsVisible)
                 throw new InvalidOperationException("Пустой экран дублирует создание задания или показывает недоступные действия.");
+            var firstOptions = Control<Button>("NewTaskOptionsButton");
+            if (!firstOptions.IsVisible || !firstOptions.IsEnabled || firstOptions.Content is not string optionsLabel
+                || !optionsLabel.Contains("SQL") || !optionsLabel.Contains("импорт") || !Control<MenuItem>("ImportJobSettingsMenuItem").IsEnabled)
+                throw new InvalidOperationException("В пустом списке нет подписанного меню наблюдения SQL и импорта.");
             Screenshot("jobs-first-copy-guide-compact");
             window.Width = firstGuideWidth; window.Height = firstGuideHeight;
             Click("FirstJobButton");
@@ -594,7 +598,11 @@ internal static partial class DesktopSmoke
                 foreach (var theme in new[] { DesktopThemePreference.Light, DesktopThemePreference.Dark })
                 {
                     DesktopTheme.Select(theme);
+                    // Allow WPF to finish recalculating star columns after resizing the window.
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                     window.UpdateLayout();
+                    if (Control<TextBlock>("SelectedJobSummary").Foreground != window.FindResource("MutedBrush"))
+                        throw new InvalidOperationException("Цвет свойств задания не соответствует выбранной теме.");
                     if (Control<DataGrid>("Jobs").Columns.Any(column => Equals(column.Header, "Архив"))
                         || !create.IsVisible || !options.IsVisible
                         || Math.Abs(create.TranslatePoint(new Point(0, create.ActualHeight / 2), options).Y - options.ActualHeight / 2) > 1)
