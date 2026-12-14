@@ -42,6 +42,9 @@ function Find-ByTab([string]$expected) {
     throw "Tab did not reach $expected. Last focus: $(Get-FocusId)"
 }
 function Save-View([string]$name) {
+    [uint32]$ownerId = 0
+    [void][DesktopFocus]::GetWindowThreadProcessId([DesktopFocus]::GetForegroundWindow(), [ref]$ownerId)
+    if ($ownerId -ne $app.Id) { return }
     $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $image = New-Object Drawing.Bitmap $bounds.Width,$bounds.Height
     $graphics = [Drawing.Graphics]::FromImage($image)
@@ -53,8 +56,14 @@ function Save-View([string]$name) {
 try {
     for ($i=0; $i -lt 60 -and !$app.MainWindowHandle; $i++) { Start-Sleep -Milliseconds 500; $app.Refresh() }
     if (!$app.MainWindowHandle) { throw 'Missing main window.' }
-    [void][DesktopFocus]::SetForegroundWindow($app.MainWindowHandle)
-    Start-Sleep -Seconds 3
+    for ($i=0; $i -lt 30; $i++) {
+        if ($app.HasExited) { throw "Desktop exited with code $($app.ExitCode)" }
+        $app.Refresh()
+        [void][DesktopFocus]::SetForegroundWindow($app.MainWindowHandle)
+        Start-Sleep -Milliseconds 500
+        if ($app.MainWindowTitle -like '*SP Backup*' -and [DesktopFocus]::GetForegroundWindow() -eq $app.MainWindowHandle) { break }
+    }
+    Start-Sleep -Seconds 2
     foreach ($theme in 'Light','Dark') {
         Find-ByTab 'JobsNavigation'
         Send-Key '{TAB}'

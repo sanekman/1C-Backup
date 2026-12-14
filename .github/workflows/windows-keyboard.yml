@@ -16,7 +16,7 @@ jobs:
         with:
           dotnet-version: 10.0.402
       - name: Build interactive Windows client
-        run: dotnet build src/SPBackup.Desktop -o "$env:RUNNER_TEMP\keyboard\SP-Backup"
+        run: dotnet publish src/SPBackup.Desktop -r win-x64 --self-contained true -o "$env:RUNNER_TEMP\keyboard\SP-Backup"
       - name: Exercise the regular desktop window on an empty Windows profile
         shell: powershell
         run: ./tests/windows_keyboard/check.ps1
