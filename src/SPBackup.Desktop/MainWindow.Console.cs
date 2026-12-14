@@ -1,20 +1,9 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using SPBackup.Core;
 
 namespace SPBackup.Desktop;
-
-public sealed class JobCopyVisibilityConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is BackupJob ? Visibility.Visible : Visibility.Collapsed;
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        throw new NotSupportedException();
-}
 
 internal sealed record StorageDelivery(string Destination, string Result, string Detail, StatusTone Tone)
 {
@@ -239,12 +228,5 @@ public partial class MainWindow
         HistoryPeriod.SelectedIndex = 0;
         RunHistory.SelectedItem = entry.Run;
         RunHistory.ScrollIntoView(entry.Run);
-    }
-
-    private void JobCopies_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: BackupJob job }) return;
-        Jobs.SelectedItem = job;
-        ShowLatestCopy_Click(sender, e);
     }
 }

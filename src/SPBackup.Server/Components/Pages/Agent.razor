@@ -55,7 +55,7 @@
             <small>@(observation ? "Наблюдение · " + Source(job.SourceKind) : Source(job.SourceKind) + " · хранилищ: " + job.DestinationCount)</small></td>
             <td>@(job.Enabled ? job.Schedule : "Отключено")
                 @if (job.MaximumBackupAgeHours is { } jobMaximumAge) { <small>Допустимый возраст копии: @jobMaximumAge ч.</small> }
-                @if (job.LocalAccessReady == false) { <small class="error">Не задан локальный доступ. В Windows-программе: «Файл → Доступ серверного задания…».</small> }
+                @if (job.LocalAccessReady == false) { <small class="error">Не задан локальный доступ. В Windows-программе выберите задание и нажмите «Настроить доступ…».</small> }
             </td>
             <td>@(observation && poll?.ObservationStatus is { } currentStatus ? ObservationStatus(currentStatus) : poll?.Failed == true ? "Ошибка опроса" : observation && last?.Status == "Failed" ? "Ошибка внешней копии" : poll?.FreshnessWarning == true ? "Нет свежей копии" : last is null ? observation ? "Копии пока не обнаружены" : "Результатов ещё нет" : Status(last))<small>@Clock.Time(observation && poll?.ObservationStatus is not null ? poll.LatestFinishedUtc : last?.DisplayFinishedUtc)</small>
             @if (!agent.Revoked && job.FileCopyChecks is { } checks)

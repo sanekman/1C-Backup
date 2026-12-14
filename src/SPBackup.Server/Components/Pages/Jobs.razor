@@ -47,7 +47,7 @@
                         <dt>Запуск</dt><dd>@FileJobDraft.ScheduleLabel(job.ScheduleKind)@if (job.ScheduleKind != "Manual") { <span> · @(job.Enabled ? "расписание включено" : "расписание выключено")</span> }</dd></dl>
                     @if (job.ManagedSecrets is { } access)
                     {
-                        <p>В Windows-программе откройте «Файл → Доступ серверного задания…».
+                        <p>В Windows-программе выберите задание и нажмите «Настроить доступ…» или «Изменить доступ…».
                             @if (access.RemoteFolders) { <span>Подтвердите доступ к указанным FTP/FTPS или Google Drive.</span> }
                             @if (access.WebDav) { <span>Задайте логин и пароль приложения для каждой папки WebDAV.</span> }
                             @if (access.ArchivePassword) { <span>Задайте пароль AES-256.</span> }

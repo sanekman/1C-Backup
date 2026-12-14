@@ -6,7 +6,6 @@
  SizeChanged="AutomationWindow_SizeChanged" PreviewKeyDown="Window_PreviewKeyDown" Title="SP Backup" Width="1100" Height="620" MinWidth="900" MinHeight="520"
  Icon="Assets/sp-backup.ico" WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}">
  <Window.Resources>
-  <local:JobCopyVisibilityConverter x:Key="JobCopyVisibility" />
   <local:LocalTimeConverter x:Key="LocalTimeConverter" />
   <local:JobRunOverviewConverter x:Key="JobRunOverviewConverter" />
   <local:JobNextRunConverter x:Key="JobNextRunConverter" />
@@ -65,14 +64,6 @@
      </ControlTemplate>
     </Setter.Value>
    </Setter>
-  </Style>
-  <Style x:Key="CheckAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Background" Value="Transparent" />
-   <Setter Property="BorderBrush" Value="Transparent" />
-   <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
-   <Style.Triggers>
-    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
-   </Style.Triggers>
   </Style>
   <Style x:Key="OverviewTable" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
    <Setter Property="EnableRowVirtualization" Value="True" />
@@ -138,26 +129,49 @@
    <Grid x:Name="JobsView" Grid.Row="2" SizeChanged="JobsView_SizeChanged">
     <Border x:Name="JobListCard" Style="{StaticResource Card}">
      <DockPanel>
-      <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,5,0,0">
-       <WrapPanel>
-         <Menu Background="Transparent" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0" IsMainMenu="False" ToolTip="Перенос настроек задания через файл">
-          <MenuItem Header="Файл" Padding="8,6">
-           <MenuItem Header="Доступ серверного задания…" Click="ManagedAccess_Click"
-            Visibility="{Binding Visibility, ElementName=ManagedAccessButton}" IsEnabled="{Binding IsEnabled, ElementName=ManagedAccessButton}" />
-           <MenuItem x:Name="FirstRunGuideMenuItem" Header="Первый запуск задания…" Click="FirstRunGuide_Click" />
-           <Separator />
-           <MenuItem x:Name="ImportJobSettingsMenuItem" Header="Загрузить настройки из файла…" Click="ImportJobSettings_Click" IsEnabled="False" />
-          </MenuItem>
-         </Menu>
-         <Button x:Name="JobScheduleButton" Visibility="Collapsed" Click="ToggleJobSchedule_Click" IsEnabled="False" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
-         <Button x:Name="NewJobButton" Content="+ Новое задание" Foreground="{DynamicResource LinkBrush}" Click="New_Click" IsEnabled="False" />
-         <Button x:Name="NewTaskOptionsButton" Content="▾" Click="NewTaskOptions_Click" IsEnabled="False" Margin="2,0,0,0" Padding="8,6" ToolTip="Выбрать тип задания: резервное копирование или наблюдение SQL" AutomationProperties.Name="Выбрать тип нового задания">
-          <Button.ContextMenu><ContextMenu>
+      <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,5">
+       <StackPanel Orientation="Horizontal">
+         <Button x:Name="JobScheduleButton" VerticalAlignment="Center" Visibility="Collapsed" Click="ToggleJobSchedule_Click" IsEnabled="False" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
+         <Button x:Name="NewJobButton" VerticalAlignment="Center" Content="+ Новое задание" Foreground="{DynamicResource LinkBrush}" Click="New_Click" IsEnabled="False" />
+         <Button x:Name="NewTaskOptionsButton" VerticalAlignment="Center" Content="▾" Click="NewTaskOptions_Click" IsEnabled="False" Margin="2,0,0,0" Padding="8,6" ToolTip="Создать задание или загрузить настройки из файла" AutomationProperties.Name="Варианты создания задания и импорт">
+          <Button.ContextMenu><ContextMenu Placement="Bottom" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+           <ContextMenu.Template>
+            <ControlTemplate TargetType="ContextMenu">
+             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="3" CornerRadius="3">
+              <ItemsPresenter />
+             </Border>
+            </ControlTemplate>
+           </ContextMenu.Template>
+           <ContextMenu.ItemContainerStyle>
+            <Style TargetType="MenuItem">
+             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+             <Setter Property="Background" Value="Transparent" />
+             <Setter Property="BorderBrush" Value="Transparent" />
+             <Setter Property="Template">
+              <Setter.Value>
+               <ControlTemplate TargetType="MenuItem">
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="10,6">
+                 <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                </Border>
+               </ControlTemplate>
+              </Setter.Value>
+             </Setter>
+             <Style.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+               <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+               <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource LinkBrush}" /></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Trigger>
+             </Style.Triggers>
+            </Style>
+           </ContextMenu.ItemContainerStyle>
            <MenuItem x:Name="NewBackupTaskMenuItem" Header="Резервное копирование" Click="New_Click" />
            <MenuItem x:Name="NewObservationTaskButton" Header="Наблюдение SQL" Click="NewObservationTask_Click" IsEnabled="False" />
+           <MenuItem x:Name="ImportJobSettingsMenuItem" Header="Загрузить настройки из файла…" Click="ImportJobSettings_Click" IsEnabled="False" />
           </ContextMenu></Button.ContextMenu>
          </Button>
-       </WrapPanel>
+       </StackPanel>
       </Border>
       <WrapPanel DockPanel.Dock="Top" x:Name="JobActions" SizeChanged="JobActions_SizeChanged" Margin="6,4,0,0">
         <Button x:Name="RunButton" Margin="0,0,8,6" Content="Создать копию" Style="{StaticResource PrimaryButton}" IsEnabled="False" Click="Run_Click" />
@@ -176,6 +190,7 @@
         <Button x:Name="CancelStorageCheckButton" Content="Отменить проверку" Margin="0,0,8,6" Visibility="Collapsed" Click="CancelCopyVerification_Click" />
         <Menu Margin="0,0,0,6" IsMainMenu="False" Background="Transparent" Foreground="{DynamicResource TextBrush}">
          <MenuItem Header="Ещё" Padding="8,6">
+          <MenuItem x:Name="FirstRunGuideMenuItem" Header="Первый запуск задания…" Click="FirstRunGuide_Click" />
           <MenuItem x:Name="DuplicateJobButton" Header="Создать на основе…" Click="DuplicateJob_Click" IsEnabled="False" />
            <MenuItem x:Name="ExportJobSettingsMenuItem" Header="Сохранить настройки выбранного задания…" Click="ExportJobSettings_Click" IsEnabled="False" />
           <Separator />
@@ -351,15 +366,6 @@
        </DataTemplate></ContentControl.ContentTemplate>
       </ContentControl>
      </DataTemplate></DataGridTemplateColumn.CellTemplate>
-    </DataGridTemplateColumn>
-    <DataGridTemplateColumn Header="Архив" Width="90">
-     <DataGridTemplateColumn.CellTemplate>
-      <DataTemplate>
-       <Button Content="Копии ›" Padding="2,0" Style="{StaticResource CheckAction}" Click="JobCopies_Click" AutomationProperties.Name="{Binding Name, StringFormat='Копии задания {0}'}">
-        <Button.Visibility><Binding Path="." Converter="{StaticResource JobCopyVisibility}"/></Button.Visibility>
-       </Button>
-      </DataTemplate>
-     </DataGridTemplateColumn.CellTemplate>
     </DataGridTemplateColumn>
    </DataGrid.Columns>
   </DataGrid>
@@ -672,7 +678,7 @@
          <Expander x:Name="ReviewTechnicalDetails" Header="Полные пути и параметры" Margin="0,6,0,0">
           <TextBox x:Name="WizardSummary" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="{DynamicResource PanelBrush}" Padding="10" />
          </Expander>
-         <TextBlock Text="После сохранения: проверьте источник и хранилища → создайте пробную копию → найдите результат → проверьте восстановление. Инструкция доступна в меню «Файл» списка заданий." TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
+         <TextBlock Text="После сохранения: проверьте источник и хранилища → создайте пробную копию → найдите результат → проверьте восстановление. Инструкция доступна в меню «Ещё» списка заданий." TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
         </StackPanel>
        </StackPanel>
       </ScrollViewer>

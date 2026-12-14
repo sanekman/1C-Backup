@@ -272,7 +272,7 @@ public partial class MainWindow : Window
         if (await PersistAsync(updated))
         {
             ResetJobSearch(); Jobs.SelectedItem = job; CloseEditor();
-            Status.Text = "Задание сохранено. Проверьте источник и хранилища, затем создайте пробную копию. Пошаговая инструкция: меню «Файл → Первый запуск задания…».";
+            Status.Text = "Задание сохранено. Проверьте источник и хранилища, затем создайте пробную копию. Пошаговая инструкция: меню «Ещё → Первый запуск задания…».";
             return true;
         }
         return false;

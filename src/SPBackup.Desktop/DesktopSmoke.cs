@@ -12,7 +12,7 @@ namespace SPBackup.Desktop;
 /// <summary>Opt-in Windows CI check, isolated from the user's real profile and databases.</summary>
 internal static partial class DesktopSmoke
 {
-    private static RenderTargetBitmap CaptureWindow(Window window)
+    private static RenderTargetBitmap CaptureWindow(FrameworkElement window)
     {
         window.UpdateLayout();
         var dpi = VisualTreeHelper.GetDpi(window);
@@ -178,7 +178,7 @@ internal static partial class DesktopSmoke
                 if (!Texts(presenter).Any(t => t.Text == expected))
                     throw new InvalidOperationException("Выбранное значение отображается служебным объектом: " + name);
             }
-            void Screenshot(string name, Window? target = null)
+            void Screenshot(string name, FrameworkElement? target = null)
             {
                 target ??= window;
                 var bitmap = CaptureWindow(target);
@@ -582,6 +582,41 @@ internal static partial class DesktopSmoke
             if (JsonSerializer.Serialize(paused with { Enabled = configured.Enabled }) != JsonSerializer.Serialize(configured)
                 || Control<DataGrid>("Copies").Items.Count != 0 || Control<DataGrid>("RunHistory").Items.Count != 0)
                 throw new InvalidOperationException("Переключение расписания изменило настройки или создало копию.");
+            var previousSize = (window.Width, window.Height);
+            var previousTheme = DesktopTheme.Preference;
+            var create = Control<Button>("NewJobButton");
+            var options = Control<Button>("NewTaskOptionsButton");
+            var menu = options.ContextMenu;
+            try
+            {
+                window.Width = 900;
+                window.Height = 580;
+                foreach (var theme in new[] { DesktopThemePreference.Light, DesktopThemePreference.Dark })
+                {
+                    DesktopTheme.Select(theme);
+                    window.UpdateLayout();
+                    if (Control<DataGrid>("Jobs").Columns.Any(column => Equals(column.Header, "Архив"))
+                        || !create.IsVisible || !options.IsVisible
+                        || Math.Abs(create.TranslatePoint(new Point(0, create.ActualHeight / 2), options).Y - options.ActualHeight / 2) > 1)
+                        throw new InvalidOperationException("Проверьте столбцы заданий и выравнивание кнопок создания.");
+                    Screenshot($"jobs-toolbar-{theme}");
+                    Click("NewTaskOptionsButton");
+                    await WaitUntil(() => menu.IsVisible && menu.ActualWidth > 0, "Меню создания задания не открылось.");
+                    var commands = menu.Items.OfType<MenuItem>().ToArray();
+                    if (!commands.Select(item => item.Name).SequenceEqual(new[] { "NewBackupTaskMenuItem", "NewObservationTaskButton", "ImportJobSettingsMenuItem" })
+                        || commands.Any(item => !item.IsVisible || !item.IsEnabled))
+                        throw new InvalidOperationException("Недоступны команды создания задания или импорта.");
+                    commands[0].Focus();
+                    Screenshot($"jobs-menu-{theme}", menu);
+                    menu.IsOpen = false;
+                }
+            }
+            finally
+            {
+                menu.IsOpen = false;
+                DesktopTheme.Select(previousTheme);
+                (window.Width, window.Height) = previousSize;
+            }
             Screenshot("job-schedule-disabled");
             Click("JobScheduleButton");
             await WaitUntil(() => window.SmokeReady && Control<DataGrid>("Jobs").SelectedItem is BackupJob { Enabled: true },
