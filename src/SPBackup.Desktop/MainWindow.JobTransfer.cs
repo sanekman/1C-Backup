@@ -114,7 +114,7 @@ public partial class MainWindow
                 EncryptArchive.IsChecked = true;
                 UpdateArchivePasswordStatus();
             }
-            OpenEditor();
+            OpenEditor(NewTaskOptionsButton);
             WizardHint.Text = "Настройки загружены в новое задание и ещё не сохранены. Проверьте пути и учётные данные. Автоматические запуски отключены."
                 + (passwordUnavailable ? " Пароль архива недоступен: задайте его заново на шаге «Хранилища» или явно выключите шифрование." : "");
             Status.Text = "Проверьте импортированное задание в мастере. Изменения ещё не сохранены.";

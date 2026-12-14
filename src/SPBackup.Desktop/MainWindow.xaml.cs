@@ -549,7 +549,7 @@ public partial class MainWindow : Window
         UpdateSchedulePreview();
         UpdateOneCControls();
         UpdateRunControls();
-        OpenEditor();
+        OpenEditor(sender as Button ?? NewTaskOptionsButton);
     }
 
     private void Kind_Changed(object sender, SelectionChangedEventArgs e)

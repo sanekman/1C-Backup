@@ -87,7 +87,8 @@ try {
         Check-Focus 'JobName'
         Save-View "$theme-wizard"
         Send-Key '{ESC}'
-        Write-Output "After wizard: $(Get-FocusId)"
+        Check-Focus 'FirstJobButton'
+        Save-View "$theme-return"
         foreach ($section in 'Copies','History') {
             Find-ByTab "${section}Navigation"
             Send-Key '{ENTER}'

@@ -2,7 +2,7 @@ name: Windows keyboard acceptance
 on:
   push:
     branches: ['feature/local-backup-agent']
-    paths: ['tests/windows_keyboard/**', '.github/workflows/windows-keyboard.yml']
+    paths: ['tests/windows_keyboard/**', '.github/workflows/windows-keyboard.yml', 'src/SPBackup.Desktop/MainWindow.Editor.cs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,22 +12,17 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch published alpha.45 and verify the archive
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $zip = 'SP-Backup-0.2.0-alpha.45-windows-x64.zip'
-          gh release download v0.2.0-alpha.45 -p "$zip*" -D $env:RUNNER_TEMP
-          if ($LASTEXITCODE) { throw 'Release download failed' }
-          $path = Join-Path $env:RUNNER_TEMP $zip
-          if ((Get-FileHash $path).Hash -ne ((Get-Content "$path.sha256" -Raw).Trim() -split '\s+')[0]) { throw 'SHA-256 mismatch' }
-          Expand-Archive $path -DestinationPath "$env:RUNNER_TEMP\keyboard"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.402
+      - name: Build interactive Windows client
+        run: dotnet build src/SPBackup.Desktop -o "$env:RUNNER_TEMP\keyboard\SP-Backup"
       - name: Exercise the regular desktop window on an empty Windows profile
         shell: powershell
         run: ./tests/windows_keyboard/check.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: keyboard-alpha45
+          name: keyboard-desktop
           path: artifacts/keyboard/
           retention-days: 14

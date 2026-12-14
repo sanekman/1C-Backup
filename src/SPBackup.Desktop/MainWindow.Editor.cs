@@ -43,8 +43,11 @@ public partial class MainWindow
         else if (CopiesView.IsVisible) { ShowPage("jobs"); Jobs.Focus(); e.Handled = true; }
     }
 
-    private void OpenEditor()
+    private Button? editorReturnButton;
+
+    private void OpenEditor(Button returnButton)
     {
+        editorReturnButton = returnButton;
         editorOpen = true;
         EditorTitle.Text = editingId is null ? "Новое задание" : "Изменение задания";
         JobListCard.Visibility = Visibility.Collapsed;
@@ -75,7 +78,7 @@ public partial class MainWindow
         if (Jobs.SelectedItem is not BackupJob job) return;
         selectionBeforeEdit = job;
         LoadJobEditor(job);
-        OpenEditor();
+        OpenEditor(EditJobButton);
     }
 
     private void DuplicateJob_Click(object sender, RoutedEventArgs e)
@@ -91,7 +94,7 @@ public partial class MainWindow
         JobName.Text = name;
         copiedSourceName = name;
         Enabled.IsChecked = false;
-        OpenEditor();
+        OpenEditor(EditJobButton);
         WizardHint.Text = "Настройки перенесены из «" + job.Name + "». Выберите другой источник: название подставится автоматически. Его можно изменить вручную. Автоматические запуски новой копии задания отключены.";
         JobName.SelectAll();
     }
@@ -150,6 +153,8 @@ public partial class MainWindow
         if (selectionBeforeEdit is not null) Jobs.SelectedItem = jobs.FirstOrDefault(job => job.Id == selectionBeforeEdit.Id);
         if (Jobs.SelectedItem is BackupJob saved) LoadJobEditor(saved);
         Status.Text = "Изменения не сохранены.";
+        if (editorReturnButton is { IsVisible: true, IsEnabled: true }) editorReturnButton.Focus();
+        else JobsNavigation.Focus();
     }
 
     private void PreviousStep_Click(object sender, RoutedEventArgs e)
