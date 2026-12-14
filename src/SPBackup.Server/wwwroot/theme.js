@@ -28,3 +28,52 @@
     });
     system?.addEventListener('change', () => { if (!selected) apply(current()); });
 })();
+
+(() => {
+    const root = document.documentElement;
+    const key = 'onecbackup.server.menu:' + new URL(document.baseURI).pathname;
+    const narrow = matchMedia('(max-width: 900px)');
+    let collapsed = false;
+    try { collapsed = localStorage.getItem(key) === 'collapsed'; } catch { }
+    function display(open) {
+        root.dataset.menu = open ? 'open' : 'closed';
+        const toggle = document.querySelector('[data-menu-toggle]');
+        if (toggle) {
+            toggle.hidden = false;
+            toggle.setAttribute('aria-expanded', String(open));
+            toggle.title = open ? 'Свернуть меню' : 'Развернуть меню';
+        }
+    }
+    function restore() {
+        const open = !narrow.matches && !collapsed;
+        if (!open && document.activeElement?.closest('#console-menu')) {
+            document.querySelector('[data-menu-toggle]')?.focus();
+        }
+        display(open);
+    }
+    restore();
+    narrow.addEventListener('change', restore);
+    document.addEventListener('DOMContentLoaded', () => {
+        const toggle = document.querySelector('[data-menu-toggle]');
+        if (!toggle) return;
+        restore();
+        toggle.addEventListener('click', () => {
+            const open = root.dataset.menu === 'closed';
+            display(open);
+            if (open && narrow.matches) {
+                const nav = document.getElementById('console-menu');
+                (nav.querySelector('[aria-current]') || nav.querySelector('a'))?.focus();
+            }
+            if (!narrow.matches) {
+                collapsed = !open;
+                try { localStorage.setItem(key, open ? 'open' : 'collapsed'); } catch { }
+            }
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && narrow.matches && root.dataset.menu === 'open') {
+                display(false);
+                toggle.focus();
+            }
+        });
+    });
+})();

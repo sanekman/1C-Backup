@@ -5,7 +5,7 @@
 @inject ServerStore Store
 @inject IHttpContextAccessor Http
 <PageTitle>Карточка агента — @Settings.DisplayName</PageTitle>
-<a href="./">← Агенты</a>
+<AgentNavigation AgentId="Id" />
 @if (Data is { } agent)
 {
     <h1>@agent.Name</h1>
@@ -13,7 +13,6 @@
     <p><a href="@($"agents/{Id}/edit")">Изменить имя и папку</a>
        @if (!agent.Revoked) { <span> · </span><a href="@($"notifications-preview?agent={Id}")">Предпросмотр оповещений</a> }
     </p>
-    <p><a class="button" href="@($"agents/{Id}/jobs")">Настроить задания на сервере</a></p>
     <section class="card">
     <h2>Резервное копирование</h2>
     @if (Monitoring is { } monitoring)
@@ -39,7 +38,7 @@
             <p class="badge pending">@(activity.Stale ? "Прогресс устарел" : "Выполняется") · @activity.Label
                 · последнее изменение @Clock.Time(activity.ObservedUtc)</p>
         }
-        <div class="table-scroll"><table><thead><tr><th>Задание</th><th>Расписание</th><th>Последний результат</th><th>Последняя успешная копия без пропусков</th><th>Следующий запуск</th></tr></thead><tbody>
+        <div class="table-scroll agent-schedule" tabindex="0" role="region" aria-label="Расписание и результаты заданий"><table><thead><tr><th>Задание</th><th>Расписание</th><th>Последний результат</th><th>Последняя успешная копия без пропусков</th><th>Следующий запуск</th></tr></thead><tbody>
         @foreach (var job in Tasks(monitoring.Snapshot))
         {
             var observation = job.TaskKind == "Observation";
@@ -91,7 +90,6 @@
         </tbody></table></div>
     }
     else { <p>Отчёты ещё не получены. Подключите мониторинг в Windows-программе агента.</p> }
-    <p><a href="@($"agents/{Id}/commands")">Удалённые запуски: очередь и подтверждения</a></p>
     <h2 id="run-history">История запусков</h2>
     <p class="muted">Неполные копии и ошибки доставки отмечены отдельно. История сохраняется при перезапуске сервера.</p>
     @if (RunId is not null)

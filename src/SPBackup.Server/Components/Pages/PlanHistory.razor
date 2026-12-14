@@ -4,7 +4,7 @@
 @inject IHttpContextAccessor Http
 @inject ServerOptions Settings
 <PageTitle>История планов — @Settings.DisplayName</PageTitle>
-<a href="@($"agents/{Id}/jobs")">← Задания агента</a>
+<AgentNavigation AgentId="Id" />
 <h1>История серверных планов</h1>
 <p>Каждая запись содержит весь план компьютера: задания, расписания и папки хранения. Сохраняются последние 100 ревизий.
     История начинается с плана, действовавшего при обновлении сервера; более ранние изменения восстановить здесь нельзя.</p>

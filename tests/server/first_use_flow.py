@@ -101,7 +101,7 @@ def first_use(pw, page, url, out, checks):
     expect(row).to_have_attribute('data-folder-path', f'Приёмка {suffix} / Филиал / Отдел')
     checks.append('dashboard-drag-cancel-confirm-and-keyboard-move-fallback')
     page.goto(url + 'agents/' + agent_id)
-    page.get_by_role('link', name='Настроить задания на сервере', exact=True).click()
+    page.locator('.agent-navigation').get_by_role('link', name='Задания', exact=True).click()
     page.get_by_role('link', name='Создать задание', exact=True).click()
     page.locator('input[name="Model.Name"]').fill('Первая тестовая копия')
     page.locator('input[name="Model.Source"]').fill('relative-path')
