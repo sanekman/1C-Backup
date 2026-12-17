@@ -91,8 +91,14 @@ public sealed class NativeSqlServerIntegrationTests
                 Assert.Equal(ExternalBackupOutcome.Completed, observation.Outcome);
                 Assert.Equal("SqlServerMsdbHistory", observation.Evidence);
                 Assert.True(observation.SizeBytes > 0);
-                Assert.All(observation.Locations, location => Assert.True(File.Exists(location)));
+                Assert.Single(observation.Locations);
             });
+            // msdb keeps the original media path after successful delivery removes the staged BAK.
+            // The second run failed before delivery, so its SQL media is still available.
+            var originalLocations = observations.SelectMany(observation => observation.Locations).ToArray();
+            Assert.Single(originalLocations, File.Exists);
+            Assert.Single(originalLocations, path => !File.Exists(path));
+            Assert.True(File.Exists(record.Backup.Location));
             var outbox = new ExternalBackupOutbox(Path.Combine(root, "external.json")); var settings = new AgentSettings();
             Assert.Equal(2, await outbox.ObserveAsync(settings, monitor, observations));
             Assert.Equal(0, await outbox.ObserveAsync(settings, monitor, observations));

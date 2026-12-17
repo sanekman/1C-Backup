@@ -1,4 +1,4 @@
-# SP Backup 0.2.0-alpha.46 — Windows x64
+# SP Backup 0.2.0-alpha.47 — Windows x64
 
 Предварительный выпуск. Установщик без подписи Authenticode.
 
