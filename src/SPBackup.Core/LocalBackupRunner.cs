@@ -110,6 +110,8 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 }
                 if (run.Status == BackupRunStatus.Succeeded)
                 {
+                    if (job.Kind == DatabaseKind.SqlServer && !cancellationToken.IsCancellationRequested)
+                        CleanSqlSource(job, dump, run, warnings, log);
                     try { Directory.Delete(work, recursive: true); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     { log.Write(DiagnosticEvent.WorkCleanupFailed, DiagnosticLevel.Warning, ex); BackupRunIssueContext.Report("WorkCleanupFailed", "WorkDirectory"); warnings.Add("Не удалось удалить рабочие файлы: " + ex.Message); }
@@ -142,4 +144,34 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
         }
         finally { gate.Release(); }
     }
+
+    private static void CleanSqlSource(BackupJob job, string dump, BackupRun run, List<string> warnings, DiagnosticLog log)
+    {
+        if (job.SqlServer is not { } sql || run.Backup is null) return;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var source = Path.GetFullPath(dump);
+        var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sql.AgentReadDirectory));
+        if (!string.Equals(Path.GetDirectoryName(source), directory, comparison)
+            || !Path.GetExtension(source).Equals(".bak", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        // A native BAK can be registered directly in the SQL directory. File storage
+        // refuses to adopt existing destination files through a different path.
+        var stored = run.Destinations is null
+            ? [run.Backup]
+            : run.Destinations.Select(destination => destination.Record?.Backup).ToArray();
+        if (stored.Length != job.StorageJobs.Count || stored.Any(backup => backup is null
+            || (Path.IsPathFullyQualified(backup.Location)
+                && string.Equals(Path.GetFullPath(backup.Location), source, comparison))))
+            return;
+
+        try { File.Delete(source); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.Write(DiagnosticEvent.WorkCleanupFailed, DiagnosticLevel.Warning, ex);
+            BackupRunIssueContext.Report("WorkCleanupFailed", "WorkDirectory");
+            warnings.Add("Копии доставлены, но не удалось удалить исходный .bak MS SQL: " + ex.Message);
+        }
+    }
+
 }

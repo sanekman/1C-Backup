@@ -146,7 +146,7 @@ public sealed class SqlServerBackupExecutor(Func<BackupJob, DbConnection>? conne
             if (source.Length == 0) throw new InvalidDataException("SQL-копия пуста.");
             timeout.Token.ThrowIfCancellationRequested();
             // Delivery can register the SQL file in place when this is also the final directory.
-            // Otherwise it streams/archives this verified source; it never removes the original.
+            // Otherwise it streams/archives this verified source. The runner owns cleanup after delivery.
             return Path.GetFullPath(readablePath);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

@@ -61,6 +61,7 @@ public sealed class NativeSqlServerIntegrationTests
             var run = await runner.RunAsync(job);
             Assert.True(run.Status == BackupRunStatus.Succeeded, run.Error);
             Assert.False(Directory.Exists(run.WorkDirectory));
+            Assert.Empty(Directory.GetFiles(stage, "*.bak"));
             var record = Assert.Single(await catalog.ReadAsync());
             await new BackupCopyVerifier(storage).VerifyAsync(record, job);
             await Execute($"RESTORE DATABASE [{restoredName}] FROM DISK={Literal(record.Backup.Location)} WITH MOVE N'FixtureData' TO {Literal(Path.Combine(root, "restored.mdf"))}, MOVE N'FixtureLog' TO {Literal(Path.Combine(root, "restored.ldf"))}, CHECKSUM;");

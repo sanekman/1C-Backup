@@ -39,7 +39,7 @@ public sealed class DatabaseExecutionTests : IDisposable
         new BackupRunHistory(Path.Combine(root, "history.json")), Path.Combine(root, "work"));
 
     [Fact]
-    public async Task SqlCreatesCopyOnlyWithChecksumVerifiesThenDeliversAndPreservesServerOriginal()
+    public async Task SqlCreatesCopyOnlyWithChecksumVerifiesThenDeliversAndRemovesServerOriginal()
     {
         var fixture = new SqlFixture();
         var result = await Runner(new SqlServerBackupExecutor(_ => fixture)).RunAsync(SqlJob with { ArchiveCopies = true });
@@ -50,11 +50,37 @@ public sealed class DatabaseExecutionTests : IDisposable
         Assert.Equal(SqlJob.Source, fixture.Commands[0].Values["@database"]);
         Assert.DoesNotContain(SqlJob.Source, fixture.Commands[0].Text);
         Assert.Equal(fixture.Commands[0].Values["@path"], fixture.Commands[1].Values["@path"]);
-        Assert.True(File.Exists((string)fixture.Commands[0].Values["@path"]));
+        Assert.False(File.Exists((string)fixture.Commands[0].Values["@path"]));
         using var zip = ZipFile.OpenRead(result.Backup.Location);
         using var reader = new StreamReader(Assert.Single(zip.Entries).Open());
         Assert.Equal("SQL backup fixture", await reader.ReadToEndAsync());
         Assert.False(Directory.Exists(result.WorkDirectory));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task SqlSourceCleanupRequiresAllDeliveriesAndPreservesInPlaceCopy(bool failSecondary, bool registerInPlace)
+    {
+        var fixture = new SqlFixture();
+        var secondary = Path.Combine(root, "second-storage");
+        if (failSecondary) await File.WriteAllTextAsync(secondary, "not a directory");
+        Directory.CreateDirectory(SqlJob.SqlServer.AgentReadDirectory);
+        var unrelated = Path.Combine(SqlJob.SqlServer.AgentReadDirectory, "earlier.bak");
+        await File.WriteAllTextAsync(unrelated, "previous file");
+        var job = SqlJob with
+        {
+            DestinationDirectory = registerInPlace ? SqlJob.SqlServer.AgentReadDirectory : SqlJob.DestinationDirectory,
+            AdditionalDestinations = [new BackupDestination { DestinationDirectory = secondary }]
+        };
+
+        var result = await Runner(new SqlServerBackupExecutor(_ => fixture)).RunAsync(job);
+
+        Assert.Equal(failSecondary ? BackupRunStatus.PartiallySucceeded : BackupRunStatus.Succeeded, result.Status);
+        Assert.Equal(failSecondary || registerInPlace, File.Exists((string)fixture.Commands[0].Values["@path"]));
+        Assert.All(result.Destinations!.Where(d => d.Record is not null), d => Assert.True(File.Exists(d.Record!.Backup.Location)));
+        Assert.Equal("previous file", await File.ReadAllTextAsync(unrelated));
     }
 
     [Fact]
@@ -81,6 +107,7 @@ public sealed class DatabaseExecutionTests : IDisposable
         Assert.True(File.Exists(previous.Backup.Location));
         Assert.Single(Directory.GetFiles(SqlJob.DestinationDirectory));
         Assert.Empty(Directory.GetFiles(failed.WorkDirectory, "*.bak"));
+        Assert.True(File.Exists((string)bad.Commands[0].Values["@path"]));
         Assert.True(File.Exists(Path.Combine(failed.WorkDirectory, "sql-source.json")));
     }
 

@@ -102,6 +102,7 @@ try
     foreach (var current in new[] { job, sqlJob })
     {
         var run = await runner.RunAsync(current); Require(run.Status == BackupRunStatus.Succeeded, "Full-engine backup failed: " + run.Error);
+        Require(!Directory.EnumerateFiles(stage, "*.bak").Any(), "Delivered SQL backup left its source BAK in staging.");
         var record = (await catalog.ReadAsync()).Single(item => item.JobId == current.Id);
         await new BackupCopyVerifier(storage).VerifyAsync(record, current);
         var target = prefix + "_restored_" + restored.Count; restored.Add(target);
