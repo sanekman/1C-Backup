@@ -22,12 +22,24 @@ internal static partial class DesktopSmoke
             window.Width = 900; window.Height = 580;
             start.Visibility = Visibility.Collapsed; stop.Visibility = Visibility.Visible;
             window.RenderAutomationOverview([job], new(now, EngineBusy: true, Agent: host, Service: AutomationService.Running), true);
-            if (!status.Text.Contains("Служба работает") || !next.Text.Contains("По расписанию:")) throw new InvalidOperationException("Не показаны служба и следующий запуск.");
+            const string serviceReady = "Служба запущена. Резервные копии создаются по расписанию в автоматическом режиме.";
+            if (status.Text != serviceReady || !Equals(status.Foreground, window.FindResource("SuccessBrush"))
+                || !next.Text.Contains("По расписанию:"))
+                throw new InvalidOperationException("Не показаны зелёный статус службы и следующий запуск.");
             window.UpdateLayout();
             var position = next.TranslatePoint(new Point(), window);
             if (!next.IsVisible || position.X < 0 || position.Y + next.ActualHeight > window.ActualHeight)
                 throw new InvalidOperationException("Следующий запуск не помещается в компактное окно.");
             screenshot("automation-service-ready");
+            var serviceWithWarning = host with { Warning = "Предупреждение последнего запуска" };
+            window.RenderAutomationOverview([job], new(now, EngineBusy: true, Agent: serviceWithWarning, Service: AutomationService.Running), true);
+            if (status.Text != serviceReady || !Equals(status.Foreground, window.FindResource("SuccessBrush"))
+                || !Equals(next.Foreground, window.FindResource("WarningBrush")))
+                throw new InvalidOperationException("Предупреждение должно быть отдельно от зелёного статуса службы.");
+            screenshot("automation-service-with-warning");
+            window.RenderAutomationOverview([], new(now, EngineBusy: true, Agent: host, Service: AutomationService.Running), true);
+            if (!status.Text.Contains("Заданий по расписанию нет") || Equals(status.Foreground, window.FindResource("SuccessBrush")))
+                throw new InvalidOperationException("Служба без заданий ошибочно показывает активное копирование по расписанию.");
             window.RenderAutomationOverview([job], new(now, EngineBusy: true, Agent: host), false);
             if (!status.Text.Contains("Автозапуск этой копии выключен")) throw new InvalidOperationException("Не видно, что после перезагрузки фон не запустится.");
             screenshot("automation-background-no-startup");

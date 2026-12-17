@@ -83,6 +83,7 @@ public partial class MainWindow
         NextAutomaticRun.Text = automationHasWarning ? "Сообщение агента: " + warning : detail;
         UpdateAutomationLayout();
         BackgroundStatus.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        NextAutomaticRun.SetResourceReference(TextBlock.ForegroundProperty, automationHasWarning ? "WarningBrush" : "MutedBrush");
         var observations = ObservationAutomationNote();
         if (observations.Length > 0) NextAutomaticRun.Text += (detail.Length > 0 ? " · " : "") + observations;
         BackgroundStatus.ToolTip = NextAutomaticRun.ToolTip = message + "\n" + detail
@@ -98,7 +99,9 @@ public partial class MainWindow
     {
         var count = state.Plan.TimedJobs + state.Plan.StartupJobs;
         var label = state.Execution switch {
-            AutomationExecution.Service => "Служба работает — до входа в Windows и после закрытия программы.",
+            AutomationExecution.Service when count > 0 =>
+                "Служба запущена. Резервные копии создаются по расписанию в автоматическом режиме.",
+            AutomationExecution.Service => "Служба запущена.",
             AutomationExecution.Background => autostartUnknown ? "Фоновый агент работает после закрытия окна. Автозапуск проверить не удалось."
                 : autostart ? "Фоновый агент работает после закрытия окна. Автозапуск при входе включён."
                 : "Фоновый агент работает после закрытия окна. Автозапуск этой копии выключен.",
@@ -130,6 +133,7 @@ public partial class MainWindow
         var detail = label + "\n" + next;
         if (state.Plan.StartupJobs > 0 && state.Plan.NextRunUtc is not null)
             detail += $"\nПри запуске системы: ещё {state.Plan.StartupJobs} заданий.";
+        if (state.Execution == AutomationExecution.Service) detail += "\nСлужба работает до входа в Windows и после закрытия программы.";
         if (state.Execution == AutomationExecution.Background)
             detail += autostartUnknown ? "\nНе удалось проверить автозапуск при входе в Windows."
                 : autostart ? "\nПосле перезагрузки агент запустится при входе этого пользователя. До входа нужна служба Windows."
@@ -140,11 +144,13 @@ public partial class MainWindow
         if (state.Execution is not (AutomationExecution.Background or AutomationExecution.Service or AutomationExecution.Faulted or AutomationExecution.OneRun)) warning = null;
         NextAutomaticRun.Text = next;
         automationHasWarning = !string.IsNullOrWhiteSpace(warning);
+        NextAutomaticRun.SetResourceReference(TextBlock.ForegroundProperty, automationHasWarning ? "WarningBrush" : "MutedBrush");
         if (automationHasWarning)
         {
             detail += "\nПоследнее сообщение агента: " + warning;
             NextAutomaticRun.Text = "Сообщение агента: " + warning;
-            if (state.ScheduleRunning) BackgroundStatus.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
+            if (state.ScheduleRunning && state.Execution != AutomationExecution.Service)
+                BackgroundStatus.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
         }
         var observations = ObservationAutomationNote();
         if (observations.Length > 0)
