@@ -98,6 +98,7 @@ public partial class MainWindow
     private void ApplyAutomationOverview(BackupAutomationReadiness state, AutomationObservation observation, bool autostart, bool autostartUnknown)
     {
         var count = state.Plan.TimedJobs + state.Plan.StartupJobs;
+        var stoppedService = state.Execution == AutomationExecution.Off && observation.Service == AutomationService.Stopped;
         var label = state.Execution switch {
             AutomationExecution.Service when count > 0 =>
                 "Служба запущена. Резервные копии создаются по расписанию в автоматическом режиме.",
@@ -115,7 +116,7 @@ public partial class MainWindow
             AutomationExecution.ServiceNotReady => "Служба запущена, но агент ещё не подтвердил готовность.",
             AutomationExecution.Faulted => "Агент остановлен с ошибкой. Откройте историю и включите его снова.",
             AutomationExecution.Unavailable => "Не удалось проверить агент. Работа расписания не подтверждена.",
-            _ when observation.Service == AutomationService.Stopped => "Служба остановлена. Управление в разделе «Фоновая работа».",
+            _ when stoppedService => "Служба остановлена. Выполните резервное копирование вручную.",
             _ when observation.Service == AutomationService.OtherProfile => "Служба настроена для другого профиля. Проверьте «Фоновая работа».",
             _ when observation.Service == AutomationService.Unavailable => "Не удалось проверить службу. Откройте «Фоновая работа».",
             _ => "Расписание выключено. Управление в разделе «Фоновая работа»."
@@ -123,7 +124,8 @@ public partial class MainWindow
         if (state.ScheduleRunning && count == 0) label += " Заданий по расписанию нет.";
         BackgroundStatus.Text = label;
         BackgroundStatus.SetResourceReference(TextBlock.ForegroundProperty,
-            state.ScheduleRunning && count > 0 && state.Plan.InvalidJobs == 0 ? "SuccessBrush" : "TextBrush");
+            stoppedService ? "WarningBrush"
+                : state.ScheduleRunning && count > 0 && state.Plan.InvalidJobs == 0 ? "SuccessBrush" : "TextBrush");
         var next = state.Plan.NextRunUtc is { } time
             ? $"По расписанию: {time.ToLocalTime():dd.MM HH:mm} — {state.Plan.NextJobName}"
             : state.Plan.StartupJobs > 0 ? $"При запуске системы: {state.Plan.StartupJobs} заданий."

@@ -52,7 +52,13 @@ internal static partial class DesktopSmoke
             window.RenderAutomationOverview([job], new(now, WindowScheduler: true), false);
             if (!status.Text.Contains("пока запущена программа")) throw new InvalidOperationException("Не показан режим планировщика окна.");
             window.RenderAutomationOverview([job], new(now, Service: AutomationService.Stopped), false);
-            if (!status.Text.Contains("Служба остановлена")) throw new InvalidOperationException("Остановленная служба выглядит работающей.");
+            if (status.Text != "Служба остановлена. Выполните резервное копирование вручную."
+                || !Equals(status.Foreground, window.FindResource("WarningBrush")))
+                throw new InvalidOperationException("Не показан жёлтый статус остановленной службы.");
+            screenshot("automation-service-stopped");
+            window.RenderAutomationOverview([job], new(now, EngineBusy: true, Agent: host, Service: AutomationService.Stopped), false);
+            if (!status.Text.Contains("Фоновый агент работает") || !Equals(status.Foreground, window.FindResource("SuccessBrush")))
+                throw new InvalidOperationException("Работающий фоновый агент ошибочно показан как отключённое расписание.");
         }
         finally { start.Visibility = startVisibility; stop.Visibility = stopVisibility; window.RenderAutomationOverview([], new(DateTimeOffset.UtcNow), false); window.Width = width; window.Height = height; window.UpdateLayout(); }
     }
