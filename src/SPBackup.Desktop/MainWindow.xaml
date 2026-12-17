@@ -501,7 +501,7 @@
     <CheckBox x:Name="SqlTrustServerCertificate" Content="Подключаться без проверки сертификата MS SQL" Click="SqlTrustServerCertificate_Click" Margin="0,0,0,10" />
     <CheckBox x:Name="SqlAllowUnencrypted" Content="Разрешить подключение без шифрования" Click="SqlAllowUnencrypted_Click" Margin="0,0,0,10" />
     </StackPanel></Expander>
-    <TextBlock Text="Где MS SQL создаст временный файл копии" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,10" />
+    <TextBlock Text="Куда MS SQL запишет исходный .bak" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,10" />
     <TextBlock Text="Два пути ниже должны вести в одну и ту же папку. MS SQL записывает туда .bak, затем агент читает его и отправляет в выбранное хранилище." TextWrapping="Wrap" Margin="0,0,0,12" />
     <TextBlock Text="Путь на компьютере MS SQL — например D:\SqlBackups" TextWrapping="Wrap" /><TextBox x:Name="SqlServerDirectory" Margin="0,4,0,10" />
     <TextBlock Text="Путь к той же папке с компьютера агента — например \\SQL-SERVER\SqlBackups" TextWrapping="Wrap" /><DockPanel Margin="0,4,0,10">
@@ -608,7 +608,7 @@
    </DockPanel>
    <TextBlock Text="Выберите HDD для выгрузки, ZIP и проверки FTP. Пустое поле — стандартная папка приложения. После успеха временные файлы удаляются; при ошибке остаются."
     TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,4" />
-   <TextBlock x:Name="SqlTemporaryHint" Text="Исходный .bak создаётся в «Каталоге на сервере MS SQL» — выберите HDD также там. ZIP формируется во временной папке агента."
+   <TextBlock x:Name="SqlTemporaryHint" Text="ZIP формируется во временной папке агента. Исходный .bak остаётся в папке, указанной для MS SQL, даже после успешной доставки. Если .bak хранится там как итоговая копия, к нему применяется лимит копий этого хранилища."
     Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,4" />
 <Expander x:Name="ArchiveOptions" Header="Архивация и пароль" Margin="0,8,0,0"><StackPanel Margin="0,10,0,0">   <CheckBox x:Name="ArchiveCopies" Content="Архивировать копии в ZIP" Margin="0,0,0,8" />
    <CheckBox x:Name="EncryptArchive" Content="Шифровать ZIP паролем (AES-256)" Margin="0,0,0,8" Checked="Encryption_Changed" Unchecked="Encryption_Changed" />
