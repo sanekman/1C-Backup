@@ -1,7 +1,7 @@
 namespace SPBackup.Core;
 
-public enum AutomationExecution { Off, Starting, Stopping, Window, Background, Service, OneRun, Busy, ServiceNotReady, Faulted, Unavailable }
-public enum AutomationService { None, Stopped, Starting, Running, Stopping, OtherProfile, Unavailable }
+public enum AutomationExecution { Off, Starting, Stopping, Window, Background, Service, OneRun, Busy, ServiceNotReady, Faulted, Unavailable, ServiceStartFailed }
+public enum AutomationService { None, Stopped, Starting, Running, Stopping, OtherProfile, Unavailable, StartFailed }
 public sealed record AutomationObservation(DateTimeOffset Now, bool EngineBusy = false, LocalAgentState? Agent = null,
     bool WindowScheduler = false, bool WindowStopping = false, bool Starting = false,
     AutomationService Service = AutomationService.None, bool ReadFailed = false, bool ManualRun = false);
@@ -61,6 +61,7 @@ public sealed record BackupAutomationReadiness(AutomationExecution Execution, Au
             return AutomationExecution.Busy;
         }
         if (value.Service == AutomationService.Running) return AutomationExecution.ServiceNotReady;
+        if (value.Service == AutomationService.StartFailed) return AutomationExecution.ServiceStartFailed;
         return value.Agent?.Phase == LocalAgentPhase.Faulted ? AutomationExecution.Faulted : AutomationExecution.Off;
     }
 }

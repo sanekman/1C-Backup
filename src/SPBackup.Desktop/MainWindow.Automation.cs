@@ -6,6 +6,7 @@ namespace SPBackup.Desktop;
 
 public partial class MainWindow
 {
+    private const string ServiceStartFailureText = "Не удалось запустить службу. Выполните резервное копирование вручную.";
     private bool automationHasWarning;
     private bool automationReadFailed;
     private AutomationService automationService;
@@ -39,6 +40,8 @@ public partial class MainWindow
         UpdateAutomationLayout();
         if (!ready) { ShowAutomationNotice("Проверка состояния…", ""); return; }
         if (!configurationReady) { ShowAutomationNotice("Настройки требуют внимания. Откройте «Настройки → Подключения».", "Работа заданий пока не подтверждена."); return; }
+        var observation = new AutomationObservation(DateTimeOffset.UtcNow, backgroundBusy, backgroundState,
+            schedulingTask is not null, schedulerStopping || trayStopping, backgroundStarting, automationService, automationReadFailed, activeRun is not null);
         if (agentSettings?.Mode == AgentMode.Managed)
         {
             var live = backgroundBusy && BackgroundExecutionMatchesMode
@@ -47,6 +50,12 @@ public partial class MainWindow
             var revision = managedRevision is null ? "Ожидается первая конфигурация с сервера."
                 : jobs.Count == 0 ? $"Ревизия {managedRevision}: сервер ещё не назначил заданий."
                 : $"Ревизия {managedRevision} · заданий: {jobs.Count}. Настройки меняются в панели сервера.";
+            if (BackupAutomationReadiness.DetermineExecution(observation) == AutomationExecution.ServiceStartFailed)
+            {
+                ShowAutomationNotice(ServiceStartFailureText, revision);
+                BackgroundStatus.SetResourceReference(TextBlock.ForegroundProperty, "ErrorBrush");
+                return;
+            }
             var message = automationReadFailed ? "Не удалось проверить агент. Работа заданий пока не подтверждена."
                 : backgroundStarting || automationService == AutomationService.Starting ? "Агент подключается к серверу…"
                 : backgroundBusy && !BackgroundExecutionMatchesMode ? "Работает агент с другим режимом. Остановите и включите его снова."
@@ -58,8 +67,6 @@ public partial class MainWindow
             ShowAutomationNotice(message, revision, live ? backgroundState?.Warning : null);
             return;
         }
-        var observation = new AutomationObservation(DateTimeOffset.UtcNow, backgroundBusy, backgroundState,
-            schedulingTask is not null, schedulerStopping || trayStopping, backgroundStarting, automationService, automationReadFailed, activeRun is not null);
         if (automationPlan is null || observation.Now < automationPlanAt || observation.Now - automationPlanAt >= TimeSpan.FromSeconds(2)
             || jobs.Count != automationPlanJobs.Length || !jobs.Select((job, index) => ReferenceEquals(job, automationPlanJobs[index])).All(same => same))
         {
@@ -113,6 +120,7 @@ public partial class MainWindow
             AutomationExecution.Stopping => "Копирование останавливается…",
             AutomationExecution.OneRun => "Идёт разовая копия. Расписание не включено.",
             AutomationExecution.Busy => "Профиль занят. Работа расписания пока не подтверждена.",
+            AutomationExecution.ServiceStartFailed => ServiceStartFailureText,
             AutomationExecution.ServiceNotReady => "Служба запущена, но агент ещё не подтвердил готовность.",
             AutomationExecution.Faulted => "Агент остановлен с ошибкой. Откройте историю и включите его снова.",
             AutomationExecution.Unavailable => "Не удалось проверить агент. Работа расписания не подтверждена.",
@@ -124,7 +132,8 @@ public partial class MainWindow
         if (state.ScheduleRunning && count == 0) label += " Заданий по расписанию нет.";
         BackgroundStatus.Text = label;
         BackgroundStatus.SetResourceReference(TextBlock.ForegroundProperty,
-            stoppedService ? "WarningBrush"
+            state.Execution == AutomationExecution.ServiceStartFailed ? "ErrorBrush"
+                : stoppedService ? "WarningBrush"
                 : state.ScheduleRunning && count > 0 && state.Plan.InvalidJobs == 0 ? "SuccessBrush" : "TextBrush");
         var next = state.Plan.NextRunUtc is { } time
             ? $"По расписанию: {time.ToLocalTime():dd.MM HH:mm} — {state.Plan.NextJobName}"
@@ -132,6 +141,8 @@ public partial class MainWindow
             : state.Plan.DisabledJobs > 0 ? $"Расписания заданий выключены: {state.Plan.DisabledJobs}."
             : "Задания можно запускать вручную.";
         if (state.Plan.InvalidJobs > 0) next = $"Проверьте расписание: {state.Plan.InvalidJobs} заданий с ошибкой.";
+        if (state.Execution == AutomationExecution.ServiceStartFailed)
+            next = "Повторный запуск службы доступен в разделе «Фоновая работа».";
         var detail = label + "\n" + next;
         if (state.Plan.StartupJobs > 0 && state.Plan.NextRunUtc is not null)
             detail += $"\nПри запуске системы: ещё {state.Plan.StartupJobs} заданий.";

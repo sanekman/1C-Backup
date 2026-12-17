@@ -23,6 +23,9 @@ public static class WindowsAgentServiceDefinition
 
 public sealed record WindowsAgentServiceInfo(uint State, string ImagePath, string Account)
 {
+    public uint Win32ExitCode { get; init; }
+    // 1077 means that Windows has not attempted to start the service yet.
+    public bool StoppedWithError => State == 1 && Win32ExitCode is not (0 or 1077);
     public bool Running => State is 2 or 4;
     public string Description => State switch { 1 => "Остановлена", 2 => "Запускается", 3 => "Останавливается", 4 => "Работает", _ => "Состояние " + State };
     public bool Matches(string executable, string directory) => string.Equals(ImagePath,
@@ -65,7 +68,8 @@ public static class WindowsAgentService
                 {
                     if (!Native.QueryServiceConfig(service, buffer, size, out _)) throw new Win32Exception(Marshal.GetLastWin32Error());
                     var config = Marshal.PtrToStructure<ServiceConfig>(buffer);
-                    return new(status.CurrentState, Marshal.PtrToStringUni(config.BinaryPath) ?? "", Marshal.PtrToStringUni(config.Account) ?? "");
+                    return new(status.CurrentState, Marshal.PtrToStringUni(config.BinaryPath) ?? "", Marshal.PtrToStringUni(config.Account) ?? "")
+                    { Win32ExitCode = status.Win32ExitCode };
                 }
                 finally { Marshal.FreeHGlobal(buffer); }
             }

@@ -28,6 +28,26 @@ public sealed class BackupAutomationReadinessTests
         Assert.Equal(AutomationExecution.Busy, result.Execution); Assert.False(result.ScheduleRunning);
     }
 
+    [Theory]
+    [InlineData(1u, 0u, false)]
+    [InlineData(1u, 1077u, false)]
+    [InlineData(1u, 1069u, true)]
+    [InlineData(1u, 1066u, true)]
+    [InlineData(4u, 1069u, false)]
+    public void OnlyAStoppedServiceWithAnErrorHasFailed(uint state, uint exitCode, bool expected)
+    {
+        var service = new WindowsAgentServiceInfo(state, "", "") { Win32ExitCode = exitCode };
+        Assert.Equal(expected, service.StoppedWithError);
+    }
+
+    [Fact]
+    public void FailedServiceIsDistinctFromAWorkingFallbackScheduler()
+    {
+        var failed = new AutomationObservation(Now, Service: AutomationService.StartFailed);
+        Assert.Equal(AutomationExecution.ServiceStartFailed, BackupAutomationReadiness.DetermineExecution(failed));
+        Assert.Equal(AutomationExecution.Background, BackupAutomationReadiness.DetermineExecution(failed with { EngineBusy = true, Agent = Host() }));
+    }
+
     [Fact]
     public void OldRunningStateWithoutAnEngineLockCannotClaimReadiness()
     {

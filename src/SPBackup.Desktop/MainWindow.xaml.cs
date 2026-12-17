@@ -737,7 +737,7 @@ public partial class MainWindow : Window
         ConfirmEmptySourceCleanupButton.IsEnabled = VerifyCopyButton.IsEnabled && !copiesRefreshing;
         OpenCopyDirectoryButton.IsEnabled = ready && Copies.SelectedItem is BackupCopyRow { CanOpenDirectory: true };
         StartBackgroundButton.IsEnabled = ready && configurationReady && idle && engineAvailable && schedulingTask is null && !editorOpen && !backgroundStarting
-            && automationService is AutomationService.None or AutomationService.Stopped;
+            && automationService is AutomationService.None or AutomationService.Stopped or AutomationService.StartFailed;
         StopBackgroundButton.IsEnabled = ready && !serviceManaging && (backgroundBusy && backgroundState?.Phase == LocalAgentPhase.Running
             || schedulingTask is not null && !schedulerStopping || automationService == AutomationService.Running);
         var automationStarted = backgroundBusy || schedulingTask is not null || backgroundStarting
@@ -827,7 +827,7 @@ public partial class MainWindow : Window
             if (agentSettings?.Mode == AgentMode.Managed) await ExportServerMonitoringForServiceAsync();
             if (OwnService() is not null)
             {
-                WindowsAgentService.Start(executable, DesktopPaths.DataDirectory);
+                RequestOwnedServiceStart();
                 await RefreshBackgroundStateAsync(); return;
             }
             if (WindowsAgentService.QueryInfo() is not null) throw new InvalidOperationException("Служба относится к другому профилю. Остановите или удалите её перед запуском другого агента.");

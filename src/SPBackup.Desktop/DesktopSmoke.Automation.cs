@@ -56,6 +56,11 @@ internal static partial class DesktopSmoke
                 || !Equals(status.Foreground, window.FindResource("WarningBrush")))
                 throw new InvalidOperationException("Не показан жёлтый статус остановленной службы.");
             screenshot("automation-service-stopped");
+            window.RenderAutomationOverview([job], new(now, Service: AutomationService.StartFailed), false);
+            if (status.Text != "Не удалось запустить службу. Выполните резервное копирование вручную."
+                || !Equals(status.Foreground, window.FindResource("ErrorBrush")))
+                throw new InvalidOperationException("Не показан красный статус ошибки запуска службы.");
+            screenshot("automation-service-start-failed");
             window.RenderAutomationOverview([job], new(now, EngineBusy: true, Agent: host, Service: AutomationService.Stopped), false);
             if (!status.Text.Contains("Фоновый агент работает") || !Equals(status.Foreground, window.FindResource("SuccessBrush")))
                 throw new InvalidOperationException("Работающий фоновый агент ошибочно показан как отключённое расписание.");

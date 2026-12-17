@@ -11,6 +11,7 @@ namespace SPBackup.Desktop;
 public partial class MainWindow
 {
     private bool serviceManaging;
+    private bool serviceStartRejected;
     private string? serviceExecutionAccount;
     private string ServiceExecutable => Path.Combine(AppContext.BaseDirectory, "SPBackup.Agent.exe");
     private WindowsAgentServiceInfo? OwnService()
@@ -52,9 +53,12 @@ public partial class MainWindow
         {
             var info = WindowsAgentService.QueryInfo();
             var owned = info?.Matches(ServiceExecutable, DesktopPaths.DataDirectory) == true;
+            if (!owned || info!.State != 1) serviceStartRejected = false;
             automationService = info is null ? AutomationService.None : !owned ? AutomationService.OtherProfile
-                : info.State switch { 1 => AutomationService.Stopped, 2 => AutomationService.Starting, 3 => AutomationService.Stopping,
+                : info.State switch { 1 when info.StoppedWithError || serviceStartRejected => AutomationService.StartFailed,
+                    1 => AutomationService.Stopped, 2 => AutomationService.Starting, 3 => AutomationService.Stopping,
                     4 => AutomationService.Running, _ => AutomationService.Unavailable };
+            if (automationService == AutomationService.StartFailed) backgroundStarting = false;
             serviceExecutionAccount = owned ? info!.Account : null;
             ServiceStatus.Text = info is null ? "Служба не установлена." : owned ? "Служба: " + info.Description + " · " + info.Account
                 : "Служба установлена для другой папки программы или профиля.";
@@ -134,6 +138,18 @@ public partial class MainWindow
         catch (Exception error) { Status.Text = "Управление службой: " + error.Message; }
         finally { ServicePassword.Clear(); serviceManaging = false; ServiceAccount.IsEnabled = ServicePassword.IsEnabled = true; UpdateRunControls(); RefreshService(); }
     }
+    private void RequestOwnedServiceStart()
+    {
+        serviceStartRejected = false;
+        try { WindowsAgentService.Start(ServiceExecutable, DesktopPaths.DataDirectory); }
+        catch
+        {
+            serviceStartRejected = true;
+            RefreshService();
+            throw;
+        }
+    }
+
     private async void StartService_Click(object sender, RoutedEventArgs e)
     {
         if (!StartServiceButton.IsEnabled || ConfigurationWorkInProgress || !configurationReady) return;
@@ -142,7 +158,8 @@ public partial class MainWindow
         {
             await ValidateExecutionConnectionAsync();
             if (agentSettings?.Mode == AgentMode.Managed) await ExportServerMonitoringForServiceAsync();
-            WindowsAgentService.Start(ServiceExecutable, DesktopPaths.DataDirectory); await RefreshBackgroundStateAsync();
+            RequestOwnedServiceStart();
+            await RefreshBackgroundStateAsync();
         }
         catch (Exception error) { backgroundStarting = false; Status.Text = error.Message; UpdateRunControls(); }
         RefreshService();
