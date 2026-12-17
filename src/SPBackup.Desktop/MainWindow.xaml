@@ -589,7 +589,8 @@
    </StackPanel>
    <Expander x:Name="AdditionalStorageOptions" Header="Копировать также в другие хранилища (0)" Margin="0,8,0,0"><StackPanel Margin="0,8,0,0">
     <TextBlock Text="Один готовый файл отправляется во все хранилища — до трёх одновременно. Для каждого можно задать своё количество копий; ошибка доставки не останавливает остальные." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" />
-    <ListBox x:Name="AdditionalStorageList" MaxHeight="120" Margin="0,0,0,8" SelectionChanged="AdditionalStorage_Changed"
+    <ListBox x:Name="AdditionalStorageList" Background="{DynamicResource SurfaceBrush}"
+             Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}" MaxHeight="120" Margin="0,0,0,8" SelectionChanged="AdditionalStorage_Changed"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" TextSearch.TextPath="Description">
      <ListBox.ItemTemplate>
       <DataTemplate>

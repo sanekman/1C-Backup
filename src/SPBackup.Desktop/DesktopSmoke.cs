@@ -433,6 +433,23 @@ internal static partial class DesktopSmoke
             if (!Control<TextBlock>("WizardError").Text.Contains("несколько раз") || !Control<StackPanel>("StorageStep").IsVisible)
                 throw new InvalidOperationException("Повторное хранилище не остановило мастер.");
             SetAdditionalStorage(secondaryDirectory, edit: true, keepLast: 2);
+            var storageList = Control<ListBox>("AdditionalStorageList");
+            var previousStorageTheme = DesktopTheme.Preference;
+            try
+            {
+                foreach (var theme in new[] { DesktopThemePreference.Light, DesktopThemePreference.Dark })
+                {
+                    DesktopTheme.Select(theme);
+                    storageList.BringIntoView();
+                    window.UpdateLayout();
+                    if (!storageList.IsVisible || !Equals(storageList.Background, window.FindResource("SurfaceBrush"))
+                        || !Equals(storageList.Foreground, window.FindResource("TextBrush"))
+                        || !Equals(storageList.BorderBrush, window.FindResource("BorderBrush")))
+                        throw new InvalidOperationException("Цвета списка дополнительных хранилищ не соответствуют теме.");
+                    Screenshot($"wizard-multiple-storage-{theme}");
+                }
+            }
+            finally { DesktopTheme.Select(previousStorageTheme); }
             Screenshot("wizard-multiple-storage");
             Control<Expander>("ArchiveOptions").IsExpanded = true;
             Control<Button>("ArchivePasswordButton").BringIntoView();
