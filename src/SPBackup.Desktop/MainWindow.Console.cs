@@ -45,13 +45,12 @@ internal sealed record StorageDelivery(string Destination, string Result, string
 
 public partial class MainWindow
 {
-    private sealed record ConsoleEvent(BackupRun Run)
+    internal sealed record ConsoleEvent(BackupRun Run)
     {
         public string Time => Run.StartedUtc.ToLocalTime().ToString("dd.MM HH:mm:ss");
         public string Message => Run.OpenDatabaseNote ? "Копия создана при открытой базе" : FullMessage;
         public string FullMessage { get; } = RunDiagnosis.Explain(Run) is { Length: > 0 } advice ? advice
             : string.IsNullOrWhiteSpace(Run.Details) ? Run.StatusDescription : Run.Details;
-        public bool Problem => NeedsAttention(Run);
     }
 
     private static bool NeedsAttention(BackupRun run) => run.HasWarnings ||

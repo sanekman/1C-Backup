@@ -77,6 +77,7 @@
   <local:JobRunOverviewConverter x:Key="JobRunOverviewConverter" />
   <local:JobNextRunConverter x:Key="JobNextRunConverter" />
   <local:RunDeliveryConverter x:Key="RunDeliveryConverter" />
+  <local:RunResultToneConverter x:Key="RunResultToneConverter" />
   <DataTemplate x:Key="DatabaseKindLabel">
    <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
     <TextBlock.Style><Style TargetType="TextBlock">
@@ -256,13 +257,20 @@
          <DataGrid.RowStyle>
           <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
            <Setter Property="ToolTip" Value="{Binding FullMessage}"/>
-           <Style.Triggers><DataTrigger Binding="{Binding Problem}" Value="True"><Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" /></DataTrigger></Style.Triggers>
           </Style>
          </DataGrid.RowStyle>
          <DataGrid.Columns>
           <DataGridTextColumn Header="Время" Binding="{Binding Time}" Width="125"/>
           <DataGridTextColumn Header="Задание" Binding="{Binding Run.JobName}" Width="180"/>
-          <DataGridTextColumn Header="Результат" Binding="{Binding Run.StatusDescription}" Width="158"/>
+          <DataGridTextColumn Header="Результат" Binding="{Binding Run.StatusDescription}" Width="158">
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock" BasedOn="{StaticResource StatusLabel}">
+        <Setter Property="Tag" Value="{Binding Run, Converter={StaticResource RunResultToneConverter}}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding Run.StatusDescription}" />
+       </Style>
+      </DataGridTextColumn.ElementStyle>
+     </DataGridTextColumn>
           <DataGridTextColumn Header="Сообщение" Binding="{Binding Message}" Width="*">
            <DataGridTextColumn.ElementStyle>
             <Style TargetType="TextBlock">
@@ -798,7 +806,15 @@
        </Style>
       </DataGridTextColumn.ElementStyle>
      </DataGridTextColumn>
-     <DataGridTextColumn Header="Результат" Binding="{Binding StatusDescription}" Width="115" />
+     <DataGridTextColumn Header="Результат" Binding="{Binding StatusDescription}" Width="115">
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock" BasedOn="{StaticResource StatusLabel}">
+        <Setter Property="Tag" Value="{Binding ., Converter={StaticResource RunResultToneConverter}}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding StatusDescription}" />
+       </Style>
+      </DataGridTextColumn.ElementStyle>
+     </DataGridTextColumn>
      <DataGridTextColumn Header="Доставка" Binding="{Binding Converter={StaticResource RunDeliveryConverter}}" Width="*" MinWidth="140">
       <DataGridTextColumn.ElementStyle>
        <Style TargetType="TextBlock">

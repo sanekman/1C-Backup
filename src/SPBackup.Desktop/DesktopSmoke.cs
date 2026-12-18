@@ -1164,6 +1164,7 @@ internal static partial class DesktopSmoke
                 throw new InvalidOperationException("Пояснения истории изменили сохранённые запуски или копии.");
             await VerifyLatestCopiesAuditAsync(window, name => Screenshot(name));
             await VerifyJobOverviewAsync(window, name => Screenshot(name));
+            VerifyResultColors(window, name => Screenshot(name));
             await VerifyCopyExportAsync(window, name => Screenshot(name));
             await VerifyPersistentChecksAsync(window, name => Screenshot(name));
             await VerifySourceCheckAsync(window, name => Screenshot(name));

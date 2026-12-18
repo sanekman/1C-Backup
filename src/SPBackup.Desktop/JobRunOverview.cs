@@ -79,13 +79,7 @@ public sealed class JobRunOverviewConverter : IMultiValueConverter
         var label = run.Status == BackupRunStatus.PartiallySucceeded && run.Destinations is { } destinations
             ? $"Частично · {destinations.Count(target => target.Record is not null)} из {destinations.Count}"
             : warnings ? "Предупреждения" : run.StatusDescription;
-        var tone = run.Status switch
-        {
-            BackupRunStatus.Succeeded when !warnings => StatusTone.Success,
-            BackupRunStatus.Running => StatusTone.Active,
-            BackupRunStatus.Failed => StatusTone.Error,
-            _ => StatusTone.Warning
-        };
+        var tone = RunResultToneConverter.Tone(run);
         var help = label + "\nНачало: " + run.StartedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
         if (run.FinishedUtc is { } finished) help += "\nЗавершение: " + finished.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
         if (run.Destinations is { Count: > 0 } deliveries)
@@ -97,6 +91,23 @@ public sealed class JobRunOverviewConverter : IMultiValueConverter
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+public sealed class RunResultToneConverter : IValueConverter
+{
+    internal static StatusTone Tone(BackupRun run) => run.Status switch
+    {
+        BackupRunStatus.Succeeded => run.HasWarnings ? StatusTone.Warning : StatusTone.Success,
+        BackupRunStatus.Failed => StatusTone.Error,
+        BackupRunStatus.Running => StatusTone.Active,
+        _ => StatusTone.Warning
+    };
+
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is BackupRun run ? Tone(run) : StatusTone.Neutral;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
 

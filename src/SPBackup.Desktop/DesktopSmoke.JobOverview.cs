@@ -7,6 +7,57 @@ namespace SPBackup.Desktop;
 
 internal static partial class DesktopSmoke
 {
+    private static void VerifyResultColors(MainWindow window, Action<string> screenshot)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var baseline = new BackupRun(Guid.NewGuid(), Guid.NewGuid(), "Тест статусов", now, now,
+            BackupRunStatus.Succeeded, "fixture");
+        var variants = new (BackupRun Run, string Brush)[]
+        {
+            (baseline, "SuccessBrush"),
+            (baseline with { RunId = Guid.NewGuid(), Warnings = ["Тестовое предупреждение"] }, "WarningBrush"),
+            (baseline with { RunId = Guid.NewGuid(), Status = BackupRunStatus.Failed }, "ErrorBrush"),
+            (baseline with { RunId = Guid.NewGuid(), Warnings = [OneCFileArchiveExecutor.OpenDatabaseWarning] }, "SuccessBrush")
+        };
+        var previousTheme = DesktopTheme.Preference;
+        void Click(string name) => ((Button)window.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        try
+        {
+            foreach (var (navigation, gridName) in new[] { ("JobsNavigation", "RecentEvents"), ("HistoryNavigation", "RunHistory") })
+            {
+                Click(navigation);
+                if (gridName == "RecentEvents") Click("LogTab");
+                var grid = (DataGrid)window.FindName(gridName);
+                var savedItems = grid.ItemsSource;
+                try
+                {
+                    grid.ItemsSource = gridName == "RecentEvents"
+                        ? (System.Collections.IEnumerable)variants.Select(variant => new MainWindow.ConsoleEvent(variant.Run)).ToArray()
+                        : variants.Select(variant => variant.Run).ToArray();
+                    var column = grid.Columns.Single(column => Equals(column.Header, "Результат"));
+                    foreach (var theme in new[] { DesktopThemePreference.Light, DesktopThemePreference.Dark })
+                    {
+                        DesktopTheme.Select(theme);
+                        for (var index = 0; index < variants.Length; index++)
+                        {
+                            var item = grid.Items[index];
+                            grid.ScrollIntoView(item, column);
+                            window.UpdateLayout();
+                            if (column.GetCellContent(item) is not TextBlock result
+                                || result.Text != variants[index].Run.StatusDescription
+                                || !Equals(result.Foreground, window.FindResource(variants[index].Brush)))
+                                throw new InvalidOperationException("Неверный цвет результата в " + gridName + ": " + variants[index].Run.StatusDescription);
+                        }
+                        grid.ScrollIntoView(grid.Items[0], column);
+                        screenshot($"result-colors-{gridName}-{theme}");
+                    }
+                }
+                finally { grid.ItemsSource = savedItems; }
+            }
+        }
+        finally { DesktopTheme.Select(previousTheme); Click("JobsNavigation"); }
+    }
+
     private static async Task VerifyJobOverviewAsync(MainWindow window, Action<string> screenshot)
     {
         var grid = (DataGrid)window.FindName("Jobs");

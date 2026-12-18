@@ -382,5 +382,46 @@ internal static partial class DesktopSmoke
             "Архивирование изменило каталог или нарушило восстановление.");
         screenshot("files-archived-restored");
         Click("ResetCopyFiltersButton");
+
+        Click("JobsNavigation");
+        Click("NewJobButton");
+        const string deleteJobName = "Документы — удаление копий";
+        Control<TextBox>("JobName").Text = deleteJobName;
+        Control<ComboBox>("Kind").SelectedItem = DatabaseKind.FilesAndFolders;
+        Control<TextBox>("Source").Text = source;
+        Click("NextStepButton");
+        var deleteStorage = Directory.CreateDirectory(Path.Combine(fixture, "delete-job-copies")).FullName;
+        Control<TextBox>("Destination").Text = deleteStorage;
+        Click("NextStepButton");
+        Control<ComboBox>("Schedule").SelectedValue = ScheduleKind.Manual;
+        Click("NextStepButton");
+        Click("SaveButton");
+        await WaitUntil(() => window.SmokeReady && jobsGrid.SelectedItem is BackupJob saved && saved.Name == deleteJobName,
+            "Тестовое задание для удаления не сохранено.");
+        var deleteJob = (BackupJob)jobsGrid.SelectedItem;
+        Click("RunButton");
+        await WaitUntil(() => window.SmokeReady && Directory.GetFiles(deleteStorage, "*.zip").Length == 1,
+            "Копия для проверки удаления не создана.");
+        var deletedCopy = (await catalog.ReadAsync()).Single(record => record.JobId == deleteJob.Id);
+        var unrelated = Path.Combine(deleteStorage, "unregistered.txt");
+        await File.WriteAllTextAsync(unrelated, "keep");
+        var runBefore = (await history.ReadAsync()).Single(run => run.JobId == deleteJob.Id);
+        window.DeleteJobDialogOpened = dialog => dialog.Loaded += (_, _) =>
+        {
+            screenshotDialog("delete-job-choices", dialog);
+            ((Button)dialog.FindName("DeleteCopiesButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        };
+        var confirm = AnswerRecoveryConfirmationAsync(ownerHandle, "Подтвердите удаление копий", true,
+            deleteJobName, "без возможности восстановления");
+        try { archiveAction.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); }
+        finally { window.DeleteJobDialogOpened = null; }
+        await confirm;
+        await WaitUntil(() => window.SmokeReady && !File.Exists(deletedCopy.Backup.Location), "Копия после подтверждения не удалена.");
+        RequireRecovery((await store.LoadAsync()).All(item => item.Id != deleteJob.Id)
+            && (await catalog.ReadAsync()).All(record => record.JobId != deleteJob.Id)
+            && (await history.ReadAsync()).Any(run => run.RunId == runBefore.RunId)
+            && File.Exists(partial.Backup.Location) && await File.ReadAllTextAsync(unrelated) == "keep",
+            "Удаление задания затронуло историю, чужие копии или незарегистрированные файлы.");
+        screenshot("delete-job-confirmed");
     }
 }
