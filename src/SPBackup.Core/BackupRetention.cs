@@ -79,11 +79,14 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         }
         var owned = records.Where(r => r.JobId == job.Id && r.StorageIdentity == identity).ToArray();
         var sourceIdentity = newest.Backup.FileSnapshot?.SourceIdentity;
-        bool SameSource(BackupRecord record) => sourceIdentity is not null
+        bool CountsTowardsLimit(BackupRecord record) => sourceIdentity is not null
             ? record.Backup.FileSnapshot?.SourceIdentity == sourceIdentity
-            : newest.DatabaseIdentity is not null && newest.DatabaseIdentity == record.DatabaseIdentity;
-        var sameSource = owned.Where(SameSource);
-        var preceding = BackupPointOrder.NewestFirst(sameSource.Where(record =>
+            // Legacy database records have no source identity. Within this job and storage
+            // they count towards retention, while a known different source stays protected.
+            : newest.DatabaseIdentity is not null && record.Backup.FileSnapshot is null
+                && (record.DatabaseIdentity is null || newest.DatabaseIdentity == record.DatabaseIdentity);
+        var quotaRecords = owned.Where(CountsTowardsLimit);
+        var preceding = BackupPointOrder.NewestFirst(quotaRecords.Where(record =>
                 record.Id != newest.Id && record.Backup.FileSnapshot?.IsIncomplete != true),
                 records.Where(record => record.JobId == job.Id)).ToArray();
         var keep = preceding.Take(job.KeepLast - 1).Select(record => record.Id).Append(newest.Id).ToHashSet();
@@ -91,7 +94,7 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         var previousWithFiles = confirmedPoint is null && newest.Backup.FileCount == 0
             ? preceding.FirstOrDefault(record => record.Backup.FileCount != 0) : null;
         if (previousWithFiles is not null) keep.Add(previousWithFiles.Id);
-        var previousSources = owned.Where(record => !SameSource(record) && record.Id != newest.Id).ToArray();
+        var previousSources = owned.Where(record => !CountsTowardsLimit(record) && record.Id != newest.Id).ToArray();
         keep.UnionWith(previousSources.Select(record => record.Id));
         // Partial archives do not consume the successful-copy quota; removal is explicit.
         foreach (var partial in owned.Where(r => r.Backup.FileSnapshot?.IsIncomplete == true)) keep.Add(partial.Id);
@@ -118,7 +121,7 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         }
         if (owned.Any(record => !keep.Contains(record.Id)))
         {
-            foreach (var point in sameSource.Where(record => keep.Contains(record.Id) && record.Backup.FileSnapshot is not null))
+            foreach (var point in quotaRecords.Where(record => keep.Contains(record.Id) && record.Backup.FileSnapshot is not null))
             {
                 try { await VerifyChainAsync(job, point, owned, verified, cancellationToken); }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }

@@ -39,19 +39,21 @@ public sealed class AgentReliabilityTests : IDisposable
         Assert.Equal(last.Id, (await checker.CheckAsync(b)).Destinations.Single().Record?.Id);
     }
 
-    [Fact]
-    public async Task LegacyDatabaseRemainsRecoverableButIsNotTheCurrentPoint()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task LegacyDatabaseUsesTheRetentionQuotaButIsNotTheCurrentPoint(int keepLast)
     {
-        var job = Job;
+        var job = Job with { KeepLast = keepLast };
         var original = await Deliver(job, "legacy");
         await Catalog.RemoveAsync(original.Id);
         var legacy = original with { DatabaseIdentity = null };
         await Catalog.RegisterAsync(job, legacy, default);
         Assert.Empty(LatestBackupAudit.CurrentPoints(job, await Catalog.ReadAsync()));
         var fresh = await Deliver(job, "current");
-        Assert.True(File.Exists(legacy.Backup.Location));
+        Assert.Equal(keepLast == 2, File.Exists(legacy.Backup.Location));
         var records = await Catalog.ReadAsync();
-        Assert.Contains(legacy, records);
+        Assert.Equal(keepLast, records.Count);
         Assert.Equal(fresh.Id, Assert.Single(LatestBackupAudit.CurrentPoints(job, records)).Id);
     }
 
