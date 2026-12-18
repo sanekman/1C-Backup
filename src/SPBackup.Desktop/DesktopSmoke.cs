@@ -88,10 +88,11 @@ internal static partial class DesktopSmoke
             }
             window.RenderBackupProgress(new(progressRun, Guid.NewGuid(), "Тест прогресса", Environment.ProcessId, 2, DateTimeOffset.UtcNow,
                 new(BackupStage.CopyingToStorage), [new(1, StorageKind.LocalDirectory, new(BackupStage.CopyingToStorage, 20, 100)),
-                    new BackupDestinationProgress(2, StorageKind.Ftp, new(BackupStage.CopyingToStorage, 80, 100)) { Destination = "ftp.example:21 · /backups" }]));
+                    new BackupDestinationProgress(2, StorageKind.Ftp, new(BackupStage.CopyingToStorage, 80, 100)) { Destination = "ftp.example:21 · /backups" },
+                    new(3, StorageKind.NetworkShare, new(BackupStage.Verifying, 90, 100))]));
             window.UpdateLayout();
             var destinations = (ItemsControl)window.FindName("BackupDestinationProgressList");
-            if (destinations.Items.Count != 2 || !progressBar.IsIndeterminate
+            if (destinations.Items.Count != 3 || !progressBar.IsIndeterminate
                 || destinations.Items[1].GetType().GetProperty("Label")?.GetValue(destinations.Items[1]) is not string label
                 || !label.Contains("ftp.example:21 · /backups"))
                 throw new InvalidOperationException("Независимый прогресс хранилищ не отображается.");
@@ -109,7 +110,7 @@ internal static partial class DesktopSmoke
             destinations.ApplyTemplate();
             destinations.UpdateLayout();
             var destinationBars = DestinationBars(destinations).ToArray();
-            if (!destinations.IsVisible || destinationBars.Length != 2 || destinationBars[0].Value != 20 || destinationBars[1].Value != 80
+            if (!destinations.IsVisible || destinationBars.Length != 3 || destinationBars[0].Value != 20 || destinationBars[1].Value != 80 || destinationBars[2].Value != 90
                 || destinationBars.Any(bar => System.Windows.Data.BindingOperations.GetBinding(bar,
                     System.Windows.Controls.Primitives.RangeBase.ValueProperty)?.Mode != System.Windows.Data.BindingMode.OneWay))
                 throw new InvalidOperationException("Шкалы хранилищ должны отображать отдельные проценты с привязкой только для чтения.");
@@ -122,6 +123,9 @@ internal static partial class DesktopSmoke
                 window.UpdateLayout();
             }
             var originalProgressHeight = progressScroll.ActualHeight;
+            if (!double.IsNaN(progressScroll.Height) || originalProgressHeight <= 70
+                || progressScroll.ExtentHeight > progressScroll.ViewportHeight + 1)
+                throw new InvalidOperationException("Список не увеличился автоматически, чтобы показать три хранилища.");
             DragProgress(-80);
             if (!progressResize.IsVisible || progressScroll.ActualHeight <= originalProgressHeight
                 || progressScroll.ActualHeight > window.ActualHeight * 0.36 + 1)
@@ -136,7 +140,7 @@ internal static partial class DesktopSmoke
                 throw new InvalidOperationException("Повтор доставки должен показывать ожидание подключения, без ложных 100%.");
             window.RenderBackupProgress(new(progressRun, Guid.NewGuid(), "Тест прогресса", Environment.ProcessId, 4, DateTimeOffset.UtcNow,
                 new(BackupStage.Completed), []));
-            if (progressBar.IsVisible || destinations.IsVisible || progressResize.IsVisible)
+            if (progressBar.IsVisible || destinations.IsVisible || progressResize.IsVisible || !double.IsNaN(progressScroll.Height))
                 throw new InvalidOperationException("После завершения остались видны шкалы прогресса.");
             if (window.TrayAnimationRunning || window.TrayCurrentRunStopAvailable)
                 throw new InvalidOperationException("После задания анимация и остановка текущего задания должны отключиться.");

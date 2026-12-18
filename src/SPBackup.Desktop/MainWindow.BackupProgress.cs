@@ -10,7 +10,6 @@ public partial class MainWindow
     private readonly BackupProgressStore backupProgressStore = new(DesktopPaths.DataDirectory);
     private BackupProgressSnapshot? latestBackupProgress;
     private const double MinDeliveryProgressHeight = 36;
-    private const double DefaultDeliveryProgressHeight = 70;
     private double? deliveryProgressHeight;
 
     private void DeliveryProgressResize_DragDelta(object sender, DragDeltaEventArgs e) =>
@@ -31,12 +30,12 @@ public partial class MainWindow
         UpdateDeliveryProgressHeight();
     }
 
-    private double DeliveryProgressHeightLimit => Math.Max(DefaultDeliveryProgressHeight, ActualHeight * 0.36);
+    private double DeliveryProgressHeightLimit => Math.Max(MinDeliveryProgressHeight, ActualHeight * 0.36);
 
     private void UpdateDeliveryProgressHeight()
     {
         if (DeliveryProgressScroll is null) return;
-        DeliveryProgressScroll.MaxHeight = Math.Min(deliveryProgressHeight ?? DefaultDeliveryProgressHeight, DeliveryProgressHeightLimit);
+        DeliveryProgressScroll.MaxHeight = Math.Min(deliveryProgressHeight ?? DeliveryProgressHeightLimit, DeliveryProgressHeightLimit);
         DeliveryProgressScroll.Height = deliveryProgressHeight.HasValue ? DeliveryProgressScroll.MaxHeight : double.NaN;
     }
 
@@ -70,6 +69,11 @@ public partial class MainWindow
     internal void RenderBackupProgress(BackupProgressSnapshot value)
     {
         if (latestBackupProgress is { } previous && previous.RunId == value.RunId && previous.Sequence >= value.Sequence) return;
+        if (latestBackupProgress?.RunId != value.RunId || value.Finished)
+        {
+            deliveryProgressHeight = null;
+            UpdateDeliveryProgressHeight();
+        }
         latestBackupProgress = value;
         BackupProgressPanel.Visibility = Visibility.Visible;
         BackupProgressLabel.Text = value.JobName + " · " + StageLabel(value.Progress)
@@ -91,6 +95,8 @@ public partial class MainWindow
     private void ClearBackupProgress()
     {
         latestBackupProgress = null;
+        deliveryProgressHeight = null;
+        UpdateDeliveryProgressHeight();
         BackupProgressPanel.Visibility = Visibility.Collapsed;
         BackupDestinationProgressList.ItemsSource = null;
         UpdateTray();
