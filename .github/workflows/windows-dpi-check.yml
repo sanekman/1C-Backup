@@ -1,0 +1,59 @@
+name: Verify Windows display scaling
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  dpi:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        dpi: [120, 144]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.402
+      - name: Request display scaling and record effective DPI
+        shell: pwsh
+        env:
+          EXPECTED_DPI: ${{ matrix.dpi }}
+        run: |
+          New-Item -Path 'HKCU:\Control Panel\Desktop' -Force | Out-Null
+          Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name Win8DpiScaling -Type DWord -Value 1
+          Set-ItemProperty -Path 'HKCU:\Control Panel\Desktop' -Name LogPixels -Type DWord -Value ([int]$env:EXPECTED_DPI)
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class DisplayDpi {
+            [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+            [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
+            [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint message, IntPtr wparam, string lparam, uint flags, uint timeout, out IntPtr result);
+          }
+          '@
+          [DisplayDpi]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null
+          $result = [IntPtr]::Zero
+          [DisplayDpi]::SendMessageTimeout([IntPtr]0xffff, 0x1a, [IntPtr]::Zero, 'WindowMetrics', 2, 3000, [ref]$result) | Out-Null
+          $actual = [DisplayDpi]::GetDpiForSystem()
+          New-Item -ItemType Directory -Force artifacts/dpi | Out-Null
+          @{ expectedDpi = [int]$env:EXPECTED_DPI; actualDpi = $actual } | ConvertTo-Json | Set-Content artifacts/dpi/dpi.json
+          if ($actual -ne [int]$env:EXPECTED_DPI) { throw "DPI was not applied: expected $env:EXPECTED_DPI, got $actual. A new Windows sign-in may be required." }
+      - run: dotnet build src/SPBackup.Desktop -m:1 -nr:false
+      - name: Verify WPF window DPI and run desktop smoke
+        shell: pwsh
+        env:
+          SPBACKUP_EXPECTED_DPI: ${{ matrix.dpi }}
+        run: |
+          New-Item -ItemType Directory -Force artifacts/ui | Out-Null
+          $process = Start-Process dotnet -ArgumentList @('src/SPBackup.Desktop/bin/Debug/net10.0-windows/SPBackup.Desktop.dll', '--smoke-ui', 'artifacts/ui') -PassThru
+          if (!$process.WaitForExit(240000)) { $process.Kill(); throw 'WPF test timed out.' }
+          if ($process.ExitCode -ne 0) { Get-Content artifacts/ui/smoke-result.json; throw 'WPF test failed.' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-dpi-${{ matrix.dpi }}
+          path: |
+            artifacts/dpi/
+            artifacts/ui/

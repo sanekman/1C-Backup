@@ -1,0 +1,12 @@
+<nav class="agent-navigation" aria-label="Разделы агента">
+    <a href="./">← Агенты</a>
+    <NavLink href="@Root" Match="NavLinkMatch.All">Карточка агента</NavLink>
+    <NavLink href="@($"{Root}/jobs")" Match="NavLinkMatch.All">Задания</NavLink>
+    <NavLink href="@($"{Root}/commands")" Match="NavLinkMatch.All">Удалённые запуски</NavLink>
+    <NavLink href="@($"{Root}/jobs/history")" Match="NavLinkMatch.All">История планов</NavLink>
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public Guid AgentId { get; set; }
+    private string Root => $"agents/{AgentId}";
+}
