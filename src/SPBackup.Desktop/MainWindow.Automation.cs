@@ -16,7 +16,11 @@ public partial class MainWindow
     private BackupJob[] automationPlanJobs = [];
     private AutomaticBackupPlan? automationPlan;
 
-    private void AutomationWindow_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateAutomationLayout();
+    private void AutomationWindow_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateAutomationLayout();
+        UpdateDeliveryProgressHeight();
+    }
 
     private void UpdateAutomationLayout()
     {

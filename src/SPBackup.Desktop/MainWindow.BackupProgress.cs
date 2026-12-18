@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using SPBackup.Core;
 
 namespace SPBackup.Desktop;
@@ -7,6 +9,37 @@ public partial class MainWindow
 {
     private readonly BackupProgressStore backupProgressStore = new(DesktopPaths.DataDirectory);
     private BackupProgressSnapshot? latestBackupProgress;
+    private const double MinDeliveryProgressHeight = 36;
+    private const double DefaultDeliveryProgressHeight = 70;
+    private double? deliveryProgressHeight;
+
+    private void DeliveryProgressResize_DragDelta(object sender, DragDeltaEventArgs e) =>
+        ResizeDeliveryProgress(-e.VerticalChange);
+
+    private void DeliveryProgressResize_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down)) return;
+        ResizeDeliveryProgress(e.Key == Key.Up ? 16 : -16);
+        e.Handled = true;
+    }
+
+    private void ResizeDeliveryProgress(double change)
+    {
+        var height = deliveryProgressHeight.HasValue
+            ? DeliveryProgressScroll.MaxHeight : DeliveryProgressScroll.ActualHeight;
+        deliveryProgressHeight = Math.Clamp(height + change, MinDeliveryProgressHeight, DeliveryProgressHeightLimit);
+        UpdateDeliveryProgressHeight();
+    }
+
+    private double DeliveryProgressHeightLimit => Math.Max(DefaultDeliveryProgressHeight, ActualHeight * 0.36);
+
+    private void UpdateDeliveryProgressHeight()
+    {
+        if (DeliveryProgressScroll is null) return;
+        DeliveryProgressScroll.MaxHeight = Math.Min(deliveryProgressHeight ?? DefaultDeliveryProgressHeight, DeliveryProgressHeightLimit);
+        DeliveryProgressScroll.Height = deliveryProgressHeight.HasValue ? DeliveryProgressScroll.MaxHeight : double.NaN;
+    }
+
     private static string StageLabel(BackupStageProgress value)
     {
         var label = value.Stage switch

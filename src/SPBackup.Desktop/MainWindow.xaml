@@ -1161,6 +1161,24 @@
    <StackPanel Grid.Row="3">
        <Border x:Name="BackupProgressPanel" Visibility="Collapsed" Padding="8,6" Margin="0,3,0,0" Background="{DynamicResource InfoSurfaceBrush}">
         <StackPanel>
+         <Thumb x:Name="DeliveryProgressResize" Height="10" Cursor="SizeNS" Focusable="True"
+                Visibility="{Binding Visibility, ElementName=DeliveryProgressScroll}"
+                DragDelta="DeliveryProgressResize_DragDelta" PreviewKeyDown="DeliveryProgressResize_KeyDown"
+                AutomationProperties.Name="Изменить высоту списка хранилищ"
+                ToolTip="Потяните вверх или вниз. С клавиатуры используйте стрелки.">
+          <Thumb.Template>
+           <ControlTemplate TargetType="Thumb">
+            <Grid Background="Transparent">
+             <Border x:Name="Grip" Width="44" Height="3" CornerRadius="1.5" Background="{DynamicResource MutedBrush}" />
+            </Grid>
+            <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource LinkBrush}" /></Trigger>
+             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource LinkBrush}" /></Trigger>
+             <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource LinkBrush}" /></Trigger>
+            </ControlTemplate.Triggers>
+           </ControlTemplate>
+          </Thumb.Template>
+         </Thumb>
          <TextBlock x:Name="BackupProgressLabel" FontSize="12" TextWrapping="Wrap" />
          <ProgressBar x:Name="BackupProgressBar" Minimum="0" Maximum="100" Height="6" Margin="0,4,0,0" AutomationProperties.Name="Выполнение текущего этапа резервного копирования" />
          <ScrollViewer x:Name="DeliveryProgressScroll" MaxHeight="70" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

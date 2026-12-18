@@ -113,13 +113,30 @@ internal static partial class DesktopSmoke
                 || destinationBars.Any(bar => System.Windows.Data.BindingOperations.GetBinding(bar,
                     System.Windows.Controls.Primitives.RangeBase.ValueProperty)?.Mode != System.Windows.Data.BindingMode.OneWay))
                 throw new InvalidOperationException("Шкалы хранилищ должны отображать отдельные проценты с привязкой только для чтения.");
+            var progressResize = (System.Windows.Controls.Primitives.Thumb)window.FindName("DeliveryProgressResize");
+            var progressScroll = (ScrollViewer)window.FindName("DeliveryProgressScroll");
+            void DragProgress(double verticalChange)
+            {
+                progressResize.RaiseEvent(new System.Windows.Controls.Primitives.DragDeltaEventArgs(0, verticalChange)
+                    { RoutedEvent = System.Windows.Controls.Primitives.Thumb.DragDeltaEvent });
+                window.UpdateLayout();
+            }
+            var originalProgressHeight = progressScroll.ActualHeight;
+            DragProgress(-80);
+            if (!progressResize.IsVisible || progressScroll.ActualHeight <= originalProgressHeight
+                || progressScroll.ActualHeight > window.ActualHeight * 0.36 + 1)
+                throw new InvalidOperationException("Панель прогресса не увеличилась в допустимых пределах.");
+            DragProgress(1000);
+            if (progressScroll.ActualHeight < 35 || progressScroll.ActualHeight > 37)
+                throw new InvalidOperationException("Панель прогресса не уменьшилась до минимальной высоты.");
+            DragProgress(-34);
             window.RenderBackupProgress(new(progressRun, Guid.NewGuid(), "Тест прогресса", Environment.ProcessId, 3, DateTimeOffset.UtcNow,
                 new(BackupStage.RetryingStorage), []));
             if (!progressLabel.Text.Contains("Повтор подключения") || !progressBar.IsIndeterminate || !window.TrayAnimationRunning)
                 throw new InvalidOperationException("Повтор доставки должен показывать ожидание подключения, без ложных 100%.");
             window.RenderBackupProgress(new(progressRun, Guid.NewGuid(), "Тест прогресса", Environment.ProcessId, 4, DateTimeOffset.UtcNow,
                 new(BackupStage.Completed), []));
-            if (progressBar.IsVisible || destinations.IsVisible)
+            if (progressBar.IsVisible || destinations.IsVisible || progressResize.IsVisible)
                 throw new InvalidOperationException("После завершения остались видны шкалы прогресса.");
             if (window.TrayAnimationRunning || window.TrayCurrentRunStopAvailable)
                 throw new InvalidOperationException("После задания анимация и остановка текущего задания должны отключиться.");
