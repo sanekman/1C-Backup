@@ -6,6 +6,73 @@
  SizeChanged="AutomationWindow_SizeChanged" PreviewKeyDown="Window_PreviewKeyDown" Title="SP Backup" Width="1100" Height="620" MinWidth="900" MinHeight="520"
  Icon="Assets/sp-backup.ico" WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}">
  <Window.Resources>
+  <Style x:Key="JobMenuCommand" TargetType="MenuItem">
+   <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+   <Setter Property="Background" Value="Transparent" />
+   <Setter Property="BorderBrush" Value="Transparent" />
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="MenuItem">
+      <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="10,6">
+       <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+      </Border>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+   <Style.Triggers>
+    <Trigger Property="IsHighlighted" Value="True">
+     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+     <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+    </Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource LinkBrush}" /></Trigger>
+    <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="JobDropdown" TargetType="MenuItem">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="MenuItem">
+      <Grid>
+       <Border x:Name="HeaderSurface" Padding="{TemplateBinding Padding}" Background="Transparent"
+               BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
+        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+       </Border>
+       <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+              IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" AllowsTransparency="True" Focusable="False">
+        <Border x:Name="DropdownSurface" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="3" Padding="3" MinWidth="{TemplateBinding ActualWidth}">
+         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+         </ScrollViewer>
+        </Border>
+       </Popup>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsHighlighted" Value="True">
+        <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource HoverBrush}" />
+       </Trigger>
+       <Trigger Property="IsSubmenuOpen" Value="True">
+        <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource SelectionBrush}" />
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="HeaderSurface" Property="BorderBrush" Value="{DynamicResource LinkBrush}" />
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+   <Style.Resources>
+    <Style TargetType="Separator">
+     <Setter Property="Template">
+      <Setter.Value>
+       <ControlTemplate TargetType="Separator">
+        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="4,3" />
+       </ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Style.Resources>
+  </Style>
   <local:LocalTimeConverter x:Key="LocalTimeConverter" />
   <local:JobRunOverviewConverter x:Key="JobRunOverviewConverter" />
   <local:JobNextRunConverter x:Key="JobNextRunConverter" />
@@ -134,7 +201,7 @@
          <Button x:Name="JobScheduleButton" VerticalAlignment="Center" Visibility="Collapsed" Click="ToggleJobSchedule_Click" IsEnabled="False" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
          <Button x:Name="NewJobButton" VerticalAlignment="Center" Content="+ Новое задание" Foreground="{DynamicResource LinkBrush}" Click="New_Click" IsEnabled="False" />
          <Button x:Name="NewTaskOptionsButton" VerticalAlignment="Center" Content="▾" Click="NewTaskOptions_Click" IsEnabled="False" Margin="2,0,0,0" Padding="8,6" ToolTip="Создать задание или загрузить настройки из файла" AutomationProperties.Name="Варианты создания задания и импорт">
-          <Button.ContextMenu><ContextMenu Placement="Bottom" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+          <Button.ContextMenu><ContextMenu Placement="Bottom" ItemContainerStyle="{StaticResource JobMenuCommand}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
            <ContextMenu.Template>
             <ControlTemplate TargetType="ContextMenu">
              <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="3" CornerRadius="3">
@@ -142,30 +209,6 @@
              </Border>
             </ControlTemplate>
            </ContextMenu.Template>
-           <ContextMenu.ItemContainerStyle>
-            <Style TargetType="MenuItem">
-             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-             <Setter Property="Background" Value="Transparent" />
-             <Setter Property="BorderBrush" Value="Transparent" />
-             <Setter Property="Template">
-              <Setter.Value>
-               <ControlTemplate TargetType="MenuItem">
-                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="10,6">
-                 <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
-                </Border>
-               </ControlTemplate>
-              </Setter.Value>
-             </Setter>
-             <Style.Triggers>
-              <Trigger Property="IsHighlighted" Value="True">
-               <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
-               <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
-              </Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource LinkBrush}" /></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Trigger>
-             </Style.Triggers>
-            </Style>
-           </ContextMenu.ItemContainerStyle>
            <MenuItem x:Name="NewBackupTaskMenuItem" Header="Резервное копирование" Click="New_Click" />
            <MenuItem x:Name="NewObservationTaskButton" Header="Наблюдение SQL" Click="NewObservationTask_Click" IsEnabled="False" />
            <MenuItem x:Name="ImportJobSettingsMenuItem" Header="Загрузить настройки из файла…" Click="ImportJobSettings_Click" IsEnabled="False" />
@@ -181,20 +224,20 @@
         <Button x:Name="ShowLatestCopyButton" Content="Открыть копию" Margin="0,0,8,6" IsEnabled="False" Click="ShowLatestCopy_Click" ToolTip="Открыть последнюю сохранённую копию выбранного задания" />
         <Button x:Name="ShowLatestRunButton" Content="Подробнее" Margin="0,0,8,6" IsEnabled="False" Click="ShowLatestRun_Click" ToolTip="Открыть последний запуск выбранного задания, включая ошибки и предупреждения" />
         <Menu Margin="0,0,8,6" IsMainMenu="False" Background="Transparent" Foreground="{DynamicResource TextBrush}">
-         <MenuItem x:Name="CheckMenu" Header="Проверить" Padding="9,6" AutomationProperties.Name="Проверить задание">
-          <MenuItem x:Name="CheckSourceButton" Header="Проверить источник" IsEnabled="False" Click="CheckSource_Click" ToolTipService.ShowOnDisabled="True" />
-          <MenuItem x:Name="CheckStorageButton" Header="Проверить хранилища" IsEnabled="False" Click="CheckStorage_Click" ToolTipService.ShowOnDisabled="True" ToolTip="Проверить временную папку и запись, чтение и удаление тестового файла во всех хранилищах" />
-          <MenuItem x:Name="CheckLatestCopiesButton" Header="Проверить последние копии" IsEnabled="False" Click="CheckLatestCopies_Click" ToolTipService.ShowOnDisabled="True" />
+         <MenuItem x:Name="CheckMenu" Style="{StaticResource JobDropdown}" Header="Проверить" Padding="9,6" AutomationProperties.Name="Проверить задание">
+          <MenuItem x:Name="CheckSourceButton" Style="{StaticResource JobMenuCommand}" Header="Проверить источник" IsEnabled="False" Click="CheckSource_Click" ToolTipService.ShowOnDisabled="True" />
+          <MenuItem x:Name="CheckStorageButton" Style="{StaticResource JobMenuCommand}" Header="Проверить хранилища" IsEnabled="False" Click="CheckStorage_Click" ToolTipService.ShowOnDisabled="True" ToolTip="Проверить временную папку и запись, чтение и удаление тестового файла во всех хранилищах" />
+          <MenuItem x:Name="CheckLatestCopiesButton" Style="{StaticResource JobMenuCommand}" Header="Проверить последние копии" IsEnabled="False" Click="CheckLatestCopies_Click" ToolTipService.ShowOnDisabled="True" />
          </MenuItem>
         </Menu>
         <Button x:Name="CancelStorageCheckButton" Content="Отменить проверку" Margin="0,0,8,6" Visibility="Collapsed" Click="CancelCopyVerification_Click" />
         <Menu Margin="0,0,0,6" IsMainMenu="False" Background="Transparent" Foreground="{DynamicResource TextBrush}">
-         <MenuItem Header="Ещё" Padding="8,6">
-          <MenuItem x:Name="FirstRunGuideMenuItem" Header="Первый запуск задания…" Click="FirstRunGuide_Click" />
-          <MenuItem x:Name="DuplicateJobButton" Header="Создать на основе…" Click="DuplicateJob_Click" IsEnabled="False" />
-           <MenuItem x:Name="ExportJobSettingsMenuItem" Header="Сохранить настройки выбранного задания…" Click="ExportJobSettings_Click" IsEnabled="False" />
+         <MenuItem x:Name="MoreJobMenu" Style="{StaticResource JobDropdown}" Header="Ещё" Padding="8,6">
+          <MenuItem x:Name="FirstRunGuideMenuItem" Style="{StaticResource JobMenuCommand}" Header="Первый запуск задания…" Click="FirstRunGuide_Click" />
+          <MenuItem x:Name="DuplicateJobButton" Style="{StaticResource JobMenuCommand}" Header="Создать на основе…" Click="DuplicateJob_Click" IsEnabled="False" />
+           <MenuItem x:Name="ExportJobSettingsMenuItem" Style="{StaticResource JobMenuCommand}" Header="Сохранить настройки выбранного задания…" Click="ExportJobSettings_Click" IsEnabled="False" />
           <Separator />
-          <MenuItem x:Name="DeleteButton" Header="В архив…" Click="Delete_Click" IsEnabled="False" />
+          <MenuItem x:Name="DeleteButton" Style="{StaticResource JobMenuCommand}" Header="В архив…" Click="Delete_Click" IsEnabled="False" />
          </MenuItem>
         </Menu>
        </WrapPanel>

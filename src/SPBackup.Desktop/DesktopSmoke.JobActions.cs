@@ -5,15 +5,44 @@ namespace SPBackup.Desktop;
 
 internal static partial class DesktopSmoke
 {
-    private static async Task CheckJobActionLayoutAsync(MainWindow window)
+    private static async Task CheckJobActionLayoutAsync(MainWindow window, Action<string, FrameworkElement> screenshot)
     {
         var originalWidth = window.Width;
         var originalHeight = window.Height;
         ((Button)window.FindName("PropertiesTab")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var panel = (WrapPanel)window.FindName("JobActions");
         var summary = (TextBlock)window.FindName("SelectedJobSummary");
+        var previousTheme = DesktopTheme.Preference;
         try
         {
+            window.Width = 900;
+            window.Height = 580;
+            foreach (var theme in new[] { DesktopThemePreference.Light, DesktopThemePreference.Dark })
+            {
+                DesktopTheme.Select(theme);
+                foreach (var name in new[] { "CheckMenu", "MoreJobMenu" })
+                {
+                    var menu = (MenuItem)window.FindName(name);
+                    menu.IsSubmenuOpen = true;
+                    try
+                    {
+                        await window.Dispatcher.InvokeAsync(window.UpdateLayout,
+                            System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                        var surface = (Border)menu.Template.FindName("DropdownSurface", menu);
+                        if (!surface.IsVisible || !Equals(surface.Background, window.FindResource("SurfaceBrush")))
+                            throw new InvalidOperationException("Фон меню не соответствует теме: " + name);
+                        foreach (var item in menu.Items.OfType<MenuItem>())
+                        {
+                            var expected = !item.IsEnabled ? "MutedBrush" : item.IsHighlighted ? "SelectionTextBrush" : "TextBrush";
+                            if (!item.IsVisible || !Equals(item.Foreground, window.FindResource(expected)))
+                                throw new InvalidOperationException("Команда меню не читается: " + item.Name);
+                        }
+                        screenshot($"job-actions-{name}-{theme}", surface);
+                    }
+                    finally { menu.IsSubmenuOpen = false; }
+                }
+            }
+            DesktopTheme.Select(previousTheme);
             foreach (var width in new[] { 900d, 1100d, 1400d })
             {
                 window.Width = width;
@@ -64,6 +93,7 @@ internal static partial class DesktopSmoke
         }
         finally
         {
+            DesktopTheme.Select(previousTheme);
             window.Width = originalWidth;
             window.Height = originalHeight;
             window.UpdateLayout();

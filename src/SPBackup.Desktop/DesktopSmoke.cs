@@ -579,7 +579,7 @@ internal static partial class DesktopSmoke
             await WaitUntil(() => Control<DataGrid>("Jobs").Items.Count == 1 && Control<Button>("RunButton").IsEnabled, "Расписание не сохранено.");
             if (!Control<WrapPanel>("JobActions").IsVisible || Control<Button>("FirstCopyGuideButton").Visibility != Visibility.Collapsed)
                 throw new InvalidOperationException("После создания задания действия копирования не появились или осталась стартовая подсказка.");
-            await CheckJobActionLayoutAsync(window);
+            await CheckJobActionLayoutAsync(window, Screenshot);
             VerifyFirstRunGuide(window, (name, target) => Screenshot(name, target));
             var configured = (BackupJob)Control<DataGrid>("Jobs").Items[0];
             if (configured.CatchUpWithinMinutes != 15) throw new InvalidOperationException("Срок опоздания не сохранён.");
