@@ -237,7 +237,7 @@
           <MenuItem x:Name="DuplicateJobButton" Style="{StaticResource JobMenuCommand}" Header="Создать на основе…" Click="DuplicateJob_Click" IsEnabled="False" />
            <MenuItem x:Name="ExportJobSettingsMenuItem" Style="{StaticResource JobMenuCommand}" Header="Сохранить настройки выбранного задания…" Click="ExportJobSettings_Click" IsEnabled="False" />
           <Separator />
-          <MenuItem x:Name="DeleteButton" Style="{StaticResource JobMenuCommand}" Header="В архив…" Click="Delete_Click" IsEnabled="False" />
+          <MenuItem x:Name="DeleteButton" Style="{StaticResource JobMenuCommand}" Header="Удалить задание…" Click="Delete_Click" IsEnabled="False" />
          </MenuItem>
         </Menu>
        </WrapPanel>

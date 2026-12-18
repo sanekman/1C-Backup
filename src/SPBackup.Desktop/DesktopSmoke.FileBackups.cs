@@ -341,14 +341,23 @@ internal static partial class DesktopSmoke
         var ownerHandle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
         var archiveAction = Control<MenuItem>("DeleteButton");
         var catalogBefore = JsonSerializer.Serialize(await catalog.ReadAsync());
-        foreach (var accept in new[] { false, true })
+        foreach (var choice in new[] { "cancel", "delete", "keep" })
         {
             RequireRecovery(archiveAction.IsEnabled, "Архивирование недоступно для локального задания.");
-            var answer = AnswerRecoveryConfirmationAsync(ownerHandle, "Архивирование задания", accept, job.Name, "копии сохранятся");
-            archiveAction.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            window.DeleteJobDialogOpened = dialog => dialog.Loaded += (_, _) =>
+            {
+                if (choice == "cancel") dialog.DialogResult = false;
+                else ((Button)dialog.FindName(choice == "keep" ? "KeepCopiesButton" : "DeleteCopiesButton"))
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            };
+            var answer = choice == "delete"
+                ? AnswerRecoveryConfirmationAsync(ownerHandle, "Подтвердите удаление копий", false, job.Name, "без возможности восстановления")
+                : Task.CompletedTask;
+            try { archiveAction.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); }
+            finally { window.DeleteJobDialogOpened = null; }
             await answer;
             await WaitUntil(() => window.SmokeReady, "Архивирование не завершилось.");
-            RequireRecovery((await store.LoadAsync()).Any(item => item.Id == job.Id) != accept,
+            RequireRecovery((await store.LoadAsync()).Any(item => item.Id == job.Id) == (choice != "keep"),
                 "Отмена или подтверждение архивирования не отражены в активных заданиях.");
         }
         var archived = await new JobStore(Path.Combine(DesktopPaths.DataDirectory, "archive", "jobs.json")).LoadAsync();

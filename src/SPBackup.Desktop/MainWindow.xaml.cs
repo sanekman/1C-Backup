@@ -683,7 +683,7 @@ public partial class MainWindow : Window
         ShowLatestRunButton.IsEnabled = ready && !historyRefreshing && (Jobs.SelectedItem is ExternalBackupTask || Jobs.SelectedItem is BackupJob runJob
             && LatestJobRuns.Runs?.ContainsKey(runJob.Id) == true);
         JobEditor.IsEnabled = SaveButton.IsEnabled = ready && canSave && idle;
-        DeleteButton.Header = Jobs.SelectedItem is ExternalBackupTask ? "Удалить наблюдение…" : "В архив…";
+        DeleteButton.Header = Jobs.SelectedItem is ExternalBackupTask ? "Удалить наблюдение…" : "Удалить задание…";
         DeleteButton.IsEnabled = ready && idle && (canSave && Jobs.SelectedItem is BackupJob || Jobs.SelectedItem is ExternalBackupTask);
         AgentModePicker.IsEnabled = SaveAgentSettingsButton.IsEnabled = ready && idle && engineAvailable && schedulingTask is null && !editorOpen;
         SaveAgentSettingsButton.ToolTip = editorOpen ? "Сначала сохраните задание или закройте его редактор." : null;
@@ -1515,13 +1515,26 @@ public partial class MainWindow : Window
         Status.Text = "Новый пароль сохранён в Windows. Сохраните задание, чтобы использовать его для новых копий.";
     }
 
+    internal Action<DeleteJobWindow>? DeleteJobDialogOpened { get; set; }
+
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (Jobs.SelectedItem is ExternalBackupTask task) { await DeleteObservationTaskAsync(task); return; }
         if (!canSave || persisting || Jobs.SelectedItem is not BackupJob selected) return;
         var id = selected.Id;
-        if (MessageBox.Show(this, $"Перенести «{selected.Name}» в архив? Расписание остановится. Настройки доступа, история и копии сохранятся. Восстановление доступно в разделе «Резервные копии».",
-            "Архивирование задания", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        var dialog = new DeleteJobWindow(selected.Name) { Owner = this };
+        DeleteJobDialogOpened?.Invoke(dialog);
+        if (dialog.ShowDialog() != true) return;
+        if (dialog.DeleteCopies)
+        {
+            if (schedulingTask is not null || engine.IsHeldElsewhere())
+            {
+                Status.Text = "Чтобы удалить копии, остановите автоматическое копирование и повторите действие.";
+                return;
+            }
+            if (MessageBox.Show(this, $"Удалить зарегистрированные копии задания «{selected.Name}» без возможности восстановления? История запусков сохранится.",
+                "Подтвердите удаление копий", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        }
         // Publish recovery settings before removing the runnable job. A failed save leaves the active job authoritative.
         var original = jobs;
         persisting = true;
@@ -1540,7 +1553,42 @@ public partial class MainWindow : Window
             Jobs.SelectedItem = null;
             editingId = null;
             CloseEditor();
-            Status.Text = $"Задание «{selected.Name}» в архиве. Копии доступны для восстановления.";
+            if (dialog.DeleteCopies) await DeleteArchivedJobCopiesAsync(selected);
+            else Status.Text = $"Задание «{selected.Name}» удалено из списка. Копии доступны для восстановления.";
         }
     }
+
+    private async Task DeleteArchivedJobCopiesAsync(BackupJob job)
+    {
+        persisting = true;
+        UpdateRunControls();
+        var deleted = 0;
+        try
+        {
+            using var lease = engine.Acquire();
+            var records = (await catalog.ReadAsync()).Where(record => record.JobId == job.Id)
+                .OrderByDescending(record => record.Backup.FileSnapshot?.Depth ?? 0).ToArray();
+            // Resolve all destinations before deleting anything. Old locations may require a separate cleanup.
+            var targets = records.Select(record => (Record: record, Job: BackupCopyVerifier.GetStorageJob(record, job))).ToArray();
+            foreach (var (record, target) in targets)
+            {
+                await backupStorage.DeleteAsync(record.Backup, target);
+                await catalog.RemoveAsync(record.Id);
+                deleted++;
+            }
+            Status.Text = $"Задание «{job.Name}» удалено. Копий удалено: {deleted}.";
+        }
+        catch (Exception error)
+        {
+            DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error, jobId: job.Id);
+            Status.Text = $"Задание удалено. Копий удалено: {deleted}. Очистка остановлена: {error.Message}";
+        }
+        finally
+        {
+            await RefreshCopiesAsync();
+            persisting = false;
+            UpdateRunControls();
+        }
+    }
+
 }
