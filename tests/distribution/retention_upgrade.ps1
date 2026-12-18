@@ -25,7 +25,7 @@ function Install-PublishedAgent([string]$version) {
 function Read-Rows([string]$name) { Get-Content (Join-Path $profile $name) -Raw | ConvertFrom-Json -AsHashtable }
 function New-TestBackup([string]$payload) {
     Set-Content -LiteralPath $baseFile -Value $payload
-    & (Join-Path $installation 'SPBackup.Agent.exe') --run-job $jobId --data-dir $profile
+    & (Join-Path $installation 'SPBackup.Agent.exe') --run-job $jobId --data-dir $profile | Out-Host
     $run = @(Read-Rows 'runs.json' | Sort-Object StartedUtc -Descending)[0]
     Assert-Condition ($run.JobId -eq $jobId -and $run.FinishedUtc -and $run.Destinations.Count -eq 2) 'Expected a completed backup with two deliveries.'
     Assert-Condition (@($run.Destinations | Where-Object { !$_.Record -or $_.Error }).Count -eq 0) 'A destination failed.'
