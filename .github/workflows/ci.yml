@@ -76,12 +76,12 @@ jobs:
   server-checks:
     needs: changes
     if: needs.changes.outputs.server == 'true'
-    uses: ./.github/workflows/server.yml
+    uses: ./.github/workflows/server-checks.yml
 
   gateway-checks:
     needs: changes
     if: needs.changes.outputs.gateway == 'true'
-    uses: ./.github/workflows/storage.yml
+    uses: ./.github/workflows/storage-checks.yml
 
   verify:
     needs: changes

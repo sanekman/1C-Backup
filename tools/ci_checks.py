@@ -27,11 +27,11 @@ def checks_for(path):
     if path.startswith(("src/SPBackup.Server/", "tests/SPBackup.Server.Tests/", "tests/server/",
                         "deploy/server/", "tools/server-", "tools/build_server", "tools/publish_server",
                         "tools/dev_server", "tools/update_server", "tools/verify_server", "tools/prepare_server",
-                        ".github/workflows/server.yml", "docs/server-")):
+                        ".github/workflows/server.yml", ".github/workflows/server-checks.yml", "docs/server-")):
         return {"server"}
     if path.startswith(("src/SPBackup.StorageBridge/", "deploy/storage/", "tests/storage/",
                         "tools/build_storage", "tools/check_storage", "tools/publish_storage",
-                        ".github/workflows/storage.yml")):
+                        ".github/workflows/storage.yml", ".github/workflows/storage-checks.yml")):
         return {"gateway"}
     if path == ".dockerignore":
         return {"server", "gateway"}

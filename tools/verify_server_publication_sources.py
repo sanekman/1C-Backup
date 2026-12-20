@@ -21,7 +21,11 @@ sha = run['head_sha']
 jobs = api(f"actions/runs/{run['id']}/jobs")['jobs']
 
 def successful_job(jobs, name):
-    matching = [job for job in jobs if job['name'] == name]
+    # Older runs used top-level jobs. Reusable verification adds the caller prefix.
+    names = {name}
+    if name.startswith('server (') or name == 'proxmox-installer':
+        names.add('checks / ' + name)
+    matching = [job for job in jobs if job['name'] in names]
     assert len(matching) == 1 and matching[0]['conclusion'] == 'success', name
 
 
