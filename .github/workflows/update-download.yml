@@ -4,36 +4,28 @@ on:
     branches: ['feature/**']
     paths: ['.github/workflows/update-download.yml', 'tests/updates/**', 'src/SPBackup.Core/ApplicationUpdates.cs']
   workflow_dispatch:
-    inputs:
-      previous_version:
-        description: Installed version to check from
-        default: '0.2.0-alpha.16'
-        required: true
-      expected_version:
-        description: Expected published version (empty selects latest)
-        required: false
 permissions:
   contents: read
 jobs:
   download:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: {dotnet-version: 10.0.402}
-      - name: Download with the production update client
-        shell: bash
+      - name: Select the latest two Windows alpha releases
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIOUS_VERSION: ${{ inputs.previous_version || '0.2.0-alpha.16' }}
-          EXPECTED_VERSION: ${{ inputs.expected_version }}
         run: |
-          if [[ -n "$EXPECTED_VERSION" ]]; then
-            dotnet run --project tests/updates/PublishedUpdateProbe.csproj -- "$PREVIOUS_VERSION" "$EXPECTED_VERSION"
-          else
-            dotnet run --project tests/updates/PublishedUpdateProbe.csproj -- "$PREVIOUS_VERSION"
-          fi
+          python tests/distribution/recent_agent_versions.py
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot select Windows alpha releases.' }
+      - name: Download with the production update client
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: dotnet run --project tests/updates/PublishedUpdateProbe.csproj -- $env:PREVIOUS_VERSION $env:EXPECTED_VERSION
       - uses: actions/upload-artifact@v4
         if: always()
         with:

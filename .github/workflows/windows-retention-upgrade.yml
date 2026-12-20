@@ -1,26 +1,13 @@
-name: Verify alpha.47 to alpha.48 retention
+name: Verify retention across the latest two Windows alphas
 on:
   workflow_dispatch:
   push:
     branches: ['feature/local-backup-agent']
-    paths: ['.github/workflows/windows-retention-upgrade.yml', 'tests/distribution/retention_upgrade.ps1']
+    paths: ['.github/workflows/windows-retention-upgrade.yml', 'tests/distribution/retention_upgrade.ps1', '.github/workflows/agent-upgrade.yml', 'tests/distribution/recent_agent_versions.py']
 
 permissions:
   contents: read
 
 jobs:
   retention-upgrade:
-    runs-on: windows-latest
-    timeout-minutes: 12
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check upgrade and the first backup with both published installers
-        shell: pwsh
-        run: ./tests/distribution/retention_upgrade.ps1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: retention-upgrade-result
-          path: artifacts/retention-upgrade/
+    uses: ./.github/workflows/agent-upgrade.yml

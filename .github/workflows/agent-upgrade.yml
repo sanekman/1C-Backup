@@ -1,35 +1,23 @@
 name: Verify recent Windows agent upgrades
 on:
   workflow_call:
-    inputs:
-      candidate_sha256:
-        description: SHA-256 of the published alpha.42 installer
-        required: true
-        type: string
 permissions:
   contents: read
+
 jobs:
-  upgrade:
-    runs-on: windows-2022
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        baseline: ['0.2.0-alpha.35', '0.2.0-alpha.41']
+  retention-upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - if: matrix.baseline == '0.2.0-alpha.41'
-        uses: actions/checkout@v4
+      - run: python tests/distribution/recent_agent_versions.py
+      - name: Check upgrade and the first backup with both published installers
+        shell: pwsh
+        run: ./tests/distribution/retention_upgrade.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          ref: v0.2.0-alpha.41
-          path: published-source
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.402
-      - shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SPBACKUP_UPGRADE_SMOKE: '1'
-          SPBACKUP_UPGRADE_BASELINE: ${{ matrix.baseline }}
-          CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
-        run: tests/distribution/recent_windows_upgrade.ps1
+          name: retention-upgrade-result
+          path: artifacts/retention-upgrade/

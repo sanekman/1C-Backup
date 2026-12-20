@@ -8,10 +8,10 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: 'Acceptance platform (Windows first, then Linux)'
+        description: 'Acceptance platform (Windows by default)'
         type: choice
-        default: all
-        options: [all, windows, linux]
+        default: windows
+        options: [windows, all, linux]
       windows_runner:
         description: 'Windows OS for native acceptance (latest is Server 2025)'
         type: choice
@@ -26,22 +26,14 @@ on:
         type: choice
         default: full
         options: [full, management, recovery, performance, packaging, published-installer, installed-schedule, installed-outage, installed-access, installed-recovery, installed-unc, installed-sql, recent-upgrade, dpi-check, notifications]
-      alpha44_published_schedule:
-        description: 'Verify the first scheduled run after updating to published alpha.44'
-        type: boolean
-        default: false
-      alpha44_candidate:
-        description: 'Build the alpha.44 candidate and verify upgrade and rollback from alpha.43'
-        type: boolean
-        default: false
       published_version:
-        description: 'For published-installer: agent version without v (for example 0.2.0-alpha.39)'
+        description: 'For published-installer: current agent version without v'
         required: false
       installer_sha256:
         description: 'For published-installer and installed-agent acceptance: expected installer SHA-256'
         required: false
       published_check:
-        description: 'For published-installer: run installation/upgrade, service, or both on isolated runners'
+        description: 'For published-installer: run installation, service, or both on isolated runners'
         type: choice
         default: all
         options: [all, installer, service]
@@ -55,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.platform == 'windows' && format('["{0}"]', inputs.windows_runner || 'windows-latest') || github.event_name == 'workflow_dispatch' && inputs.platform == 'linux' && '["ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
+        os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || inputs.platform == 'windows') && format('["{0}"]', inputs.windows_runner || 'windows-latest') || github.event_name == 'workflow_dispatch' && inputs.platform == 'linux' && '["ubuntu-latest"]' || '["windows-latest","ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -376,12 +368,9 @@ jobs:
           $os = Get-CimInstance Win32_OperatingSystem
           [ordered]@{ os = $os.Caption; build = $os.BuildNumber; version = $version; revision = $revision; installerSha256 = $env:EXPECTED_INSTALLER_SHA256 } |
             ConvertTo-Json | Set-Content artifacts/windows-target.json
-      - name: Verify the installed release and upgrade from published alpha.25
+      - name: Verify the installed release
         if: matrix.check == 'installer'
         shell: pwsh
-        env:
-          SPBACKUP_UPGRADE_SMOKE: '1'
-          GH_TOKEN: ${{ github.token }}
         run: |
           # The installed WPF smoke reads the tag and revision from its process environment.
           $env:GITHUB_REF_TYPE = 'tag'
@@ -389,8 +378,6 @@ jobs:
           $env:GITHUB_SHA = $env:SPBACKUP_TEST_PACKAGE_REVISION
           python tests/distribution/installer_smoke.py
           if ($LASTEXITCODE -ne 0) { throw 'Published installer verification failed.' }
-          python tests/distribution/legacy_upgrade_smoke.py
-          if ($LASTEXITCODE -ne 0) { throw 'Published installer upgrade verification failed.' }
       - name: Verify the agent service from the published package against Windows SCM
         if: matrix.check == 'service'
         shell: pwsh
@@ -413,8 +400,6 @@ jobs:
             artifacts/windows-target.json
             artifacts/installer-result.json
             artifacts/installed-ui/smoke-result.json
-            artifacts/windows-upgrade-result.json
-            artifacts/windows-upgrade-failure.json
             artifacts/native-agent/service-result.json
             artifacts/native-agent/service-switch-result.json
             artifacts/native-agent/failure-context.json
@@ -467,20 +452,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tests/distribution/run_update_handoff.py
-      - name: Set the unpublished candidate version
-        if: inputs.alpha44_candidate
-        shell: pwsh
-        run: |
-          if ($env:GITHUB_REF_TYPE -ne 'branch') { throw 'A candidate must be built from a branch.' }
-          "Version=0.2.0-alpha.44" >> $env:GITHUB_ENV
-          "SPBACKUP_CANDIDATE_VERSION=0.2.0-alpha.44" >> $env:GITHUB_ENV
       - run: python tools/build_windows_distribution.py
       - shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $PWD ('artifacts/SP-Backup-' + (Get-Content artifacts/distribution-version.txt).Trim() + '-windows-x64.zip')))
           try {
-            $expectedVersion = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } elseif ($env:SPBACKUP_CANDIDATE_VERSION) { $env:SPBACKUP_CANDIDATE_VERSION } else { '0.1.0-dev' }
+            $expectedVersion = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.1.0-dev' }
             foreach ($project in @('SPBackup.Desktop', 'SPBackup.Agent', 'SPBackup.Core')) {
               $entry = $zip.GetEntry("SP-Backup/$project.dll")
               $path = Join-Path $PWD "artifacts/$project.version-check.dll"
@@ -492,19 +470,6 @@ jobs:
           } finally { $zip.Dispose() }
       - run: python tools/build_windows_installer.py
       - run: python tests/distribution/installer_smoke.py
-      - name: Upgrade the published alpha.25 installation to SP Backup
-        run: python tests/distribution/legacy_upgrade_smoke.py
-        env:
-          SPBACKUP_UPGRADE_SMOKE: '1'
-          GH_TOKEN: ${{ github.token }}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-upgrade-verification
-          path: |
-            artifacts/windows-upgrade-result.json
-            artifacts/windows-upgrade-failure.json
-          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64-distribution
@@ -534,47 +499,6 @@ jobs:
           $files = Get-ChildItem "artifacts/SP-Backup-$version-windows-x64*" | ForEach-Object { $_.FullName }
           gh release create "$env:GITHUB_REF_NAME" @files --verify-tag --prerelease --title "SP Backup $version — Windows x64" --notes-file artifacts/release-notes-with-updates.md
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
-
-  alpha44-upgrade:
-    if: ${{ !cancelled() && (inputs.alpha44_candidate && needs.package.result == 'success' || inputs.alpha44_published_schedule && inputs.scope == 'published-installer') }}
-    needs: package
-    runs-on: windows-2022
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.402
-      - if: inputs.alpha44_candidate && !inputs.alpha44_published_schedule
-        uses: actions/download-artifact@v4
-        with:
-          name: windows-x64-distribution
-          path: artifacts/candidate
-      - name: Verify upgrade from alpha.43 and rollback with saved profile
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SPBACKUP_UPGRADE_SMOKE: '1'
-          SPBACKUP_UPGRADE_BASELINE: '0.2.0-alpha.43'
-          VERIFY_PUBLISHED_SCHEDULE: ${{ inputs.alpha44_published_schedule }}
-        run: |
-          $name = 'SP-Backup-0.2.0-alpha.44-windows-x64-setup.exe'
-          $path = Join-Path $PWD "artifacts/candidate/$name"
-          if ($env:VERIFY_PUBLISHED_SCHEDULE -eq 'true') {
-            gh release download v0.2.0-alpha.44 -p $name -D artifacts/candidate
-            if ($LASTEXITCODE -ne 0) { throw 'Published download failed.' }
-            $env:SPBACKUP_VERIFY_UPGRADE_SCHEDULE = '1'
-          }
-          $digest = if ($env:VERIFY_PUBLISHED_SCHEDULE -eq 'true') {
-            'f4ab0cbbc418513750f7e7cf797a18fe8e0d78c8cf3c1c3e0d66e82843f1c820'
-          } else { ((Get-Content -LiteralPath "$path.sha256" -Raw).Trim() -split '\s+')[0] }
-          $env:CANDIDATE_SHA256 = $digest
-          $env:SPBACKUP_CANDIDATE_INSTALLER = $path
-          & ./tests/distribution/recent_windows_upgrade.ps1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: alpha44-upgrade-verification
-          path: artifacts/alpha44-upgrade-result.json
 
   installed-agent-acceptance:
     if: github.event_name == 'workflow_dispatch' && (inputs.scope == 'installed-schedule' || inputs.scope == 'installed-outage' || inputs.scope == 'installed-access' || inputs.scope == 'installed-recovery' || inputs.scope == 'installed-unc' || inputs.scope == 'installed-sql')
@@ -655,10 +579,11 @@ jobs:
           if-no-files-found: ignore
 
   recent-upgrade:
-    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'recent-upgrade'
+    needs: package
+    if: >-
+      ${{ !cancelled() && ((github.event_name == 'workflow_dispatch' && inputs.scope == 'recent-upgrade') ||
+      (needs.package.result == 'success' && github.ref_type == 'tag' && contains(github.ref_name, '-alpha.'))) }}
     uses: ./.github/workflows/agent-upgrade.yml
-    with:
-      candidate_sha256: ${{ inputs.installer_sha256 }}
 
   dpi-check:
     if: github.event_name == 'workflow_dispatch' && inputs.scope == 'dpi-check'

@@ -35,7 +35,7 @@ function New-TestBackup([string]$payload) {
 $phase = 'install baseline'
 $share = $null
 try {
-    Install-PublishedAgent '0.2.0-alpha.47'
+    Install-PublishedAgent $env:PREVIOUS_VERSION
     $phase = 'seed legacy catalog'
     $source = (New-Item -ItemType Directory (Join-Path $work 'source')).FullName
     $local = (New-Item -ItemType Directory (Join-Path $work 'local')).FullName
@@ -69,7 +69,7 @@ try {
     }
 
     $phase = 'upgrade and preserve profile'
-    Install-PublishedAgent '0.2.0-alpha.48'
+    Install-PublishedAgent $env:EXPECTED_VERSION
     foreach ($name in $savedFiles.Keys) {
         Assert-Condition ((Get-FileHash -LiteralPath (Join-Path $profile $name)).Hash -eq $savedFiles[$name]) "Upgrade changed $name."
     }
@@ -98,7 +98,7 @@ try {
         finally { $zip.Dispose() }
     }
     Assert-Condition ((Get-Content -LiteralPath $marker) -eq 'must survive retention') 'An unregistered file changed.'
-    @{ success=$true; baseline='alpha.47'; installed='alpha.48'; removed=2; retainedLegacy=2;
+    @{ success=$true; baseline=$env:PREVIOUS_VERSION; installed=$env:EXPECTED_VERSION; removed=2; retainedLegacy=2;
         destinations=@('local','SMB'); verifiedRestores=2; historyPreserved=$true; warnings=0 } |
         ConvertTo-Json | Set-Content (Join-Path $out 'result.json')
 }
