@@ -26,11 +26,14 @@ internal static class BackupDeliveryJournal
         return FileFor(directory, index).WriteAsync(new(id, target.Id, index, StorageAddress.Identity(target), receipt, archiveName), CancellationToken.None);
     }
 
-    internal static void Remove(string workDirectory, Guid runId)
+    internal static void Remove(string workDirectory, Guid runId, int destinationCount)
     {
         var path = DirectoryFor(workDirectory, runId);
-        if (Directory.Exists(path) && !File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            Directory.Delete(path, recursive: true);
+        if (!Directory.Exists(path)) return;
+        FileBackupPaths.RejectReparse(path);
+        for (var index = 0; index < destinationCount; index++)
+            File.Delete(Path.Combine(path, index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json"));
+        Directory.Delete(path);
     }
 
     internal static async Task<IReadOnlyList<DestinationResult>> ReconcileAsync(BackupRun run, BackupJob job, string workRoot,

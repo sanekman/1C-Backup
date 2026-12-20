@@ -97,7 +97,8 @@ public sealed class FileBackupStorage : IBackupStorage
                     publicationAttempted = false;
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     CleanupTemporaryFiles();
-                    BackupDiskSpace.RequireAvailable(Path.GetDirectoryName(destination)!, length, availableBytes);
+                    var directory = Path.GetDirectoryName(destination)!;
+                    BackupDiskSpace.RequireAvailable(directory, length, availableBytes);
                     if (sourceHash is null)
                     {
                         BackupProgressContext.Report(BackupStage.Verifying);
@@ -111,7 +112,9 @@ public sealed class FileBackupStorage : IBackupStorage
                     await using (var output = operations.OpenTemporary(temporary))
                     {
                         temporaryFiles.Add(temporary);
-                        await BackupProgressContext.CopyAsync(input, output, BackupStage.CopyingToStorage, length, cancellationToken);
+                        await BackupProgressContext.CopyCheckedAsync(input, output, BackupStage.CopyingToStorage,
+                            length, cancellationToken, 0, remaining =>
+                                BackupDiskSpace.RequireAvailable(directory, remaining, availableBytes, "Для завершения записи нужно ещё"));
                         await output.FlushAsync(cancellationToken);
                         output.Flush(flushToDisk: true);
                     }

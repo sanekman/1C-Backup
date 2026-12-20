@@ -8,6 +8,9 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? DurationMilliseconds { get; init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    internal PendingWorkCleanup? PendingCleanup { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public BackupConfigurationStamp? Configuration { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -103,6 +106,20 @@ public sealed class BackupRunHistory(string path)
         finally { gate.Release(); }
     }
 
+    internal async Task ClearCleanupAsync(Guid runId)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            var runs = await ReadCoreAsync(CancellationToken.None);
+            var index = runs.FindIndex(run => run.RunId == runId);
+            if (index < 0) return;
+            runs[index] = runs[index] with { PendingCleanup = null };
+            await file.WriteAsync(runs, CancellationToken.None);
+        }
+        finally { gate.Release(); }
+    }
+
     public Task RecoverInterruptedAsync(CancellationToken cancellationToken = default) =>
         RecoverInterruptedCoreAsync(null, cancellationToken);
 
@@ -110,17 +127,15 @@ public sealed class BackupRunHistory(string path)
         IBackupStorage storage, CancellationToken cancellationToken = default)
     {
         var configured = jobs.ToDictionary(job => job.Id);
-        return RecoverInterruptedCoreAsync((run, token) =>
-            configured.TryGetValue(run.JobId, out var job) && job.ExecutionConfiguration == run.Configuration
-                ? BackupDeliveryJournal.ReconcileAsync(run, job, workRoot, catalog, storage, token)
-                : Task.FromResult<IReadOnlyList<DestinationResult>>([]), cancellationToken);
+        return RecoverWithJobsAsync((run, _) => Task.FromResult(configured.GetValueOrDefault(run.JobId)),
+            workRoot, catalog, storage, cancellationToken);
     }
 
     internal Task RecoverInterruptedDeliveriesAsync(IBackupJobSource source, string workRoot, BackupCatalog catalog,
         IBackupStorage storage, CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<Guid, BackupJob>? configured = null;
-        return RecoverInterruptedCoreAsync(async (run, token) =>
+        return RecoverWithJobsAsync(async (run, token) =>
         {
             if (configured is null)
             {
@@ -131,13 +146,25 @@ public sealed class BackupRunHistory(string path)
                     configured = new Dictionary<Guid, BackupJob>();
                 }
             }
-            return configured.TryGetValue(run.JobId, out var job) && job.ExecutionConfiguration == run.Configuration
-                ? await BackupDeliveryJournal.ReconcileAsync(run, job, workRoot, catalog, storage, token) : [];
-        }, cancellationToken);
+            return configured.GetValueOrDefault(run.JobId);
+        }, workRoot, catalog, storage, cancellationToken);
     }
 
+    private Task RecoverWithJobsAsync(Func<BackupRun, CancellationToken, Task<BackupJob?>> findJob,
+        string workRoot, BackupCatalog catalog, IBackupStorage storage, CancellationToken cancellationToken) =>
+        RecoverInterruptedCoreAsync(async (run, token) =>
+        {
+            var job = await findJob(run, token);
+            return job is not null && job.ExecutionConfiguration == run.Configuration
+                ? await BackupDeliveryJournal.ReconcileAsync(run, job, workRoot, catalog, storage, token) : [];
+        }, cancellationToken, async (run, token) =>
+        {
+            var job = await findJob(run, token);
+            return job is not null && await run.PendingCleanup!.RetryAsync(run, job, workRoot, catalog, storage, token);
+        });
+
     private async Task RecoverInterruptedCoreAsync(Func<BackupRun, CancellationToken, Task<IReadOnlyList<DestinationResult>>>? reconcile,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<BackupRun, CancellationToken, Task<bool>>? cleanup = null)
     {
         await gate.WaitAsync(cancellationToken);
         try
@@ -182,6 +209,21 @@ public sealed class BackupRunHistory(string path)
             }
             if (changed) await file.WriteAsync(runs, cancellationToken);
             if (interrupted.Count > 0) await BackupNotificationQueue.CaptureAsync(path, interrupted, cancellationToken);
+            // Preserve receipts until the recovered history has been committed.
+            if (cleanup is not null)
+            {
+                var cleaned = false;
+                for (var index = 0; index < runs.Count; index++)
+                {
+                    var run = runs[index];
+                    if (run.PendingCleanup is null || run.Status is not (BackupRunStatus.Interrupted or BackupRunStatus.PartiallySucceeded or BackupRunStatus.Succeeded)
+                        || run.Destinations?.Any(d => d.Record is null) == true) continue;
+                    if (!await cleanup(run, cancellationToken)) continue;
+                    runs[index] = run with { PendingCleanup = null };
+                    cleaned = true;
+                }
+                if (cleaned) await file.WriteAsync(runs, cancellationToken);
+            }
         }
         finally { gate.Release(); }
     }

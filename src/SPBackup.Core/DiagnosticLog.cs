@@ -23,7 +23,7 @@ public enum DiagnosticEvent
     DiagnosticExportStarted, DiagnosticExportCompleted, DiagnosticExportFailed,
     UpdateCheckStarted, UpdateCheckCompleted, UpdateDownloaded, UpdateInstallationStarted, UpdateResultLoaded, UpdateFailed, GoogleDriveRequestFailed, SourceItemsSkipped, UpdateRetrying, AgentWarning,
     NotificationSent, NotificationFailed, SnapshotCacheRecovered, SnapshotRecoveryFailed, StorageRetrying, StorageTemporaryCleanupFailed,
-    ExistingWindowSignalled
+    ExistingWindowSignalled, WorkRetained, WorkCleanupCompleted
 }
 public sealed record DiagnosticValues(long? Count = null, long? Bytes = null, long? Milliseconds = null, int? Code = null)
 {

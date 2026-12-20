@@ -89,6 +89,9 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         var preceding = BackupPointOrder.NewestFirst(quotaRecords.Where(record =>
                 record.Id != newest.Id && record.Backup.FileSnapshot?.IsIncomplete != true),
                 records.Where(record => record.JobId == job.Id)).ToArray();
+        // Late receipts must not displace a more recent complete database backup.
+        if (newest.Backup.FileSnapshot is null && preceding.Any(point => point.CompletedUtc > newest.CompletedUtc))
+            return new([], []) { Warnings = ["Очистка пропущена: в хранилище уже есть более новая копия базы."] };
         var keep = preceding.Take(job.KeepLast - 1).Select(record => record.Id).Append(newest.Id).ToHashSet();
         // An older catalog may not know the file count. Protect its latest candidate too.
         var previousWithFiles = confirmedPoint is null && newest.Backup.FileCount == 0
@@ -218,7 +221,7 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
         try
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DestinationDeliveryStarted, jobId: job.Id, storageKind: job.StorageKind, destinationIndex: 1);
-            using var prepared = await new BackupDelivery(storage, passwords).PrepareFileAsync(job, completedBackupPath, stagingDirectory, cancellationToken);
+            using var prepared = await new BackupDelivery(storage, passwords).PrepareFileAsync(job, completedBackupPath, stagingDirectory, cancellationToken, runId);
             await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, job, 0, null, Path.GetFileName(prepared.Path));
             var stored = (await storage.StoreAsync(prepared.Path, job, cancellationToken)) with
             { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, FileCount = prepared.FileCount };
@@ -254,7 +257,7 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
         try
         {
             using var prepared = await new BackupDelivery(storage, passwords).PrepareFileAsync(job,
-                completedBackupPath, stagingDirectory, cancellationToken);
+                completedBackupPath, stagingDirectory, cancellationToken, runId);
             // Keep the prepared archive alive until every active delivery has finished cleanup.
             BackupProgressContext.Report(BackupStage.CopyingToStorage);
             using var deliveries = new SemaphoreSlim(3, 3);

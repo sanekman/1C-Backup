@@ -42,6 +42,8 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 if (!ManagedJobBindings.Ready(job))
                     throw new InvalidOperationException("Не задан защищённый доступ серверного задания. В Windows-программе выберите задание и нажмите «Доступ…». После изменения источника или хранилищ задайте доступ заново.");
                 Directory.CreateDirectory(work);
+                FileBackupPaths.RejectReparse(work);
+                await BackupDiskSpace.CheckWorkAsync(work, job, completion.Catalog, warnings, cancellationToken);
                 log.Write(DiagnosticEvent.SourcePreparationStarted);
                 BackupProgressContext.Report(BackupStage.PreparingStorage);
                 issueStage = "Storage";
@@ -77,6 +79,8 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                     if (skipped.Count > 100) warnings.Add("Полный список пропусков: onec-backup-manifest.json внутри архива.");
                 }
                 issueStage = "Storage";
+                run = run with { PendingCleanup = PendingWorkCleanup.Capture(job, work, dump) };
+                await history.SaveAsync(run, cancellationToken);
                 BackupDeliveryJournal.Prepare(work, id);
                 if (job.AdditionalDestinations?.Count > 0)
                 {
@@ -108,14 +112,9 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                     try { await fileSnapshots.SaveAsync(job.Id, fileManifest, CancellationToken.None); }
                     catch (Exception ex) { log.Write(DiagnosticEvent.SnapshotCacheFailed, DiagnosticLevel.Warning, ex); BackupRunIssueContext.Report("SnapshotIndexNotSaved", "SnapshotIndex"); warnings.Add("Индекс инкрементной копии не сохранён. При следующем запуске программа попробует восстановить его по проверенным архивам в хранилищах задания: " + ex.Message); }
                 }
-                if (run.Status == BackupRunStatus.Succeeded)
-                {
-                    if (job.Kind == DatabaseKind.SqlServer && !cancellationToken.IsCancellationRequested)
-                        CleanSqlSource(job, dump, run, warnings, log);
-                    try { Directory.Delete(work, recursive: true); }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    { log.Write(DiagnosticEvent.WorkCleanupFailed, DiagnosticLevel.Warning, ex); BackupRunIssueContext.Report("WorkCleanupFailed", "WorkDirectory"); warnings.Add("Не удалось удалить рабочие файлы: " + ex.Message); }
-                }
+                if (run.Status == BackupRunStatus.Succeeded && !cancellationToken.IsCancellationRequested
+                    && run.PendingCleanup.TryRemove(run, job, workRoot, log, warnings))
+                    run = run with { PendingCleanup = null };
                 run = run with { Warnings = warnings };
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -128,6 +127,9 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 DurationMilliseconds = clock.ElapsedMilliseconds,
                 Issues = issues.Snapshot()
             };
+            if (run.Status != BackupRunStatus.Succeeded && Directory.Exists(work))
+                log.Write(DiagnosticEvent.WorkRetained, outcome: run.Status,
+                    values: new(Count: run.Destinations?.Count(d => d.Record is null)));
             // Cancellation must not discard the terminal report.
             try { await history.SaveAsync(run, CancellationToken.None); }
             catch (Exception ex) { log.Write(DiagnosticEvent.RunFailed, DiagnosticLevel.Error, ex); throw; }
@@ -136,7 +138,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
             BackupProgressContext.Report(run.Status switch { BackupRunStatus.Succeeded => BackupStage.Completed, BackupRunStatus.Cancelled => BackupStage.Cancelled, BackupRunStatus.PartiallySucceeded => BackupStage.PartiallySucceeded, _ => BackupStage.Failed });
             if (run.Status == BackupRunStatus.Succeeded)
             {
-                try { BackupDeliveryJournal.Remove(work, id); }
+                try { BackupDeliveryJournal.Remove(work, id, job.StorageJobs.Count); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 { log.Write(DiagnosticEvent.WorkCleanupFailed, DiagnosticLevel.Warning, ex); }
             }
@@ -144,34 +146,4 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
         }
         finally { gate.Release(); }
     }
-
-    private static void CleanSqlSource(BackupJob job, string dump, BackupRun run, List<string> warnings, DiagnosticLog log)
-    {
-        if (job.SqlServer is not { } sql || run.Backup is null) return;
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var source = Path.GetFullPath(dump);
-        var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sql.AgentReadDirectory));
-        if (!string.Equals(Path.GetDirectoryName(source), directory, comparison)
-            || !Path.GetExtension(source).Equals(".bak", StringComparison.OrdinalIgnoreCase))
-            return;
-
-        // A native BAK can be registered directly in the SQL directory. File storage
-        // refuses to adopt existing destination files through a different path.
-        var stored = run.Destinations is null
-            ? [run.Backup]
-            : run.Destinations.Select(destination => destination.Record?.Backup).ToArray();
-        if (stored.Length != job.StorageJobs.Count || stored.Any(backup => backup is null
-            || (Path.IsPathFullyQualified(backup.Location)
-                && string.Equals(Path.GetFullPath(backup.Location), source, comparison))))
-            return;
-
-        try { File.Delete(source); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            log.Write(DiagnosticEvent.WorkCleanupFailed, DiagnosticLevel.Warning, ex);
-            BackupRunIssueContext.Report("WorkCleanupFailed", "WorkDirectory");
-            warnings.Add("Копии доставлены, но не удалось удалить исходный .bak MS SQL: " + ex.Message);
-        }
-    }
-
 }

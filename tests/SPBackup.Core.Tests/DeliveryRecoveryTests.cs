@@ -25,11 +25,18 @@ public sealed class DeliveryRecoveryTests : IDisposable
         var work = Path.Combine(workRoot, runId.ToString("N"));
         var staging = Path.Combine(work, "archive");
         var now = DateTimeOffset.UtcNow;
-        await history.SaveAsync(new(runId, job.Id, job.Name, now, null, BackupRunStatus.Running, work));
+        Directory.CreateDirectory(work);
+        var dump = Path.Combine(work, "known.dt");
+        await File.WriteAllTextAsync(dump, "known archive");
+        await history.SaveAsync(new(runId, job.Id, job.Name, now, null, BackupRunStatus.Running, work)
+            { PendingCleanup = PendingWorkCleanup.Capture(job, work, dump) });
         BackupDeliveryJournal.Prepare(work, runId);
         await BackupDeliveryJournal.WriteAsync(staging, runId, job, 0, null, "known.dt");
         var source = Path.Combine(root, "known.dt");
         await File.WriteAllTextAsync(source, "known archive");
+        var stage = Path.Combine(staging, runId.ToString("N"));
+        Directory.CreateDirectory(stage);
+        File.Copy(source, Path.Combine(stage, "staged.zip"));
         var backup = await storage.StoreAsync(source, job);
         var record = BackupCatalog.CreateRecord(job, backup, now);
         if (hasReceipt) await BackupDeliveryJournal.WriteAsync(staging, runId, job, 0, record);
@@ -56,8 +63,32 @@ public sealed class DeliveryRecoveryTests : IDisposable
             Assert.Equal(record, Assert.Single(entries));
             Assert.Equal(record, destination.Record);
         }
+        Assert.Equal(damaged || !hasReceipt, Directory.Exists(work));
+        Assert.Equal(damaged || !hasReceipt, Directory.Exists(Path.Combine(workRoot, ".delivery-" + runId.ToString("N"))));
         Assert.True(File.Exists(backup.Location));
         Assert.Equal("unrelated", await File.ReadAllTextAsync(unrelated));
+    }
+
+    [Fact]
+    public async Task CleanupPreservesUnrelatedFilesEvenInsideTheRunDirectory()
+    {
+        var id = Guid.NewGuid();
+        var job = new BackupJob { Name = "Recovery", Source = "fixture", DestinationDirectory = Path.Combine(root, "copies") };
+        var work = Path.Combine(root, id.ToString("N"));
+        Directory.CreateDirectory(work);
+        var dump = Path.Combine(work, "database.dt");
+        var other = Path.Combine(work, "other.dt");
+        await File.WriteAllTextAsync(dump, "data");
+        await File.WriteAllTextAsync(other, "keep");
+        var cleanup = PendingWorkCleanup.Capture(job, work, dump);
+        var backup = await new FileBackupStorage().StoreAsync(dump, job);
+        var now = DateTimeOffset.UtcNow;
+        var run = new BackupRun(id, job.Id, job.Name, now, now, BackupRunStatus.Succeeded, work, backup);
+        var warnings = new List<string>();
+        Assert.False(cleanup.TryRemove(run, job, root, DiagnosticLog.Current, warnings));
+        Assert.Single(warnings);
+        Assert.False(File.Exists(dump));
+        Assert.Equal("keep", await File.ReadAllTextAsync(other));
     }
 
     public void Dispose()

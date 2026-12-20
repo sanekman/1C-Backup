@@ -29,12 +29,30 @@ internal static class BackupDiskSpace
         { return null; }
     }
 
-    internal static void RequireAvailable(string directory, long required, Func<string, long?> query)
+    internal static async Task CheckWorkAsync(string work, BackupJob job, BackupCatalog catalog,
+        List<string> warnings, CancellationToken token)
+    {
+        if (AvailableBytes(work) is not { } available) return;
+        if (available == 0)
+        {
+            var error = new IOException($"Во временной папке нет свободного места: {work}. Освободите место перед запуском.");
+            error.Data[typeof(BackupDiskSpace)] = true;
+            throw error;
+        }
+        // Previous archive size is only an estimate. Compression and incrementals may change it.
+        if (job.Kind == DatabaseKind.SqlServer && !job.ShouldArchiveCopy) return;
+        var previous = (await catalog.ReadAsync(token)).Where(r => r.JobId == job.Id && r.Backup.FileSnapshot?.IsIncomplete != true)
+            .MaxBy(r => r.CompletedUtc);
+        if (previous is not null && previous.Backup.Length > available)
+            warnings.Add($"Во временной папке доступно {Format(available)}. Размер предыдущей копии — {Format(previous.Backup.Length)}.");
+    }
+
+    internal static void RequireAvailable(string directory, long required, Func<string, long?> query, string purpose = "Для готового архива нужно")
     {
         var available = query(directory);
         if (available is >= 0 && available < required)
         {
-            var error = new IOException($"Недостаточно места в хранилище: {directory}. Для готового архива нужно {Format(required)}, доступно {Format(available.Value)}. Освободите место или выберите другое хранилище. Прежние копии не удаляются для освобождения места.");
+            var error = new IOException($"Недостаточно места в хранилище: {directory}. {purpose} {Format(required)}, доступно {Format(available.Value)}. Освободите место или выберите другое хранилище. Прежние копии не удаляются для освобождения места.");
             error.Data[typeof(BackupDiskSpace)] = true;
             throw error;
         }

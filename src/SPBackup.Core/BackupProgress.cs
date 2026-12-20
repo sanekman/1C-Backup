@@ -50,10 +50,23 @@ public static class BackupProgressContext
     }
     public static async Task CopyAsync(Stream input, Stream output, BackupStage stage, long total, CancellationToken token, long completedBefore = 0)
     {
+        await CopyCheckedAsync(input, output, stage, total, token, completedBefore, null);
+    }
+
+    internal static async Task CopyCheckedAsync(Stream input, Stream output, BackupStage stage, long total,
+        CancellationToken token, long completedBefore, Action<long>? checkRemaining)
+    {
+        const long interval = 16 * 1024 * 1024;
+        long nextCheck = completedBefore + interval;
         Report(stage, completedBefore, total);
         var buffer = new byte[81920]; long completed = completedBefore; int read;
         while ((read = await input.ReadAsync(buffer, token)) != 0)
         {
+            if (checkRemaining is not null && completed >= nextCheck && total > completed)
+            {
+                checkRemaining(total - completed);
+                nextCheck = completed + interval;
+            }
             await output.WriteAsync(buffer.AsMemory(0, read), token);
             completed += read; Report(stage, completed, total);
         }

@@ -43,6 +43,23 @@ public sealed class BackupDiskSpaceTests : IDisposable
     }
 
     [Fact]
+    public async Task CapacityLostDuringTransferRemovesOnlyTheTemporaryFile()
+    {
+        var source = Path.Combine(root, "large.zip");
+        await using (var stream = File.Create(source)) stream.SetLength(17 * 1024 * 1024);
+        Directory.CreateDirectory(Job.DestinationDirectory);
+        var prior = Path.Combine(Job.DestinationDirectory, "prior.zip");
+        await File.WriteAllTextAsync(prior, "keep");
+        var checks = 0;
+        var storage = new FileBackupStorage(_ => ++checks == 1 ? long.MaxValue : 0);
+        var error = await Assert.ThrowsAsync<IOException>(() => storage.StoreAsync(source, Job));
+        Assert.Contains("завершения записи", error.Message);
+        Assert.Equal(2, checks);
+        Assert.Equal(prior, Assert.Single(Directory.GetFiles(Job.DestinationDirectory)));
+        Assert.True(File.Exists(source));
+    }
+
+    [Fact]
     public async Task ArchiveAlreadyInStorageRequiresNoAdditionalCapacity()
     {
         Directory.CreateDirectory(Job.DestinationDirectory);

@@ -90,6 +90,76 @@ public sealed class RetentionTests : IDisposable
         Assert.Equal(3, (await catalog.ReadAsync()).Count);
     }
 
+    [Theory]
+    [InlineData(StorageKind.LocalDirectory)]
+    [InlineData(StorageKind.NetworkShare)]
+    [InlineData(StorageKind.Ftp)]
+    [InlineData(StorageKind.Ftp, true)]
+    [InlineData(StorageKind.WebDav)]
+    [InlineData(StorageKind.GoogleDrive)]
+    [InlineData(StorageKind.RemoteGateway)]
+    public async Task RetentionChecksEachStorageBeforeRemovingLegacyRecords(StorageKind kind, bool tls = false)
+    {
+        var job = Job with
+        {
+            KeepLast = 1, StorageKind = kind,
+            DestinationDirectory = kind switch
+            {
+                StorageKind.WebDav => "https://dav.example/backups",
+                StorageKind.GoogleDrive => "Folder_A",
+                StorageKind.Ftp => "/copies",
+                _ => Job.DestinationDirectory
+            },
+            Ftp = kind == StorageKind.Ftp ? new() { Host = "ftp.example", UseTls = tls } : null,
+            RemoteGateway = kind == StorageKind.RemoteGateway ? new() { GatewayId = Guid.NewGuid() } : null
+        };
+        var time = DateTimeOffset.UtcNow;
+        var old = BackupCatalog.CreateRecord(job, new("previous", 10, new string('A', 64)), time)
+            with { DatabaseIdentity = null };
+        var newest = BackupCatalog.CreateRecord(job, new("latest", 12, new string('B', 64)), time.AddMinutes(1));
+        var other = old with { Id = Guid.NewGuid(), StorageIdentity = "other", Backup = old.Backup with { Location = "elsewhere" } };
+        await File.WriteAllTextAsync(CatalogPath, JsonSerializer.Serialize(new[] { old, newest, other }));
+        var catalog = new BackupCatalog(CatalogPath);
+        var storage = new RetentionProbe();
+        var retention = new BackupRetention(catalog, storage);
+        await Assert.ThrowsAsync<IOException>(() => retention.ApplyAsync(job, newest));
+        Assert.Empty(storage.Deleted);
+        Assert.Equal(3, (await catalog.ReadAsync()).Count);
+        storage.Valid = true;
+        await retention.ApplyAsync(job, newest);
+        Assert.Equal(old.Backup, Assert.Single(storage.Deleted));
+        Assert.Equal(new[] { newest, other }, await catalog.ReadAsync());
+    }
+
+    private sealed class RetentionProbe : IBackupStorage
+    {
+        public bool Valid { get; set; }
+        public List<StoredBackup> Deleted { get; } = [];
+        public Task<StoredBackup> StoreAsync(string path, BackupJob job, CancellationToken token) =>
+            throw new InvalidOperationException();
+        public Task VerifyAsync(StoredBackup backup, BackupJob job, CancellationToken token) =>
+            Valid ? Task.CompletedTask : throw new IOException("Verification failed");
+        public Task DeleteAsync(StoredBackup backup, BackupJob job, CancellationToken token)
+        {
+            Deleted.Add(backup);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task LateReceiptCannotRotateANewerDatabaseBackup()
+    {
+        var catalog = new BackupCatalog(CatalogPath);
+        var storage = new FileBackupStorage();
+        var completion = new BackupCompletion(storage, catalog);
+        var first = await Complete(completion, Job, 1);
+        var second = await Complete(completion, Job, 2);
+        var result = await new BackupRetention(catalog, storage).ApplyAsync(Job with { KeepLast = 1 }, first.Record);
+        Assert.Empty(result.Deleted);
+        Assert.Single(result.Warnings);
+        Assert.True(File.Exists(second.Record.Backup.Location));
+    }
+
     [Fact]
     public async Task MissingNewestCopyPreventsDeletionOfOlderCopies()
     {

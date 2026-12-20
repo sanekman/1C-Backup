@@ -12,7 +12,7 @@ public sealed class BackupDelivery(IBackupStorage storage, IArchivePasswordStore
     }
 
     internal async Task<PreparedBackup> PrepareFileAsync(BackupJob job, string completedBackupPath,
-        string stagingDirectory, CancellationToken cancellationToken)
+        string stagingDirectory, CancellationToken cancellationToken, Guid? runId = null)
     {
         var password = await ArchivePasswords.ResolveAsync(job.ArchivePasswordKey, passwords, cancellationToken);
         if (!job.ShouldArchiveCopy)
@@ -36,7 +36,7 @@ public sealed class BackupDelivery(IBackupStorage storage, IArchivePasswordStore
             return new PreparedBackup(completedBackupPath, null);
         }
 
-        var workDirectory = Path.Combine(Path.GetFullPath(stagingDirectory), Guid.NewGuid().ToString("N"));
+        var workDirectory = Path.Combine(Path.GetFullPath(stagingDirectory), (runId ?? Guid.NewGuid()).ToString("N"));
         Directory.CreateDirectory(workDirectory);
         try
         {

@@ -83,6 +83,36 @@ public sealed class DatabaseExecutionTests : IDisposable
         Assert.Equal("previous file", await File.ReadAllTextAsync(unrelated));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SqlRedeliveryCleansOriginalWorkButPreservesReplacedBak(bool replaced)
+    {
+        var fixture = new SqlFixture();
+        var secondary = Path.Combine(root, "blocked");
+        await File.WriteAllTextAsync(secondary, "occupied");
+        var job = SqlJob with { AdditionalDestinations = [new BackupDestination { DestinationDirectory = secondary }] };
+        var run = await Runner(new SqlServerBackupExecutor(_ => fixture)).RunAsync(job);
+        Assert.Equal(BackupRunStatus.PartiallySucceeded, run.Status);
+        var bak = (string)fixture.Commands[0].Values["@path"];
+        if (replaced) await File.WriteAllTextAsync(bak, "other database");
+        File.Delete(secondary);
+        var history = new BackupRunHistory(Path.Combine(root, "history.json"));
+        var retry = new BackupRedelivery(new FileBackupStorage(), new BackupCatalog(Path.Combine(root, "catalog.json")),
+            history, new NoPassword());
+        await retry.RetryAsync(run.RunId, job, Path.Combine(root, "work"), default);
+        Assert.Single(Directory.GetFiles(secondary));
+        Assert.Single(Directory.GetFiles(job.DestinationDirectory));
+        Assert.Equal(replaced, File.Exists(bak));
+        Assert.Equal(replaced, Directory.Exists(run.WorkDirectory));
+        if (replaced) Assert.Equal("other database", await File.ReadAllTextAsync(bak));
+    }
+
+    private sealed class NoPassword : IArchivePasswordStore
+    {
+        public Task<string> GetAsync(string key, CancellationToken cancellationToken) => throw new InvalidOperationException();
+    }
+
     [Fact]
     public async Task SqlFinalDirectoryCanBeItsNativeBackupDirectoryWithoutDuplicateCopy()
     {

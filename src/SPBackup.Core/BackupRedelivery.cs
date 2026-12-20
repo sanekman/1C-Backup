@@ -112,7 +112,14 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 // Preserve original status, errors, time and run ID. Commit each verified destination before moving on.
                 await history.RecordRedeliveryAsync(runId, run.Configuration, i, deliveries[i], results[i]);
             }
-            return $"Повторная доставка: подтверждено {pending.Length - errors.Count} из {pending.Length}. " + string.Join(" · ", errors);
+            if (errors.Count == 0 && run.PendingCleanup is { } cleanup)
+            {
+                if (await cleanup.RetryAsync(run with { Destinations = results }, job, workRoot, catalog, storage, token))
+                    await history.ClearCleanupAsync(runId);
+                else
+                    errors.Add("Рабочие файлы сохранены. Проверьте доступ к копиям и временной папке.");
+            }
+            return $"Повторная доставка: подтверждено {pending.Count(i => results[i].Record is not null)} из {pending.Length}. " + string.Join(" · ", errors);
         }
         finally { Directory.Delete(work, recursive: true); }
     }
