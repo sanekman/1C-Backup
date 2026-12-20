@@ -1,9 +1,8 @@
 name: Build and verify storage gateway
 on:
   push:
-    branches: [main, 'feature/**']
     tags: ['storage-v*-alpha.*']
-  pull_request:
+  workflow_call:
   workflow_dispatch:
     inputs:
       prepare_release:

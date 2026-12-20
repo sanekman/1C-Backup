@@ -8,13 +8,7 @@ on:
       - 'tools/*windows_lab*.ps1'
       - 'tools/windows_vm/**'
       - 'tools/probe_windows_vm_host.py'
-      - 'tests/WindowsAgentServiceSmoke/**'
-      - 'tests/SPBackup.Core.Tests/**'
-      - 'tests/shared/**'
       - 'tests/windows_lab/**'
-      - 'src/SPBackup.Core/**'
-      - 'src/SPBackup.Agent/**'
-      - 'src/SPBackup.Remote/**'
   workflow_dispatch:
     inputs:
       mode:
@@ -32,7 +26,7 @@ concurrency:
 
 jobs:
   probe-vm:
-    if: github.event_name == 'push' || inputs.mode == 'probe-vm'
+    if: inputs.mode == 'probe-vm'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

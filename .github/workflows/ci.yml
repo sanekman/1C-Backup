@@ -42,8 +42,50 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    # Internal feature pushes already cover the same head. Keep PR checks for forks and other branches.
+    if: >-
+      github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository ||
+      !(startsWith(github.head_ref, 'feature/') || github.head_ref == 'main')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      agent: ${{ steps.plan.outputs.agent }}
+      server: ${{ steps.plan.outputs.server }}
+      gateway: ${{ steps.plan.outputs.gateway }}
+      full: ${{ steps.plan.outputs.full }}
+      ui: ${{ steps.plan.outputs.ui }}
+      postgres: ${{ steps.plan.outputs.postgres }}
+      filter: ${{ steps.plan.outputs.filter }}
+      service: ${{ steps.plan.outputs.service }}
+      storage: ${{ steps.plan.outputs.storage }}
+      sql: ${{ steps.plan.outputs.sql }}
+      installer: ${{ steps.plan.outputs.installer }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - run: python -m unittest discover -s tests/ci
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci_checks.py
+
+  server-checks:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    uses: ./.github/workflows/server.yml
+
+  gateway-checks:
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true'
+    uses: ./.github/workflows/storage.yml
+
   verify:
-    if: github.event_name != 'workflow_dispatch' || (inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'recent-upgrade' && inputs.scope != 'dpi-check' && inputs.scope != 'notifications' && inputs.scope != 'performance' && (inputs.scope != 'packaging' || inputs.platform != 'windows'))
+    needs: changes
+    if: needs.changes.outputs.agent == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'recent-upgrade' && inputs.scope != 'dpi-check' && inputs.scope != 'notifications' && inputs.scope != 'performance' && (inputs.scope != 'packaging' || inputs.platform != 'windows')))
     strategy:
       fail-fast: false
       matrix:
@@ -58,12 +100,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: dotnet restore SPBackup.slnx
-      - run: dotnet build SPBackup.slnx --no-restore -m:1 -nr:false
-      - run: python -m unittest discover -s tests/postgresql -v
-      - run: python -m unittest discover -s tests/distribution -v
+      - if: needs.changes.outputs.full == 'true'
+        run: dotnet build src/SPBackup.Agent -m:1 -nr:false
+      - if: needs.changes.outputs.ui == 'true'
+        run: dotnet build src/SPBackup.Desktop -m:1 -nr:false
+      - if: needs.changes.outputs.full == 'true' || needs.changes.outputs.filter
+        run: dotnet build tests/SPBackup.Core.Tests -m:1 -nr:false
+      - if: needs.changes.outputs.postgres == 'true'
+        run: python -m unittest discover -s tests/postgresql -v
+      - if: needs.changes.outputs.full == 'true'
+        run: python -m unittest discover -s tests/distribution -v
       - name: Parse isolated Windows lab controllers
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.changes.outputs.full == 'true'
         shell: pwsh
         run: |
           foreach ($file in Get-ChildItem tools/*windows_lab*.ps1) {
@@ -77,13 +125,14 @@ jobs:
           ./tests/windows_lab/controller_tests.ps1
           ./tests/windows_onec/controller_tests.ps1
       - name: Verify concurrent profile snapshots before long backup tests
+        if: needs.changes.outputs.full == 'true'
         run: dotnet test tests/SPBackup.Core.Tests --no-build --no-restore -m:1 -nr:false --filter 'FullyQualifiedName~ProfileSnapshotConcurrencyTests'
       - if: runner.os == 'Linux'
         run: |
           python -m pip install -r tests/ftp/requirements.txt
           python tests/ftp/run_integration.py
           python tests/agent_smoke.py
-      - if: runner.os == 'Windows'
+      - if: runner.os == 'Windows' && needs.changes.outputs.ui == 'true'
         shell: pwsh
         env:
           ACCEPTANCE_SCENARIO: ${{ inputs.scope }}
@@ -128,15 +177,24 @@ jobs:
             if ($backing) { Remove-Item -LiteralPath $backing -Recurse -Force }
             if ($kitLab) { Remove-Item -LiteralPath $kitLab -Recurse -Force }
           }
-      - if: runner.os == 'Windows'
+      - if: runner.os == 'Windows' && needs.changes.outputs.ui == 'true'
         run: |
           python -m pip install -r tests/encryption/requirements.txt
           python tests/encryption/verify_zip.py artifacts/ui/encrypted-fixture.zip
-      - if: inputs.scope != 'recovery'
+      - name: Run selected agent tests
+        if: needs.changes.outputs.filter
+        shell: pwsh
+        env:
+          SELECTED_TESTS: ${{ needs.changes.outputs.filter }}
+        run: |
+          $filter = "Category!=FtpIntegration&Category!=NativeSqlIntegration&Category!=NativeSmbIntegration&Category!=Performance&($env:SELECTED_TESTS)"
+          dotnet test tests/SPBackup.Core.Tests --no-build --no-restore -m:1 -nr:false --filter $filter
+      - name: Run full agent tests
+        if: needs.changes.outputs.full == 'true' && inputs.scope != 'recovery'
         run: dotnet test tests/SPBackup.Core.Tests --no-build --no-restore -m:1 -nr:false --filter 'Category!=FtpIntegration&Category!=NativeSqlIntegration&Category!=NativeSmbIntegration&Category!=Performance&FullyQualifiedName!~ProfileSnapshotConcurrencyTests'
       - if: inputs.scope == 'recovery'
         run: dotnet test tests/SPBackup.Core.Tests --no-build --no-restore -m:1 -nr:false --filter 'FullyQualifiedName~FileFolderBackupTests|FullyQualifiedName~ResilientFileBackupTests|FullyQualifiedName~LatestBackupAuditTests|FullyQualifiedName~BackupVerificationStateTests|FullyQualifiedName~OneCFileArchiveTests|FullyQualifiedName~SourceReadinessCheckerTests'
-      - if: always() && runner.os == 'Windows'
+      - if: always() && runner.os == 'Windows' && needs.changes.outputs.ui == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: windows-ui-verification
@@ -157,7 +215,8 @@ jobs:
       - run: dotnet test tests/SPBackup.Core.Tests -m:1 -nr:false --filter 'Category=Performance' --logger 'console;verbosity=detailed'
 
   native-sql:
-    if: github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope == 'full')
+    needs: changes
+    if: (needs.changes.outputs.sql == 'true' || needs.changes.outputs.postgres == 'true') && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope == 'full'))
     runs-on: ${{ inputs.windows_runner || 'windows-latest' }}
     timeout-minutes: 20
     env:
@@ -188,7 +247,8 @@ jobs:
           retention-days: 14
 
   native-smb:
-    if: github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope == 'full')
+    needs: changes
+    if: needs.changes.outputs.storage == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope == 'full'))
     runs-on: ${{ inputs.windows_runner || 'windows-latest' }}
     timeout-minutes: 10
     env:
@@ -266,7 +326,8 @@ jobs:
           retention-days: 14
 
   native-agent-service:
-    if: github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'recent-upgrade' && inputs.scope != 'dpi-check' && inputs.scope != 'notifications' && inputs.scope != 'performance' && inputs.scope != 'recovery')
+    needs: changes
+    if: needs.changes.outputs.service == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope != 'published-installer' && inputs.scope != 'installed-schedule' && inputs.scope != 'installed-outage' && inputs.scope != 'installed-access' && inputs.scope != 'installed-recovery' && inputs.scope != 'installed-unc' && inputs.scope != 'installed-sql' && inputs.scope != 'recent-upgrade' && inputs.scope != 'dpi-check' && inputs.scope != 'notifications' && inputs.scope != 'performance' && inputs.scope != 'recovery'))
     runs-on: ${{ inputs.windows_runner || 'windows-latest' }}
     timeout-minutes: 10
     env:
@@ -297,7 +358,8 @@ jobs:
           retention-days: 14
 
   native-volume:
-    if: github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope == 'full')
+    needs: changes
+    if: needs.changes.outputs.storage == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.platform != 'linux' && inputs.scope == 'full'))
     runs-on: ${{ inputs.windows_runner || 'windows-latest' }}
     timeout-minutes: 10
     env:
@@ -406,8 +468,8 @@ jobs:
           retention-days: 14
 
   package:
-    if: ${{ !cancelled() && (needs.verify.result == 'success' || (inputs.scope == 'packaging' && inputs.platform == 'windows')) && needs.native-agent-service.result == 'success' && (inputs.scope == 'management' || inputs.scope == 'packaging' || (needs.native-sql.result == 'success' && needs.native-smb.result == 'success' && needs.native-volume.result == 'success')) }}
-    needs: [verify, native-sql, native-smb, native-agent-service, native-volume]
+    if: ${{ !cancelled() && (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.installer == 'true') && (needs.verify.result == 'success' || (inputs.scope == 'packaging' && inputs.platform == 'windows')) && needs.native-agent-service.result == 'success' && (inputs.scope == 'management' || inputs.scope == 'packaging' || (needs.native-sql.result == 'success' && needs.native-smb.result == 'success' && needs.native-volume.result == 'success')) }}
+    needs: [changes, verify, native-sql, native-smb, native-agent-service, native-volume]
     runs-on: ${{ inputs.windows_runner || 'windows-latest' }}
     timeout-minutes: 20
     permissions:
@@ -438,6 +500,9 @@ jobs:
             Start-Sleep -Seconds 10
           } while ($true)
           if ($verified[0].conclusion -ne 'success') { throw 'The earlier source/UI verification did not pass.' }
+          if (!($verified[0].steps | Where-Object { $_.name -eq 'Run full agent tests' -and $_.conclusion -eq 'success' })) {
+            throw 'Packaging requires full verification. Select the full workflow first.'
+          }
           $comparison = gh api "repos/$env:GITHUB_REPOSITORY/compare/$($prior.head_sha)...$env:GITHUB_SHA" | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0 -or $comparison.status -notin @('ahead','identical')) { throw 'Cannot establish source ancestry.' }
           if ($comparison.files.Count -ge 300) { throw 'Diff is truncated: run full verification.' }

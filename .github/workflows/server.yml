@@ -1,9 +1,8 @@
 name: Build and verify management server
 on:
   push:
-    branches: [main, 'feature/**']
     tags: ['server-v*-preview.*']
-  pull_request:
+  workflow_call:
   workflow_dispatch:
     inputs:
       platform:
