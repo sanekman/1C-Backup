@@ -136,6 +136,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Check SQL outage orchestration before building the VMs
+        run: python -m unittest discover -s tools/windows_vm
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.402

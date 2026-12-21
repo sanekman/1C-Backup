@@ -72,23 +72,8 @@ internal static partial class Program
                 var control = new LocalAgentControlStore(directory);
                 await Wait(async () => server.Accepted && (await control.ReadAsync())?.ConfigurationRevision == 1,
                     "Remote SQL plan not accepted.", 120);
-                var command = new RemoteRunCommand(Guid.NewGuid(), job.Id, 1, DateTimeOffset.UtcNow.AddMinutes(5));
-                server.Command = command;
-                await Wait(() => Task.FromResult(server.CommandResult is { Terminal: true } r && r.CommandId == command.CommandId),
-                    "Remote SQL command timed out.", 240);
-                var receipt = server.CommandResult!;
-                var run = (await new BackupRunHistory(Path.Combine(directory, "runs.json")).ReadAsync())
-                    .Single(r => r.RunId == receipt.RunId && r.JobId == job.Id);
-                Require(receipt.Status == "Succeeded" && run.Status == BackupRunStatus.Succeeded,
-                    "Remote SQL failed: " + run.Error);
-                await Wait(() => Task.FromResult(Interlocked.Read(ref server.ReportedRevision) == 1), "Missing run report.");
-                var copy = (await new BackupCatalog(managed.CatalogPath).ReadAsync()).Single(c => c.JobId == job.Id);
-                var path = Path.GetFullPath(copy.Backup.Location);
-                Require(path.StartsWith(job.DestinationDirectory + "\\", StringComparison.OrdinalIgnoreCase)
-                    && new FileInfo(path).Length > 0, "No local delivered backup.");
-                File.Copy(path, Path.Combine(output, "delivered.bak"));
-                await using var file = File.OpenRead(path);
-                Console.WriteLine(JsonSerializer.Serialize(new { run.RunId, job.Id, sha256 = Convert.ToHexString(await SHA256.HashDataAsync(file)) }));
+                var result = await ExerciseSqlOutage(server, job, managed, control, directory, output);
+                Console.WriteLine(JsonSerializer.Serialize(result));
             }
             finally
             {
@@ -102,5 +87,79 @@ internal static partial class Program
             WindowsFtpCredentialStore.SetServiceCache(null);
         }
         return 0;
+    }
+
+    private static async Task<object> ExerciseSqlOutage(ManagedServer server, BackupJob job, ManagedAgentProfile managed,
+        LocalAgentControlStore control, string directory, string output)
+    {
+        var session = (await control.ReadAsync())!.SessionId;
+        var history = new BackupRunHistory(Path.Combine(directory, "runs.json"));
+        var catalog = new BackupCatalog(managed.CatalogPath);
+        async Task<BackupRun> Execute(BackupRunStatus expected)
+        {
+            var command = new RemoteRunCommand(Guid.NewGuid(), job.Id, 1, DateTimeOffset.UtcNow.AddMinutes(5));
+            server.Command = command;
+            await Wait(() => Task.FromResult(server.CommandResult is { Terminal: true } r && r.CommandId == command.CommandId),
+                $"Remote SQL command timed out awaiting {expected}.", 240);
+            var receipt = server.CommandResult!;
+            var run = (await history.ReadAsync()).Single(r => r.RunId == receipt.RunId && r.JobId == job.Id);
+            Require(receipt.Status == expected.ToString() && run.Status == expected && run.FinishedUtc != null,
+                $"Remote SQL failed: expected {expected}, received {receipt.Status}/{run.Status}. " + run.Error);
+            await Wait(() => Task.FromResult(server.ReportedRuns.TryGetValue(run.RunId, out var report)
+                && report.JobId == job.Id && report.ConfigurationRevision == 1 && report.Status == expected.ToString()),
+                $"Missing {expected} report for this run.", 120);
+            Require((await control.ReadAsync())?.SessionId == session, "Agent restarted during the outage test.");
+            return run;
+        }
+
+        // The host acknowledges only after the other guest has confirmed its SQL service state.
+        async Task Transition(string phase)
+        {
+            var marker = Path.Combine(output, phase);
+            using (new FileStream(marker + ".request", FileMode.CreateNew, FileAccess.Write)) { }
+            await Wait(() => Task.FromResult(File.Exists(marker + ".ready")), $"Missing SQL {phase} acknowledgement.", 210);
+        }
+
+        static async Task<string> Hash(string path)
+        {
+            await using var file = File.OpenRead(path);
+            Require(file.Length > 0, "Empty SQL backup.");
+            return Convert.ToHexString(await SHA256.HashDataAsync(file));
+        }
+
+        string LocalPath(BackupRecord copy, BackupRun run)
+        {
+            var path = Path.GetFullPath(copy.Backup.Location);
+            Require(copy.JobId == job.Id && run.Backup?.Location == copy.Backup.Location
+                && path.StartsWith(job.DestinationDirectory + "\\", StringComparison.OrdinalIgnoreCase),
+                "The run has no matching delivered local BAK.");
+            return path;
+        }
+
+        var baseline = await Execute(BackupRunStatus.Succeeded);
+        var first = (await catalog.ReadAsync()).Single();
+        var firstPath = LocalPath(first, baseline);
+        var firstHash = await Hash(firstPath);
+        await Transition("offline");
+        var failed = await Execute(BackupRunStatus.Failed);
+        Require(failed.Backup == null && !string.IsNullOrWhiteSpace(failed.Error)
+            && failed.Issues?.Any(i => i.Stage == "Source" && i.Severity == "Error") == true,
+            "Missing source failure while SQL was stopped.");
+        Require((await catalog.ReadAsync()).Single().Id == first.Id && await Hash(firstPath) == firstHash
+            && Directory.EnumerateFiles(job.DestinationDirectory, "*.bak", SearchOption.AllDirectories).Single()
+                .Equals(firstPath, StringComparison.OrdinalIgnoreCase),
+            "SQL outage changed the previous copy or delivered an unexpected BAK.");
+
+        await Transition("online");
+        var recovered = await Execute(BackupRunStatus.Succeeded);
+        var copies = await catalog.ReadAsync();
+        Require(copies.Count == 2 && copies.Any(c => c.Id == first.Id) && await Hash(firstPath) == firstHash,
+            "Recovery did not preserve the previous backup.");
+        var path = LocalPath(copies.Single(c => c.Id != first.Id), recovered);
+        var sha256 = await Hash(path);
+        Require(sha256 != firstHash && (await history.ReadAsync()).Count(r => r.JobId == job.Id) == 3,
+            "SQL recovery reused an old backup or replayed a command.");
+        File.Copy(path, Path.Combine(output, "delivered.bak"));
+        return new { baseline = baseline.RunId, failed = failed.RunId, recovered.RunId, job.Id, firstHash, sha256 };
     }
 }

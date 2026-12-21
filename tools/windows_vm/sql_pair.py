@@ -35,16 +35,18 @@ def provision(root, name, password, token, service, media, files):
     return VM(root, media / 'windows.iso', root / 'seed.iso')
 
 
-def task(ps, phase, timeout):
+def task(ps, phase, timeout, on_poll=None):
     print('Windows phase:', phase, flush=True)
     ps(f"$a=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\\SPBLab\\bundle\\remote-sql.ps1 -Phase {phase}';"
        f"Register-ScheduledTask -TaskName 'SQL-{phase}' -Action $a -User Administrator -Password (Get-Content C:\\SPBLab\\owner.secret -Raw) -RunLevel Highest | Out-Null;"
        f"Start-ScheduledTask -TaskName 'SQL-{phase}'")
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        time.sleep(10)
+        time.sleep(5)
         raw = ps(f"if(Test-Path C:\\SPBLab\\{phase}.json){{Get-Content C:\\SPBLab\\{phase}.json -Raw}}"
                  f"elseif((Get-ScheduledTask 'SQL-{phase}').State -eq 'Ready'){{throw 'Owner task exited without report'}}")
+        if not raw and on_poll is not None:
+            on_poll()
         if raw:
             result = json.loads(raw)
             print(result, flush=True)
@@ -52,6 +54,29 @@ def task(ps, phase, timeout):
                 raise RuntimeError('Failed Windows phase: ' + phase)
             return result
     raise TimeoutError(phase)
+
+
+def exercise_outage(sql, agent, report):
+    # Signal only the expected transition, never execute guest-provided commands.
+    pending = [('offline', 'Stopped'), ('online', 'Running')]
+
+    def advance():
+        if not pending:
+            return
+        phase, expected = pending[0]
+        marker = rf'C:\SPBLab\results\{phase}'
+        if agent(f"Test-Path -LiteralPath '{marker}.request'") != 'True':
+            return
+        report[phase] = task(sql, phase, 165)
+        if report[phase]['sqlState'] != expected:
+            raise RuntimeError('Unexpected SQL service state during ' + phase)
+        agent(f"New-Item -ItemType File -Path '{marker}.ready' | Out-Null")
+        pending.pop(0)
+
+    result = report['agent'] = task(agent, 'agent', 1900, advance)
+    runs = (result['baseline'], result['failed'], result['run'])
+    if pending or not all(runs) or len(set(runs)) != 3 or result['firstHash'] == result['sha256']:
+        raise RuntimeError('Missing independent baseline, outage or recovery evidence')
 
 
 def main():
@@ -109,7 +134,7 @@ def main():
             report['setup'] = task(sql, 'setup', 1800)
             cert = sql(r"[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\SPBLab\server.cer'))")
             agent(r"[IO.File]::WriteAllBytes('C:\SPBLab\server.cer',[Convert]::FromBase64String('" + cert + "'))")
-            report['agent'] = task(agent, 'agent', 650)
+            exercise_outage(sql, agent, report)
             report['restore'] = task(sql, 'restore', 240)
             if not (report['agent']['run'] and len(report['agent']['sha256']) == 64
                     and report['agent']['sha256'] == report['restore']['sha256'] and report['restore']['rows'] == 1):

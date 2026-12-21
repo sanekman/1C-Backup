@@ -21,8 +21,9 @@ internal static partial class Program
         public readonly Guid AgentId = Guid.NewGuid();
         private readonly Guid offer = Guid.NewGuid();
         public long Revision = 1;
-        public RemoteRunCommand? Command;
-        public RemoteRunReceipt? CommandResult;
+        public volatile RemoteRunCommand? Command;
+        public volatile RemoteRunReceipt? CommandResult;
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, MonitoredRun> ReportedRuns = new();
         public bool LoseTerminalReply;
         public volatile bool Online;
         public volatile bool Accepted;
@@ -84,7 +85,8 @@ internal static partial class Program
                 {
                     var run = await context.Request.ReadFromJsonAsync<MonitoredRun>(json, context.RequestAborted);
                     if (!MonitoringValidation.Valid(run)) { context.Response.StatusCode = 400; return; }
-                    if (run!.ConfigurationRevision is { } revision) Interlocked.Exchange(ref ReportedRevision, revision);
+                    ReportedRuns[run!.RunId] = run;
+                    if (run.ConfigurationRevision is { } revision) Interlocked.Exchange(ref ReportedRevision, revision);
                     context.Response.StatusCode = 204;
                 }
                 else context.Response.StatusCode = 204;

@@ -1,4 +1,4 @@
-param([ValidateSet('setup','agent','restore')][string]$Phase)
+param([ValidateSet('setup','agent','offline','online','restore')][string]$Phase)
 $ErrorActionPreference = 'Stop'
 $root = 'C:\SPBLab'
 $bundle = "$root\bundle"
@@ -22,7 +22,7 @@ try {
     $expected = if ($agent) { 'SPB-AGENT' } else { 'SPB-SQL' }
     if ($env:COMPUTERNAME -ne $expected -or !(Test-Path "$root\ready.json")) { throw 'Unexpected guest' }
     $report = @{ success = $false; machine = $expected; phase = $Phase }
-    if ($Phase -ne 'restore') {
+    if ($Phase -in @('setup','agent')) {
         $stage = 'isolated-network'
         $nic = @(Get-NetAdapter | Where-Object Status -eq 'Up')
         if ($nic.Count -ne 1) { throw 'Expected one private interface' }
@@ -88,6 +88,36 @@ try {
         Invoke-Sql 'CREATE DATABASE LabSource'
         Invoke-Sql 'CREATE LOGIN [SPB-SQL\SPBService] FROM WINDOWS; GRANT CREATE ANY DATABASE TO [SPB-SQL\SPBService];'
         Invoke-Sql "USE LabSource; CREATE USER [SPB-SQL\SPBService] FOR LOGIN [SPB-SQL\SPBService]; ALTER ROLE db_backupoperator ADD MEMBER [SPB-SQL\SPBService]; CREATE TABLE dbo.fixture(id uniqueidentifier); INSERT dbo.fixture VALUES(NEWID());"
+    } elseif ($Phase -in @('offline','online')) {
+        $stage = 'validate-owned-instance'
+        $setup = Get-Content "$root\setup.json" -Raw | ConvertFrom-Json
+        if (!$setup.success -or $setup.machine -ne 'SPB-SQL' -or $setup.phase -ne 'setup' -or
+            (Get-SmbShare LabStage).Path -ne 'C:\LabSql\stage') { throw 'Unexpected SQL fixture' }
+        if (Get-ChildItem C:\LabSql\stage -Filter '*.bak') { throw 'Stale BAK during SQL outage test' }
+        if ($Phase -eq 'offline') {
+            $stage = 'stop-owned-sql'
+            if ((Invoke-Sql 'SELECT COUNT(*) FROM LabSource.dbo.fixture') -ne 1) { throw 'Missing baseline' }
+            Stop-Service MSSQLSERVER -Force
+            if ((Get-Service MSSQLSERVER).Status -ne 'Stopped') { throw 'SQL did not stop' }
+        } else {
+            $stage = 'restart-owned-sql'
+            if ((Get-Service MSSQLSERVER).Status -ne 'Stopped') { throw 'SQL restarted unexpectedly' }
+            Start-Service MSSQLSERVER
+            $deadline = (Get-Date).AddSeconds(90)
+            do {
+                try {
+                    if ((Invoke-Sql "SELECT DATABASEPROPERTYEX('LabSource','Status')") -eq 'ONLINE') { break }
+                } catch [System.Data.SqlClient.SqlException] { }
+                if ((Get-Date) -gt $deadline) { throw 'LabSource did not come online' }
+                Start-Sleep -Seconds 2
+            } while ($true)
+            # The baseline BAK must no longer satisfy the restore assertion.
+            $stage = 'change-control-row'
+            if ((Invoke-Sql 'UPDATE LabSource.dbo.fixture SET id=NEWID(); SELECT @@ROWCOUNT;') -ne 1) {
+                throw 'Unexpected control row count'
+            }
+        }
+        $report.sqlState = (Get-Service MSSQLSERVER).Status.ToString()
     } elseif ($agent) {
         $stage = 'agent-trust'
         Add-Content "$env:windir\System32\drivers\etc\hosts" "`r`n192.168.77.10 SPB-SQL" -Encoding ASCII
@@ -106,7 +136,7 @@ try {
         $process.StandardInput.Close()
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        if (!$process.WaitForExit(540000)) { throw 'Agent deadline' }
+        if (!$process.WaitForExit(1800000)) { throw 'Agent deadline' }
         if ($process.ExitCode) {
             $report.exitCode = $process.ExitCode
             $diagnostic = ($stderr.Result.Trim() -split '\n')[-1]
@@ -114,6 +144,9 @@ try {
             throw 'Service probe failed'
         }
         $receipt = ($stdout.Result.Trim() -split '\n')[-1] | ConvertFrom-Json
+        $report.baseline = $receipt.baseline
+        $report.failed = $receipt.failed
+        $report.firstHash = $receipt.firstHash
         $report.sha256 = $receipt.sha256
         $report.run = $receipt.RunId
         $stage = 'return-delivered-copy'
@@ -138,4 +171,5 @@ try {
     $report.command = $_.InvocationInfo.MyCommand.Name
     if ($_.Exception.Message -match '^Setup exit -?\d+$') { $report.error = $_.Exception.Message }
 }
-[IO.File]::WriteAllText("$root\$Phase.json", ($report | ConvertTo-Json -Compress))
+[IO.File]::WriteAllText("$root\$Phase.tmp", ($report | ConvertTo-Json -Compress -Depth 5))
+[IO.File]::Move("$root\$Phase.tmp", "$root\$Phase.json")

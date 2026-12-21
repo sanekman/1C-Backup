@@ -128,6 +128,37 @@ public sealed class DatabaseExecutionTests : IDisposable
     }
 
     [Fact]
+    public async Task DisconnectDuringSqlBackupPreservesLastGoodCopyUntilFreshRunSucceeds()
+    {
+        var job = SqlJob with { KeepLast = 1 };
+        var broken = new SqlFixture { DisconnectDuringBackup = true };
+        var connections = new Queue<SqlFixture>([new(), broken, new()]);
+        var runner = Runner(new SqlServerBackupExecutor(_ => connections.Dequeue()));
+        var catalog = new BackupCatalog(Path.Combine(root, "catalog.json"));
+        var baseline = await runner.RunAsync(job);
+        Assert.Equal(BackupRunStatus.Succeeded, baseline.Status);
+        var first = Assert.Single(await catalog.ReadAsync());
+
+        var failed = await runner.RunAsync(job);
+        Assert.Equal(BackupRunStatus.Failed, failed.Status);
+        Assert.Null(failed.Backup);
+        Assert.Contains(failed.Issues, issue => issue.Stage == "Source" && issue.Severity == "Error");
+        var partial = (string)Assert.Single(broken.Commands).Values["@path"];
+        Assert.Equal("incomplete", await File.ReadAllTextAsync(partial));
+        Assert.Equal(first.Id, Assert.Single(await catalog.ReadAsync()).Id);
+        Assert.Equal(first.Backup.Location, Assert.Single(Directory.GetFiles(job.DestinationDirectory)));
+        Assert.Equal("SQL backup fixture", await File.ReadAllTextAsync(first.Backup.Location));
+
+        var recovered = await runner.RunAsync(job);
+        Assert.Equal(BackupRunStatus.Succeeded, recovered.Status);
+        Assert.NotEqual(first.Id, Assert.Single(await catalog.ReadAsync()).Id);
+        Assert.Equal("SQL backup fixture", await File.ReadAllTextAsync(recovered.Backup.Location));
+        Assert.False(File.Exists(first.Backup.Location));
+        Assert.Equal("incomplete", await File.ReadAllTextAsync(partial));
+        Assert.Empty(connections);
+    }
+
+    [Fact]
     public async Task FailedSqlVerificationDoesNotDeliverOrPrunePreviousSuccessfulCopy()
     {
         var previous = await Runner(new SqlServerBackupExecutor(_ => new SqlFixture())).RunAsync(SqlJob with { KeepLast = 1 });
@@ -259,6 +290,7 @@ public sealed class DatabaseExecutionTests : IDisposable
     {
         public List<CapturedCommand> Commands { get; } = [];
         public bool FailVerify { get; init; }
+        public bool DisconnectDuringBackup { get; init; }
         private ConnectionState state;
         public override string ConnectionString { get; set; } = "";
         public override string Database => "master";
@@ -290,7 +322,14 @@ public sealed class DatabaseExecutionTests : IDisposable
             if (CommandText.StartsWith("BACKUP"))
             {
                 var path = (string)values["@path"];
-                Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllText(path, "SQL backup fixture");
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                if (owner.DisconnectDuringBackup)
+                {
+                    File.WriteAllText(path, "incomplete");
+                    owner.Close();
+                    throw new IOException("SQL connection lost during BACKUP");
+                }
+                File.WriteAllText(path, "SQL backup fixture");
             }
             else if (owner.FailVerify) throw new IOException("SQL verification failed");
             return -1;
