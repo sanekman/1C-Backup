@@ -108,9 +108,9 @@ try {
         $stderr = $process.StandardError.ReadToEndAsync()
         if (!$process.WaitForExit(540000)) { throw 'Agent deadline' }
         if ($process.ExitCode) {
-            $message = $stderr.Result
-            $report.category = @('certificate','login failed','network','timeout','plan not accepted','denied','untrusted','path','SQL failed') |
-                Where-Object { $message -match $_ }
+            $report.exitCode = $process.ExitCode
+            $diagnostic = ($stderr.Result.Trim() -split '\n')[-1]
+            if ($diagnostic.StartsWith('{"type":')) { $report.probe = $diagnostic | ConvertFrom-Json }
             throw 'Service probe failed'
         }
         $receipt = ($stdout.Result.Trim() -split '\n')[-1] | ConvertFrom-Json

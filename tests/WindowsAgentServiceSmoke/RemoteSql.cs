@@ -8,6 +8,23 @@ internal static partial class Program
 {
     private static async Task<int> VerifyRemoteSql(string executable, string output)
     {
+        try { return await RunRemoteSql(executable, output); }
+        catch (Exception error)
+        {
+            // Report only the exception type, numeric status and probe location.
+            var frames = new System.Diagnostics.StackTrace(error, true).GetFrames()
+                .Where(frame => frame.GetFileName() != null)
+                .Select(frame => Path.GetFileName(frame.GetFileName()) + ":" + frame.GetFileLineNumber()).Take(6);
+            Console.Error.WriteLine(JsonSerializer.Serialize(new { type = error.GetType().Name, error.HResult, frames,
+                category = new[] { "certificate", "login failed", "network", "timeout", "plan not accepted", "denied",
+                    "untrusted", "path", "SQL failed", "сертификат", "доступ", "вход", "сетев", "пароль", "пользовател", "подключ", "путь" }
+                    .Where(term => error.Message.Contains(term, StringComparison.OrdinalIgnoreCase)) }));
+            return 1;
+        }
+    }
+
+    private static async Task<int> RunRemoteSql(string executable, string output)
+    {
         const string account = "SPBService";
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OneCBackup");
         Require(Environment.MachineName == "SPB-AGENT" && output == @"C:\SPBLab\results"
@@ -16,7 +33,10 @@ internal static partial class Program
         var password = await Console.In.ReadToEndAsync();
         var sid = WindowsIdentity.GetCurrent().User!.Value;
         var selected = WindowsServiceAccounts.Resolve(account);
-        Directory.CreateDirectory(directory);
+        var folder = Directory.CreateDirectory(directory);
+        var acl = folder.GetAccessControl();
+        acl.SetOwner(new SecurityIdentifier(sid));
+        folder.SetAccessControl(acl);
         var profile = new WindowsServiceProfile(sid, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) { ServiceSid = selected.Sid };
