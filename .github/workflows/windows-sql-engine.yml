@@ -8,6 +8,7 @@ on:
       - '.github/workflows/windows-sql-engine.yml'
       - 'tools/windows_sql/**'
       - 'tests/WindowsSqlEngineSmoke/**'
+      - 'tests/WindowsAgentServiceSmoke/Managed*.cs'
 
 permissions:
   contents: read

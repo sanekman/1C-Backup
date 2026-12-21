@@ -6,6 +6,9 @@ from tools.ci_checks import plan
 
 
 class ChecksTests(unittest.TestCase):
+    def test_managed_service_fixture(self):
+        self.assertEqual({"service": "true"}, plan(["tests/WindowsAgentServiceSmoke/ManagedDatabases.cs"]))
+
     def test_desktop_and_docs_skip_native_and_packaging_jobs(self):
         self.assertEqual({}, plan(["docs/windows-roadmap.md"]))
         self.assertEqual({"ui", "agent"}, set(plan(["src/SPBackup.Desktop/MainWindow.xaml"])))

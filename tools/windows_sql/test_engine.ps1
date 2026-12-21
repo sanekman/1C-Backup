@@ -100,7 +100,7 @@ public static class OwnedSqlBatchRight {
     if (-not (Test-Path -LiteralPath $setup)) { throw 'Full SQL setup executable is missing.' }
     $phase = 'install-full-engine'
     Invoke-OwnedTool $setup @('/Q','/ACTION=Install','/FEATURES=SQLENGINE',('/INSTANCENAME=' + $instance),
-        '/SECURITYMODE=SQL',('/SAPWD=' + $password),('/SQLSYSADMINACCOUNTS="' + $actorAccount + '"'),
+        '/SECURITYMODE=SQL',('/SAPWD=' + $password),('/SQLSYSADMINACCOUNTS="' + $actorAccount + '" "' + $owner.Name + '"'),
         '/SQLSVCSTARTUPTYPE=Automatic','/TCPENABLED=1','/NPENABLED=0','/UPDATEENABLED=False','/IACCEPTSQLSERVERLICENSETERMS') 1200
     $serviceInstalled = $true
     $phase = 'configure-tls-and-loopback'
@@ -249,6 +249,19 @@ exit $code
     if ($probeExit -ne 0) {
         $probeResult = Get-Content -LiteralPath (Join-Path $Output 'sql-engine-result.json') -Raw | ConvertFrom-Json
         throw ('Full SQL engine verification failed after {0} checks: {1}' -f @($probeResult.checks).Count, ([string]$probeResult.error).Replace($password,'[redacted]'))
+    }
+
+    $phase = 'managed-service-restore'
+    $agentDir = Join-Path $repo 'artifacts/managed-agent'
+    & dotnet publish (Join-Path $repo 'src/SPBackup.Agent') -c Release -r win-x64 --self-contained true -o $agentDir -m:1 -nr:false
+    if ($LASTEXITCODE) { throw 'Could not publish the managed agent.' }
+    $env:ONECBACKUP_NATIVE_SERVICE_TEST = '1'
+    $env:SPBACKUP_MANAGED_SQL_ROOT = $workspace
+    try {
+        & dotnet run --project (Join-Path $repo 'tests/WindowsAgentServiceSmoke') -c Release -- (Join-Path $agentDir 'SPBackup.Agent.exe') $Output
+        if ($LASTEXITCODE) { throw 'Managed Windows service checks failed. See service-result.json.' }
+    } finally {
+        Remove-Item Env:SPBACKUP_MANAGED_SQL_ROOT,Env:ONECBACKUP_NATIVE_SERVICE_TEST
     }
 } catch {
     $setupError = $_

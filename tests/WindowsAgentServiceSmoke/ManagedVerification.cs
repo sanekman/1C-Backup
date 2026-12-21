@@ -95,7 +95,8 @@ internal static partial class Program
         { try { if (app is not null) { await app.StopAsync(); await app.DisposeAsync(); } } finally { certificate.Dispose(); } }
     }
 
-    private static async Task VerifyManagedService(string executable, string directory, List<string> checks)
+    private static async Task VerifyManagedService(string executable, string directory, List<string> checks,
+        PostgreSqlFixture postgres, BackupJob pgJob, string account, string serviceSid)
     {
         var originalSettings = await File.ReadAllBytesAsync(Path.Combine(directory, "agent.json"));
         var jobs = await File.ReadAllBytesAsync(Path.Combine(directory, "jobs.json"));
@@ -176,7 +177,14 @@ internal static partial class Program
             var protectedCache = await File.ReadAllTextAsync(profile.CachePath);
             Require(!protectedCache.Contains(protectedPasswordKey) && !protectedCache.Contains("ManagedService archive fixture password"), "Local secret references leaked into the server cache.");
             checks.Add("managed-scm-local-secret-binding-aes-restore-remote-command-lost-reply-and-restart-no-replay");
-            await Stop(); server.Online = false;
+            await Stop();
+            if (Environment.GetEnvironmentVariable("SPBACKUP_MANAGED_SQL_ROOT") is { } sqlRoot)
+            {
+                await VerifyManagedDatabases(server, profile, executable, directory, sqlRoot, account, serviceSid,
+                    postgres, pgJob, protectedPasswordKey, checks, Stop);
+                completedCount += 2;
+            }
+            server.Online = false;
             credentials.Save(key + "-new", "agent", server.Token); await credentials.ExportForServiceAsync(key + "-new");
             await new AgentSettingsStore(Path.Combine(directory, "agent.json")).SaveAsync(settings with { CredentialKey = key + "-new" });
             await ServerMonitoringDispatcher.SaveSettingsAsync(directory, connection with { CredentialKey = key + "-new" });

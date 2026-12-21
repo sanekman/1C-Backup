@@ -78,6 +78,8 @@ def checks_for(path):
         return {"full"}
     if path.startswith(("tests/postgresql/", "tools/windows_postgresql/", "tests/WindowsPostgreSql")):
         return {"postgres"}
+    if path.startswith("tests/WindowsAgentServiceSmoke/") and name in {"ManagedVerification.cs", "ManagedDatabases.cs", "Program.cs"}:
+        return {"service"}
     if path.startswith(("tools/windows_sql/", "tests/WindowsSql")):
         return {"sql"}
     if path.startswith("tests/ftp/"):
