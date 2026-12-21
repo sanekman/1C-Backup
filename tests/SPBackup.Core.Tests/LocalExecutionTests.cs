@@ -105,7 +105,7 @@ public sealed class LocalExecutionTests : IDisposable
         Assert.Equal(temporary, Path.GetDirectoryName(result.WorkDirectory));
         Assert.Equal(2, storage.Paths.Count);
         Assert.Single(storage.Paths.Distinct());
-        Assert.StartsWith(result.WorkDirectory + Path.DirectorySeparatorChar, storage.Paths[0]);
+        Assert.StartsWith(result.WorkDirectory + Path.DirectorySeparatorChar, storage.Paths.First());
         Assert.False(Directory.Exists(result.WorkDirectory));
         Assert.False(Directory.Exists(Path.Combine(root, "work")));
         Assert.Equal("unrelated file", await File.ReadAllTextAsync(marker));
@@ -169,9 +169,9 @@ public sealed class LocalExecutionTests : IDisposable
     private sealed class TrackingStorage : IBackupStorage
     {
         private readonly FileBackupStorage files = new();
-        public List<string> Paths { get; } = [];
+        public System.Collections.Concurrent.ConcurrentQueue<string> Paths { get; } = new();
         public Task<StoredBackup> StoreAsync(string path, BackupJob job, CancellationToken token)
-        { Paths.Add(path); return files.StoreAsync(path, job, token); }
+        { Paths.Enqueue(path); return files.StoreAsync(path, job, token); }
         public Task VerifyAsync(StoredBackup backup, BackupJob job, CancellationToken token) => files.VerifyAsync(backup, job, token);
         public Task DeleteAsync(StoredBackup backup, BackupJob job, CancellationToken token) => files.DeleteAsync(backup, job, token);
     }
