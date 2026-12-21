@@ -17,7 +17,154 @@ public sealed class MultipleDestinationsTests : IDisposable
     public MultipleDestinationsTests() => Directory.CreateDirectory(root);
 
     private LocalBackupRunner Runner(IBackupExecutor executor, IBackupStorage storage, Action<BackupProgressSnapshot>? progress = null) =>
-        new(executor, new BackupCompletion(storage, Catalog, new Passwords()), History, Path.Combine(root, "work"), progress: progress);
+        new(executor, new BackupCompletion(storage, Catalog, new Passwords()), History, Path.Combine(root, "work"), progress: progress) { TrackDelivery = true };
+
+    private sealed class Jobs(params BackupJob[] jobs) : IBackupJobSource
+    {
+        public Task<IReadOnlyList<BackupJob>> LoadAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<BackupJob>>(jobs);
+    }
+
+    private AutomaticRedelivery Restart(Storage storage, params BackupJob[] jobs)
+    {
+        var history = History;
+        return new(new Jobs(jobs), history, new BackupRedelivery(storage, Catalog, history, new Passwords()),
+            Path.Combine(root, "work"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestartsAfterTotalFailureWithExactEncryptedArchiveAndNoNewDump(bool single)
+    {
+        var executor = new Executor();
+        var storage = new Storage { FailAll = true };
+        var job = Job with { ArchiveCopies = true, ArchivePasswordKey = "test-password",
+            AdditionalDestinations = single ? null : Job.AdditionalDestinations };
+        var failed = await Runner(executor, storage).RunAsync(job);
+        Assert.Equal(BackupRunStatus.Failed, failed.Status);
+        var path = Assert.Single(storage.Paths.Distinct());
+        var bytes = await File.ReadAllBytesAsync(path);
+        storage.FailAll = false;
+        var now = failed.FinishedUtc!.Value.AddMinutes(2);
+        Assert.NotNull(await Restart(storage, job).TryNextAsync(now, default));
+        var recovered = Assert.Single(await History.ReadAsync());
+        Assert.Equal(failed.Status, recovered.Status);
+        Assert.Equal(failed.Error, recovered.Error);
+        Assert.Equal(failed.RunId, recovered.RunId);
+        Assert.NotNull(recovered.Backup);
+        Assert.Null(recovered.PendingCleanup);
+        Assert.Null(recovered.PendingDelivery);
+        Assert.False(Directory.Exists(failed.WorkDirectory));
+        Assert.All(recovered.Destinations!, d => Assert.NotNull(d.RedeliveredUtc));
+        Assert.Null(await Restart(storage, job).TryNextAsync(now.AddHours(1), default));
+        var records = await Catalog.ReadAsync();
+        Assert.Equal(job.StorageJobs.Count, records.Count);
+        foreach (var record in records) Assert.Equal(bytes, await File.ReadAllBytesAsync(record.Backup.Location));
+        Assert.Equal(1, executor.Count);
+        Assert.Equal(2 * job.StorageJobs.Count, storage.Paths.Count);
+    }
+
+    private sealed class RetryClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            dueTime == TimeSpan.FromMinutes(1)
+                ? new Timer(callback, state, TimeSpan.FromMilliseconds(10), Timeout.InfiniteTimeSpan)
+                : base.CreateTimer(callback, state, dueTime, period);
+    }
+
+    [Fact]
+    public async Task RunningSchedulerDrainsDeliveryQueueWithoutSchedulingANewBackup()
+    {
+        var job = Job with { ScheduleKind = ScheduleKind.Manual };
+        var storage = new Storage { FailAll = true };
+        var executor = new Executor();
+        var run = await Runner(executor, storage).RunAsync(job);
+        storage.FailAll = false;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var dispatcher = new LocalBackupDispatcher(new Jobs(job), Path.Combine(root, "startup.json"),
+            (_, _) => throw new InvalidOperationException("No scheduled dump expected"));
+        var clock = new RetryClock(run.FinishedUtc!.Value.AddMinutes(2));
+        var loop = dispatcher.RunScheduleAsync(_ => Task.CompletedTask, stop.Token, timeProvider: clock,
+            redeliveryRunner: Runner(executor, storage), deliveryWarning: _ => stop.Cancel());
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loop);
+        Assert.Equal(1, executor.Count);
+        Assert.Equal(2, (await Catalog.ReadAsync()).Count);
+        Assert.False(Directory.Exists(run.WorkDirectory));
+    }
+
+    [Fact]
+    public async Task PartialDeliveryWaitsBetweenFailuresAndOnlyRetriesMissingStorage()
+    {
+        var job = Job;
+        var storage = new Storage { FailedDirectory = job.DestinationDirectory };
+        var partial = await Runner(new Executor(), storage).RunAsync(job);
+        var good = Assert.Single(await Catalog.ReadAsync());
+        var now = partial.FinishedUtc!.Value;
+        Assert.Null(await Restart(storage, job).TryNextAsync(now, default));
+        Assert.NotNull(await Restart(storage, job).TryNextAsync(now.AddMinutes(2), default));
+        var failed = Assert.Single(await History.ReadAsync()).Destinations![0];
+        Assert.Contains("unavailable", failed.RetryError);
+        storage.FailedDirectory = null;
+        Assert.Null(await Restart(storage, job).TryNextAsync(failed.LastRetryUtc!.Value.AddMinutes(4), default));
+        Assert.Equal(3, storage.Paths.Count);
+        Assert.NotNull(await Restart(storage, job).TryNextAsync(failed.LastRetryUtc.Value.AddMinutes(5), default));
+        Assert.Equal(4, storage.Paths.Count);
+        Assert.Contains(good, await Catalog.ReadAsync());
+        Assert.Single(Directory.GetFiles(job.AdditionalDestinations![0].DestinationDirectory));
+        Assert.False(Directory.Exists(partial.WorkDirectory));
+    }
+
+    [Fact]
+    public async Task DoesNotSendChangedBytesOrRouteToChangedOrDisabledJob()
+    {
+        var job = Job;
+        var storage = new Storage { FailAll = true };
+        var run = await Runner(new Executor(), storage).RunAsync(job);
+        var now = run.FinishedUtc!.Value.AddMinutes(2);
+        storage.FailAll = false;
+        Assert.Null(await Restart(storage).TryNextAsync(now, default));
+        Assert.Null(await Restart(storage, job with { Enabled = false }).TryNextAsync(now, default));
+        Assert.Null(await Restart(storage, job with { Source = "other" }).TryNextAsync(now, default));
+        Assert.Null(await Restart(storage, job with { DestinationDirectory = Path.Combine(root, "new") }).TryNextAsync(now, default));
+        await History.SaveAsync(run with { Status = BackupRunStatus.Cancelled });
+        Assert.Null(await Restart(storage, job).TryNextAsync(now, default));
+        await History.SaveAsync(run);
+        var path = Assert.Single(storage.Paths.Distinct());
+        await File.WriteAllTextAsync(path, "changed backup");
+        Assert.NotNull(await Restart(storage, job).TryNextAsync(now, default));
+        Assert.All(Assert.Single(await History.ReadAsync()).Destinations!, item => Assert.Contains("SHA-256", item.RetryError));
+        Assert.Equal(2, storage.Paths.Count);
+        Assert.Empty(await Catalog.ReadAsync());
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task UsesReceiptAfterCrashBeforeRegistrationAndResumesRemainingDelivery()
+    {
+        var job = Job;
+        var storage = new Storage { FailAll = true };
+        var run = await Runner(new Executor(), storage).RunAsync(job);
+        await History.SaveAsync(run with { Status = BackupRunStatus.Running, FinishedUtc = null });
+        var work = Path.Combine(root, "work");
+        await History.RecoverInterruptedDeliveriesAsync([job], work, Catalog, storage);
+        var interrupted = Assert.Single(await History.ReadAsync());
+        Assert.Equal(BackupRunStatus.Interrupted, interrupted.Status);
+        Assert.True(interrupted.CanRetryDelivery);
+        storage.FailAll = false;
+        var ready = interrupted.PendingDelivery!;
+        var first = job.StorageJobs[0];
+        var stored = await storage.StoreAsync(ready.Artifact.Location, first);
+        var receipt = BackupCatalog.CreateRecord(first, stored, ready.CompletedUtc);
+        await BackupDeliveryJournal.WriteAsync(Path.Combine(run.WorkDirectory, "archive"), run.RunId, first, 0, receipt);
+        await Restart(storage, job).TryNextAsync(interrupted.FinishedUtc!.Value.AddMinutes(2), default);
+        var recovered = Assert.Single(await History.ReadAsync());
+        Assert.Equal(receipt, recovered.Destinations![0].Record);
+        Assert.NotNull(recovered.Destinations[1].Record);
+        Assert.Equal(4, storage.Paths.Count);
+        Assert.False(Directory.Exists(run.WorkDirectory));
+    }
 
     [Theory]
     [InlineData(false)]

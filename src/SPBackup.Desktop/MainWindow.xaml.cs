@@ -753,11 +753,10 @@ public partial class MainWindow : Window
         UpdateJobActionsLayout();
         UpdateRunGuidance();
         var retryAllowed = RunHistory.SelectedItem is BackupRun
-            { Status: BackupRunStatus.PartiallySucceeded, Destinations: { } destinations } partialRun
-            && destinations.Any(d => d.Record is null) && destinations.Any(d => d.Record is not null)
+            { CanRetryDelivery: true } partialRun
             && jobs.Any(j => j.Id == partialRun.JobId && (partialRun.Configuration is null
                 ? agentSettings?.Mode == AgentMode.Standalone
-                : agentSettings?.Mode == AgentMode.Managed && j.ManagedSecrets is { WebDav: true } or { RemoteFolders: true }
+                : agentSettings?.Mode == AgentMode.Managed
                     && partialRun.Configuration.Revision == managedRevision && ManagedJobBindings.Ready(j)
                     && partialRun.Configuration.ConnectionId == new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings).ConnectionId
                     && partialRun.Configuration.JobScope == ManagedJobBindings.Scope(j)));
@@ -1356,7 +1355,7 @@ public partial class MainWindow : Window
                     var failures = results.Where(r => r.Error is not null).ToArray();
                     if (failures.Length != 0) Status.Text = "Ошибки запуска: " + string.Join("; ", failures.Select(r => r.Error!.Message));
                     UpdateSchedulePreview();
-                }).Task, schedulerCancellation.Token));
+                }).Task, schedulerCancellation.Token, redeliveryRunner: runner));
             await schedulingTask;
         }
         catch (OperationCanceledException) when (schedulerCancellation.IsCancellationRequested)

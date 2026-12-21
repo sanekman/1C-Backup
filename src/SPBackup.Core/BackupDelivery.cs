@@ -55,5 +55,6 @@ internal sealed record PreparedBackup(string Path, string? OwnedDirectory) : IDi
 {
     internal FileBackupSnapshot? FileSnapshot { get; init; }
     internal int? FileCount { get; init; }
-    public void Dispose() { if (OwnedDirectory is not null) Directory.Delete(OwnedDirectory, recursive: true); }
+    internal bool Retain { get; set; }
+    public void Dispose() { if (!Retain && OwnedDirectory is not null) Directory.Delete(OwnedDirectory, recursive: true); }
 }

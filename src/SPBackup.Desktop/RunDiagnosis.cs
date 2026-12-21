@@ -4,7 +4,7 @@ namespace SPBackup.Desktop;
 
 internal static class RunDiagnosis
 {
-    internal static bool Recovered(BackupRun run) => run.Status == BackupRunStatus.PartiallySucceeded
+    internal static bool Recovered(BackupRun run) => run.Status is (BackupRunStatus.PartiallySucceeded or BackupRunStatus.Failed or BackupRunStatus.Interrupted)
         && run.Destinations is { Count: > 0 } targets && targets.All(t => t.Record is not null)
         && targets.Any(t => t.RedeliveredUtc.HasValue);
 
@@ -40,6 +40,8 @@ internal static class RunDiagnosis
                 advice.Add(prefix + message);
             }
         }
+        if (run.CanRetryDelivery && run.Status != BackupRunStatus.PartiallySucceeded)
+            advice.Add("Готовую копию можно отправить повторно из истории запусков. Проверьте доступ к хранилищам.");
         if (advice.Count == 0 && run.Status == BackupRunStatus.Failed)
             advice.Add("Новая копия не подтверждена. Проверьте источник и хранилища через «Проверить» и откройте журнал.");
         if (run.Status == BackupRunStatus.PartiallySucceeded)

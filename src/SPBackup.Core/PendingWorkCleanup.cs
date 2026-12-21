@@ -19,7 +19,7 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
         return new(files, sqlSource);
     }
 
-    private static bool IsSqlSource(string source, SqlServerBackupSettings sql) =>
+    internal static bool IsSqlSource(string source, SqlServerBackupSettings sql) =>
         string.Equals(Path.GetDirectoryName(source),
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(sql.AgentReadDirectory)), Comparison)
         && Path.GetExtension(source).Equals(".bak", StringComparison.OrdinalIgnoreCase);

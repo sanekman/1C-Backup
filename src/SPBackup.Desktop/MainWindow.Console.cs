@@ -148,7 +148,7 @@ public partial class MainWindow
             var count = targets.Count(target => target.Record is not null);
             var deliveryStatus = RunDiagnosis.Recovered(run) ? "Доставлено повторно" : run.StatusDescription;
             StorageResult.Text = $"{run.StartedUtc.ToLocalTime():dd.MM HH:mm} · {deliveryStatus} · Подтверждено {count} из {targets.Count}";
-            StorageResult.Tag = run.Status == BackupRunStatus.Failed ? StatusTone.Error
+            StorageResult.Tag = run.Status == BackupRunStatus.Failed && !RunDiagnosis.Recovered(run) ? StatusTone.Error
                 : NeedsAttention(run) || count != targets.Count ? StatusTone.Warning : StatusTone.Neutral;
             StorageResult.Visibility = Visibility.Visible;
             var deliveries = targets.Select(StorageDelivery.From).ToArray();

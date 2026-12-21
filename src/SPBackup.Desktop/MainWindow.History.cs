@@ -49,6 +49,8 @@ public partial class MainWindow
             BackupRunStatus.Running => "Запуск ещё не имеет результата. Нажмите «Обновить» или дождитесь завершения.",
             _ => ""
         };
+        if (run?.CanRetryDelivery == true)
+            RunNextStep.Text = "Проверьте доступ к хранилищам. «Повторить доставку» отправит готовую копию только туда, где доставка не подтверждена.";
         if (run is not null && RunDiagnosis.Recovered(run)) RunNextStep.Text = RunDiagnosis.Explain(run);
         if (run is not null && !available) RunNextStep.Text += " Задание сейчас недоступно; история сохранена.";
     }

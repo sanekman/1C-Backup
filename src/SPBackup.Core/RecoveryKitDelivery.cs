@@ -80,7 +80,7 @@ internal sealed class RecoveryKitDelivery(string directory, IFtpCredentialStore 
             Directory.CreateDirectory(temp);
             FileBackupRestorer.RejectAncestorReparse(temp);
             PrivateBackupDirectory.Create(work);
-            var archive = await runner.TryPrepareRecoveryKitAsync(() => PrepareAsync(connection, offer, work, lifetime.Token), lifetime.Token);
+            var archive = await runner.TryWhenIdleAsync(() => PrepareAsync(connection, offer, work, lifetime.Token), lifetime.Token);
             if (archive is null) return;
             await using var stream = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read, 8192, FileOptions.Asynchronous);
             if (stream.Length > offer.MaximumBytes) throw new InvalidDataException("Комплект превышает допустимый размер.");

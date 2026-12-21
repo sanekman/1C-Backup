@@ -38,14 +38,23 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
     public async Task<string> RetryAsync(Guid runId, BackupJob job, string workRoot, CancellationToken token)
     {
         var run = (await history.ReadAsync(token)).SingleOrDefault(r => r.RunId == runId);
-        if (run is not { Status: BackupRunStatus.PartiallySucceeded, Destinations: { } deliveries }
-            || run.Configuration != job.ExecutionConfiguration
-            || run.Configuration != null && (job.ManagedSecrets is not ({ WebDav: true } or { RemoteFolders: true }) || run.Configuration.JobScope != ManagedJobBindings.Scope(job))
-            || !ManagedJobBindings.Ready(job) || run.JobId != job.Id || job.Validate().Count != 0)
-            throw new InvalidOperationException("Для повтора нужно действующее задание той же ревизии с частичной доставкой.");
+        if (run is not { Destinations: { } deliveries } || run.JobId != job.Id ||
+            run.Configuration != job.ExecutionConfiguration ||
+            run.Configuration != null && run.Configuration.JobScope != ManagedJobBindings.Scope(job) ||
+            !ManagedJobBindings.Ready(job) || job.Validate().Count != 0)
+            throw new InvalidOperationException("Для повтора нужно действующее задание той же ревизии.");
         var targets = job.StorageJobs;
-        if (targets.Count != deliveries.Count)
-            throw new InvalidOperationException("Список хранилищ изменился. Создайте новую копию.");
+        if (targets.Count != deliveries.Count || run.PendingDelivery is { } ready && !ready.Matches(run, job, workRoot))
+            throw new InvalidOperationException("Источник или хранилища изменились. Создайте новую копию.");
+        var results = deliveries.ToArray();
+        var pending = Enumerable.Range(0, results.Length).Where(i => results[i].Record is null).ToArray();
+        if (pending.Length == 0) return "Все назначения уже подтверждены.";
+        if (!run.CanRetryDelivery)
+            throw new InvalidOperationException("Нет готовой копии для повторной доставки.");
+        foreach (var i in pending)
+            if (!Matches(results[i], targets[i]))
+                throw new InvalidOperationException($"Назначение №{i+1} или источник изменились либо не подтверждены. Создайте новую копию.");
+
         var records = await catalog.ReadAsync(token);
         var current = LatestBackupAudit.CurrentPoints(job, records).ToDictionary(r => r.Id);
         using var dav = job.Kind == DatabaseKind.WebDav ? await WebDavClient.OpenAsync(job, token) : null;
@@ -53,21 +62,42 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
             .Where(r => current.TryGetValue(r.Id, out var saved) && saved == r &&
                 (dav is null || r.Backup.FileSnapshot?.SourceIdentity == dav.SourceIdentity) &&
                 r.Backup.ArchivePasswordKey == job.ArchivePasswordKey).ToArray();
-        if (sources.Length == 0)
-            throw new InvalidOperationException("В каталоге нет исходной копии этого запуска с текущими настройками.");
-        var results = deliveries.ToArray();
-        var pending = Enumerable.Range(0, results.Length).Where(i => results[i].Record is null).ToArray();
-        if (pending.Length == 0) return "Все назначения уже подтверждены.";
-        foreach (var i in pending)
-            if (!Matches(results[i], targets[i]))
-                throw new InvalidOperationException($"Назначение №{i+1} или источник изменились либо не подтверждены. Создайте новую копию.");
+        var staged = run.PendingDelivery;
+        var backup = staged?.Artifact ?? sources.FirstOrDefault()?.Backup
+            ?? throw new InvalidOperationException("В каталоге нет исходной копии этого запуска с текущими настройками.");
+        var completedUtc = staged?.CompletedUtc ?? sources[0].CompletedUtc;
+        var snapshot = backup.FileSnapshot;
+        if (dav is not null && snapshot?.SourceIdentity != dav.SourceIdentity)
+            throw new InvalidOperationException("Источник WebDAV изменился.");
+
+        bool SamePoint(BackupRecord record) => record.JobId == job.Id &&
+            (snapshot is null ? record.CompletedUtc == completedUtc : record.Backup.FileSnapshot == snapshot) &&
+            record.Backup.Length == backup.Length &&
+            string.Equals(record.Backup.Sha256, backup.Sha256, StringComparison.OrdinalIgnoreCase) &&
+            record.Backup.ArchivePasswordKey == backup.ArchivePasswordKey;
 
         var work = Path.Combine(Path.GetFullPath(workRoot), "retry-" + Guid.NewGuid().ToString("N"));
-        PrivateBackupDirectory.Create(work);
+        FileStream? lease = null;
+        Task<string>? sourcePath = null;
+        async Task<string> OpenSourceAsync()
+        {
+            var matching = sources.Where(SamePoint).ToArray();
+            if (staged is not null)
+            {
+                try
+                {
+                    lease = await staged.OpenVerifiedAsync(run, job, token);
+                    return backup.Location;
+                }
+                catch (Exception error) when (matching.Length > 0 &&
+                    error is IOException or InvalidDataException or UnauthorizedAccessException) { }
+            }
+            PrivateBackupDirectory.Create(work);
+            return await ExportAsync(matching, job, work, token);
+        }
+
         try
         {
-            var (source, path) = await ExportAsync(sources, job, work, token);
-            var snapshot = source.Backup.FileSnapshot;
             var errors = new List<string>();
             foreach (var i in pending)
             {
@@ -77,11 +107,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 try
                 {
                     var identity = StorageAddress.Identity(target);
-                    var existing = records.FirstOrDefault(r => r.JobId == job.Id && r.StorageIdentity == identity &&
-                        (snapshot is null ? r.CompletedUtc == source.CompletedUtc :
-                            r.Backup.FileSnapshot?.SnapshotId == snapshot.SnapshotId) &&
-                        r.Backup.Length == source.Backup.Length && r.Backup.Sha256 == source.Backup.Sha256 &&
-                        r.Backup.ArchivePasswordKey == source.Backup.ArchivePasswordKey);
+                    var existing = records.FirstOrDefault(r => r.StorageIdentity == identity && SamePoint(r));
                     await storage.PrepareAsync(target, token);
                     await new FileBackupChainRepair(storage, catalog, passwords)
                         .EnsureAsync(job, target, snapshot, workRoot, token, repairMissingFiles: true);
@@ -89,13 +115,23 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                         receipt = existing;
                     else
                     {
-                        var stored = await storage.StoreAsync(path, target, token);
-                        if (stored.Length != source.Backup.Length || !string.Equals(stored.Sha256, source.Backup.Sha256, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException("Размер или SHA-256 доставленной копии не совпадает.");
-                        var replacement = BackupCatalog.CreateRecord(target, stored with { FileSnapshot = snapshot,
-                            FileCount = source.Backup.FileCount, ArchivePasswordKey = source.Backup.ArchivePasswordKey },
-                            source.CompletedUtc);
-                        receipt = await catalog.RegisterAsync(target, replacement, CancellationToken.None, existing);
+                        var saved = staged is null ? null :
+                            await BackupDeliveryJournal.ReadReceiptAsync(run, target, i, token);
+                        if (saved is not null && saved != existing && await VerifyExistingAsync(storage, saved, target, token))
+                            receipt = await catalog.RegisterAsync(target, saved, CancellationToken.None, existing);
+                        else
+                        {
+                            var path = await (sourcePath ??= OpenSourceAsync());
+                            if (staged is not null) BackupDeliveryJournal.Prepare(run.WorkDirectory, runId);
+                            var stored = await storage.StoreAsync(path, target, token);
+                            if (stored.Length != backup.Length || !string.Equals(stored.Sha256, backup.Sha256, StringComparison.OrdinalIgnoreCase))
+                                throw new InvalidDataException("Размер или SHA-256 доставленной копии не совпадает.");
+                            var replacement = BackupCatalog.CreateRecord(target, stored with { FileSnapshot = snapshot,
+                                FileCount = backup.FileCount, ArchivePasswordKey = backup.ArchivePasswordKey }, completedUtc);
+                            if (staged is not null)
+                                await BackupDeliveryJournal.WriteAsync(Path.Combine(run.WorkDirectory, "archive"), runId, target, i, replacement);
+                            receipt = await catalog.RegisterAsync(target, replacement, CancellationToken.None, existing);
+                        }
                     }
                     await new BackupPointVerifier(storage, catalog).VerifyAsync(receipt, job, token);
                 }
@@ -112,6 +148,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 // Preserve original status, errors, time and run ID. Commit each verified destination before moving on.
                 await history.RecordRedeliveryAsync(runId, run.Configuration, i, deliveries[i], results[i]);
             }
+            lease?.Dispose();
             if (errors.Count == 0 && run.PendingCleanup is { } cleanup)
             {
                 if (await cleanup.RetryAsync(run with { Destinations = results }, job, workRoot, catalog, storage, token))
@@ -121,7 +158,11 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
             }
             return $"Повторная доставка: подтверждено {pending.Count(i => results[i].Record is not null)} из {pending.Length}. " + string.Join(" · ", errors);
         }
-        finally { Directory.Delete(work, recursive: true); }
+        finally
+        {
+            lease?.Dispose();
+            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
     }
 
     internal static async Task<bool> VerifyExistingAsync(IBackupStorage storage, BackupRecord record,
@@ -140,7 +181,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
         }
     }
 
-    private async Task<(BackupRecord, string)> ExportAsync(BackupRecord[] sources, BackupJob job, string work, CancellationToken token)
+    private async Task<string> ExportAsync(BackupRecord[] sources, BackupJob job, string work, CancellationToken token)
     {
         Exception? last = null;
         foreach (var source in sources)
@@ -157,7 +198,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 var password = await ArchivePasswords.ResolveAsync(backup.ArchivePasswordKey, passwords, token);
                 if (backup.FileSnapshot is { } snapshot && (await FileBackupZip.ReadManifestAsync(path, password, token)).GetSnapshot() != snapshot)
                     throw new InvalidDataException("Индекс архива не совпадает с каталогом.");
-                return (source, path);
+                return path;
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { last = ex; }
         }

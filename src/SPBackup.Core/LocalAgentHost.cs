@@ -196,7 +196,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
             }, lifetime.Token, pollInterval, reportWarning: error =>
             {
                 warnings.Set("Чтение расписания", error); return Task.CompletedTask;
-            });
+            }, redeliveryRunner: runner, deliveryWarning: error => warnings.Set("Повторная доставка", error));
         }
         var executionTask = ExecuteLoop();
         var monitoringTask = manual is null ? MonitorLoop() : Task.CompletedTask;

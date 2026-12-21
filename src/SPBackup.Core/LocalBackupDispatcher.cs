@@ -85,16 +85,51 @@ public sealed class LocalBackupDispatcher
 
     public async Task RunScheduleAsync(Func<IReadOnlyList<ScheduledExecution>, Task> report,
         CancellationToken cancellationToken = default, TimeSpan? pollInterval = null, TimeProvider? timeProvider = null,
-        Func<Exception?, Task>? reportWarning = null)
+        Func<Exception?, Task>? reportWarning = null, LocalBackupRunner? redeliveryRunner = null,
+        Action<Exception?>? deliveryWarning = null)
     {
         if (Interlocked.CompareExchange(ref scheduling, 1, 0) != 0)
             throw new InvalidOperationException("Планировщик уже запущен.");
         try
         {
-            // Retain this scheduler across stop/start so an already consumed slot is not replayed.
-            await scheduler.RunAsync(LoadScheduledJobsAsync, ExecuteAsync, report,
-                pollInterval, timeProvider, cancellationToken, reportWarning);
+            using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var retries = redeliveryRunner?.CreateRedelivery(store) is { } queue
+                ? RetryLoopAsync(redeliveryRunner, queue, timeProvider ?? TimeProvider.System, deliveryWarning, lifetime.Token)
+                : Task.CompletedTask;
+            try
+            {
+                // Retain this scheduler across stop/start so an already consumed slot is not replayed.
+                await scheduler.RunAsync(LoadScheduledJobsAsync, ExecuteAsync, report,
+                    pollInterval, timeProvider, cancellationToken, reportWarning);
+            }
+            finally
+            {
+                lifetime.Cancel();
+                try { await retries; }
+                catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            }
         }
         finally { Interlocked.Exchange(ref scheduling, 0); }
+    }
+
+    private async Task RetryLoopAsync(LocalBackupRunner runner, AutomaticRedelivery queue, TimeProvider clock,
+        Action<Exception?>? warning, CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
+        while (await timer.WaitForNextTickAsync(token))
+        {
+            if (!await executionGate.WaitAsync(0, token)) continue;
+            try
+            {
+                await runner.TryWhenIdleAsync(() => queue.TryNextAsync(clock.GetUtcNow(), token), token);
+                warning?.Invoke(null);
+            }
+            catch (Exception error) when (!token.IsCancellationRequested)
+            {
+                if (warning is null) DiagnosticLog.Current.Write(DiagnosticEvent.AgentWarning, DiagnosticLevel.Warning, error);
+                else warning(error);
+            }
+            finally { executionGate.Release(); }
+        }
     }
 }

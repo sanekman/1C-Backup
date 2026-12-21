@@ -11,6 +11,34 @@ internal static class BackupDeliveryJournal
     private static AgentJsonFile<Entry> FileFor(string directory, int index) =>
         new(Path.Combine(directory, index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json"));
 
+    internal static string Describe(BackupJob target) => new BackupDestination
+    {
+        StorageKind = target.StorageKind, DestinationDirectory = target.DestinationDirectory,
+        Ftp = target.Ftp, GoogleDrive = target.GoogleDrive, KeepLast = target.KeepLast
+    }.Description;
+
+    internal static async Task<BackupRecord?> ReadReceiptAsync(BackupRun run, BackupJob target,
+        int index, CancellationToken token) => (await ReadEntryAsync(run, target, index, token))?.Record;
+
+    private static async Task<Entry?> ReadEntryAsync(BackupRun run, BackupJob target,
+        int index, CancellationToken token)
+    {
+        var directory = DirectoryFor(run.WorkDirectory, run.RunId);
+        if (!Directory.Exists(directory)) return null;
+        FileBackupPaths.RejectReparse(directory);
+        var entry = await FileFor(directory, index).ReadBoundedAsync(64 * 1024, token);
+        if (entry is null) return null;
+        if (entry.RunId != run.RunId || entry.JobId != target.Id || entry.DestinationIndex != index
+            || entry.StorageIdentity != StorageAddress.Identity(target) ||
+            entry.Record is { } record && (record.StorageIdentity != entry.StorageIdentity ||
+                record.JobId != target.Id || record.Id == Guid.Empty))
+            throw new InvalidDataException("Квитанция доставки не соответствует запуску и хранилищу.");
+        if (entry.Record is { } receipt && run.PendingDelivery is { } ready &&
+            (receipt.CompletedUtc != ready.CompletedUtc || !ready.Contains(receipt.Backup)))
+            throw new InvalidDataException("Квитанция относится к другой копии.");
+        return entry;
+    }
+
     internal static void Prepare(string workDirectory, Guid runId)
     {
         // Like the work directory, receipts inherit access for the profile owner
@@ -40,6 +68,7 @@ internal static class BackupDeliveryJournal
         BackupCatalog catalog, IBackupStorage storage, CancellationToken token)
     {
         var expectedWorkDirectory = Path.GetFullPath(Path.Combine(job.TemporaryDirectory ?? workRoot, run.RunId.ToString("N")));
+        if (run.PendingDelivery is { } pending && !pending.Matches(run, job, workRoot)) return [];
         if (!string.Equals(expectedWorkDirectory, run.WorkDirectory, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             return [];
         var directory = DirectoryFor(run.WorkDirectory, run.RunId);
@@ -52,8 +81,7 @@ internal static class BackupDeliveryJournal
         for (var index = 0; index < targets.Count; index++)
         {
             var target = targets[index];
-            var description = new BackupDestination { StorageKind = target.StorageKind,
-                DestinationDirectory = target.DestinationDirectory, Ftp = target.Ftp, GoogleDrive = target.GoogleDrive, KeepLast = target.KeepLast }.Description;
+            var description = Describe(target);
             if (prior is not null)
             {
                 if (prior[index].Destination != description) return [];
@@ -62,10 +90,7 @@ internal static class BackupDeliveryJournal
             BackupRecord? record = null;
             try
             {
-                var entry = await FileFor(directory, index).ReadBoundedAsync(64 * 1024, token);
-                if (entry is not null && (entry.RunId != run.RunId || entry.JobId != job.Id
-                    || entry.DestinationIndex != index || entry.StorageIdentity != StorageAddress.Identity(target)))
-                    throw new InvalidDataException("Квитанция доставки не соответствует запуску и хранилищу.");
+                var entry = await ReadEntryAsync(run, target, index, token);
                 if (entry?.Record is null)
                 {
                     var candidate = entry?.ArchiveName is { Length: > 0 } name ? $" Ожидался архив {name}." : "";
@@ -73,9 +98,6 @@ internal static class BackupDeliveryJournal
                     continue;
                 }
                 record = entry.Record;
-                if (record.StorageIdentity != entry.StorageIdentity || record.JobId != job.Id || record.Id == Guid.Empty)
-                    throw new InvalidDataException("Копия в квитанции не соответствует заданию и хранилищу.");
-
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(15));
                 var verifier = new BackupCopyVerifier(storage);
@@ -97,6 +119,10 @@ internal static class BackupDeliveryJournal
             }
         }
 
+        if (run.PendingDelivery is not null && run.Destinations?.Count == results.Count)
+            for (var i = 0; i < results.Count; i++)
+                if (results[i].Record is null)
+                    results[i] = run.Destinations[i] with { Error = results[i].Error };
         return results;
     }
 }

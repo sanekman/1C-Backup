@@ -7,7 +7,19 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
 {
     private readonly SemaphoreSlim gate = new(1, 1);
 
-    internal async Task<string?> TryPrepareRecoveryKitAsync(Func<Task<string>> prepare, CancellationToken token)
+    internal bool TrackDelivery { get; init; } = OperatingSystem.IsWindows();
+
+    internal AutomaticRedelivery? CreateRedelivery(IBackupJobSource source)
+    {
+        if (!TrackDelivery) return null;
+        var passwords = completion.Passwords;
+        if (passwords is null && OperatingSystem.IsWindows()) passwords = new WindowsArchivePasswordStore();
+        if (passwords is null) return null;
+        var retry = new BackupRedelivery(completion.Storage, completion.Catalog, history, passwords);
+        return new AutomaticRedelivery(source, history, retry, workRoot);
+    }
+
+    internal async Task<T?> TryWhenIdleAsync<T>(Func<Task<T>> prepare, CancellationToken token) where T : class?
     {
         if (!await gate.WaitAsync(0, token)) return null;
         try { return await prepare(); }
@@ -80,12 +92,27 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 }
                 issueStage = "Storage";
                 run = run with { PendingCleanup = PendingWorkCleanup.Capture(job, work, dump) };
-                await history.SaveAsync(run, cancellationToken);
                 BackupDeliveryJournal.Prepare(work, id);
+                var completedUtc = (timeProvider ?? TimeProvider.System).GetUtcNow();
+                async Task<PendingDelivery> TrackAsync(PreparedBackup prepared)
+                {
+                    var pending = await PendingDelivery.CaptureAsync(job, prepared, completedUtc, cancellationToken);
+                    var tracked = run with
+                    {
+                        PendingDelivery = pending,
+                        Destinations = job.StorageJobs.Select(t => new DestinationResult(
+                            BackupDeliveryJournal.Describe(t), null, "Доставка не подтверждена.")
+                            { RetryIdentity = BackupRedelivery.Identity(t) }).ToArray()
+                    };
+                    await history.SaveAsync(tracked, cancellationToken);
+                    run = tracked;
+                    return pending;
+                }
+                if (!TrackDelivery) await history.SaveAsync(run, cancellationToken);
                 if (job.AdditionalDestinations?.Count > 0)
                 {
                     var completed = await completion.CompleteManyAsync(job, dump, Path.Combine(work, "archive"),
-                        (timeProvider ?? TimeProvider.System).GetUtcNow(), cancellationToken, runId: id);
+                        completedUtc, cancellationToken, id, TrackDelivery ? TrackAsync : null);
                     var copies = completed.Destinations.Where(result => result.Record is not null).ToArray();
                     var failures = completed.Destinations.Where(result => result.Error is not null).ToArray();
                     warnings.AddRange(completed.Destinations.SelectMany(result => (result.Warnings ?? [])
@@ -102,11 +129,12 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 else
                 {
                     var completed = await completion.CompleteAsync(job, dump, Path.Combine(work, "archive"),
-                        (timeProvider ?? TimeProvider.System).GetUtcNow(), cancellationToken, runId: id);
+                        completedUtc, cancellationToken, id, TrackDelivery ? TrackAsync : null);
                     warnings.AddRange(completed.Retention.Failures.Select(f => "Очистка: " + f.Error.Message));
                     warnings.AddRange(completed.Retention.Warnings);
-                    run = run with { Status = BackupRunStatus.Succeeded, Backup = completed.Record.Backup };
+                    run = run with { Status = BackupRunStatus.Succeeded, Backup = completed.Record.Backup, Destinations = null };
                 }
+                if (run.Status == BackupRunStatus.Succeeded) run = run with { PendingDelivery = null };
                 if (fileManifest is not null && run.Backup is not null)
                 {
                     try { await fileSnapshots.SaveAsync(job.Id, fileManifest, CancellationToken.None); }

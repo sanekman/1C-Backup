@@ -11,6 +11,14 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
     [System.Text.Json.Serialization.JsonInclude]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     internal PendingWorkCleanup? PendingCleanup { get; init; }
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    internal PendingDelivery? PendingDelivery { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CanRetryDelivery => (Status == BackupRunStatus.PartiallySucceeded ||
+        PendingDelivery is not null && Status is BackupRunStatus.Failed or BackupRunStatus.Interrupted)
+        && Destinations is { Count: > 0 } targets && targets.Any(t => t.Record is null)
+        && (PendingDelivery is not null || targets.Any(t => t.Record is not null));
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public BackupConfigurationStamp? Configuration { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -100,7 +108,7 @@ public sealed class BackupRunHistory(string path)
                 throw new InvalidOperationException("Запуск изменился. Обновите историю перед повтором.");
             var amended = deliveries.ToArray();
             amended[index] = result;
-            runs[position] = runs[position] with { Destinations = amended };
+            runs[position] = runs[position] with { Destinations = amended, Backup = runs[position].Backup ?? result.Record?.Backup };
             await file.WriteAsync(runs, CancellationToken.None);
         }
         finally { gate.Release(); }
@@ -114,7 +122,7 @@ public sealed class BackupRunHistory(string path)
             var runs = await ReadCoreAsync(CancellationToken.None);
             var index = runs.FindIndex(run => run.RunId == runId);
             if (index < 0) return;
-            runs[index] = runs[index] with { PendingCleanup = null };
+            runs[index] = runs[index] with { PendingCleanup = null, PendingDelivery = null };
             await file.WriteAsync(runs, CancellationToken.None);
         }
         finally { gate.Release(); }
@@ -216,10 +224,10 @@ public sealed class BackupRunHistory(string path)
                 for (var index = 0; index < runs.Count; index++)
                 {
                     var run = runs[index];
-                    if (run.PendingCleanup is null || run.Status is not (BackupRunStatus.Interrupted or BackupRunStatus.PartiallySucceeded or BackupRunStatus.Succeeded)
+                    if (run.PendingCleanup is null || run.Status is not (BackupRunStatus.Interrupted or BackupRunStatus.PartiallySucceeded or BackupRunStatus.Succeeded or BackupRunStatus.Failed)
                         || run.Destinations?.Any(d => d.Record is null) == true) continue;
                     if (!await cleanup(run, cancellationToken)) continue;
-                    runs[index] = run with { PendingCleanup = null };
+                    runs[index] = run with { PendingCleanup = null, PendingDelivery = null };
                     cleaned = true;
                 }
                 if (cleaned) await file.WriteAsync(runs, cancellationToken);
