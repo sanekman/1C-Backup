@@ -35,7 +35,7 @@ public sealed class RemoteGatewayBackupStorage(RemoteStorageClient client) : IBa
     public async Task<StoredBackup> StoreAsync(string completedBackupPath, BackupJob job, CancellationToken cancellationToken = default)
     {
         BackupProgressContext.Report(BackupStage.ConnectingStorage);
-        var id = Guid.NewGuid();
+        var id = job.Delivery?.ObjectId ?? Guid.NewGuid();
         var result = await client.PutAsync(job.Id, id, completedBackupPath, cancellationToken,
             BackupProgressContext.Bytes(BackupStage.CopyingToStorage, new FileInfo(completedBackupPath).Length));
         return new($"onec-remote://{job.RemoteGateway!.GatewayId:N}/{job.Id:N}/{id:N}", result.Length, result.Sha256)

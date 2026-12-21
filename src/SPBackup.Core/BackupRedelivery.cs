@@ -123,7 +123,9 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                         {
                             var path = await (sourcePath ??= OpenSourceAsync());
                             if (staged is not null) BackupDeliveryJournal.Prepare(run.WorkDirectory, runId);
-                            var stored = await storage.StoreAsync(path, target, token);
+                            var upload = DeliveryOperation.Bind(target, staged is null ? null : runId, i,
+                                Path.Combine(run.WorkDirectory, "archive"), retry: true);
+                            var stored = await storage.StoreAsync(path, upload, token);
                             if (stored.Length != backup.Length || !string.Equals(stored.Sha256, backup.Sha256, StringComparison.OrdinalIgnoreCase))
                                 throw new InvalidDataException("Размер или SHA-256 доставленной копии не совпадает.");
                             var replacement = BackupCatalog.CreateRecord(target, stored with { FileSnapshot = snapshot,

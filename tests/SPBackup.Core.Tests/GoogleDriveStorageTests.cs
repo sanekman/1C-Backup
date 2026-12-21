@@ -22,7 +22,9 @@ public sealed class GoogleDriveStorageTests : IDisposable
         public string Folder = "Folder_A", Owner = "", Id = "File_1";
         public byte[] Bytes = [];
         public bool Deleted, Complete, Corrupt, FailUpload, Foreign;
-        public int Chunks, TokenRequests;
+        public int Chunks, TokenRequests, Creates;
+        public string? Operation;
+        public bool LoseReply;
         public string SessionHost = "www.googleapis.com";
         public string? SessionFile;
         public CancellationTokenSource? CancelUpload;
@@ -59,25 +61,61 @@ public sealed class GoogleDriveStorageTests : IDisposable
                 var response = new HttpResponseMessage((HttpStatusCode)308);
                 response.Headers.TryAddWithoutValidation("Range", "bytes=0-" + (Bytes.Length - 1)); return response;
             }
+            if (path.EndsWith("/generateIds")) return Json(new { ids = new[] { Id } });
             if (request.Method == HttpMethod.Post)
             {
                 using var data = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
                 var r = data.RootElement;
+                Creates++;
+                if (r.TryGetProperty("id", out var assigned))
+                {
+                    Assert.Equal(Id, assigned.GetString());
+                    Operation = r.GetProperty("appProperties").GetProperty("onecOperation").GetString();
+                }
                 Folder = r.GetProperty("parents")[0].GetString()!;
                 Owner = r.GetProperty("appProperties").GetProperty("onecJob").GetString()!;
                 return Json(new { id = Id });
             }
             if (request.Method == HttpMethod.Patch)
-            { Complete = true; return Json(new { id = Id }); }
+            { Complete = true; if (LoseReply) throw new IOException("lost"); return Json(new { id = Id }); }
             if (request.Method == HttpMethod.Delete)
             { Deleted = true; return new(HttpStatusCode.NoContent); }
             if (path.EndsWith("/Folder_A"))
                 return Json(new { id = Folder, mimeType = "application/vnd.google-apps.folder", trashed = false, capabilities = new { canAddChildren = true } });
             if (uri.Query.Contains("alt=media"))
                 return new(HttpStatusCode.OK) { Content = new ByteArrayContent(Corrupt ? Bytes.Select(b => (byte)(b ^ 1)).ToArray() : Bytes) };
-            return Json(new { id = Id, trashed = false, parents = new[] { Foreign ? "ForeignFolder" : Folder }, appProperties = new { onecJob = Owner } });
+            return Json(new { id = Id, trashed = false, parents = new[] { Foreign ? "ForeignFolder" : Folder }, size = Bytes.Length.ToString(), appProperties = new { onecJob = Owner, onecOperation = Operation, onecState = Complete ? "complete" : "pending" } });
         }
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReservedIdSurvivesLostReplyOrEmptyUpload(bool lost)
+    {
+        using var drive = new Drive { LoseReply = lost, FailUpload = !lost };
+        using var http = new HttpClient(drive);
+        var storage = new GoogleDriveBackupStorage(new(http, Credentials));
+        var run = Guid.NewGuid();
+        var work = Path.Combine(directory, run.ToString("N"));
+        BackupDeliveryJournal.Prepare(work, run);
+        var job = Job with { Delivery = new(run, 0, work, false) };
+        var file = Path.Combine(directory, "copy.zip");
+        await File.WriteAllBytesAsync(file, [1, 2, 3]);
+        await Assert.ThrowsAsync<IOException>(() => storage.StoreAsync(file, job));
+        drive.LoseReply = drive.FailUpload = false;
+        job = job with { Delivery = new(run, 0, work, true) };
+        var retry = new GoogleDriveBackupStorage(new(http, Credentials));
+        var stored = await retry.StoreAsync(file, job);
+        Assert.Equal("gdrive:Folder_A/File_1", stored.Location);
+        Assert.Equal(1, drive.Creates);
+        Assert.Equal(lost ? 1 : 2, drive.Chunks);
+        Assert.False(drive.Deleted);
+        drive.Corrupt = true;
+        await Assert.ThrowsAsync<InvalidDataException>(() => retry.StoreAsync(file, job));
+        Assert.Equal(1, drive.Creates);
+        BackupDeliveryJournal.Remove(work, run, 1);
+    }
+
     [Fact]
     public async Task LargeCopyUploadsInPartsReadsBackAndExportsExactBytes()
     {

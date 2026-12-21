@@ -91,7 +91,11 @@ public sealed class RemoteGatewayTests : IAsyncLifetime
             ArchiveCopies = true, ArchivePasswordKey = "fixture" };
         Assert.Empty(job.Validate()); Assert.NotEmpty((job with { ArchivePasswordKey = null }).Validate());
         var storage = new RemoteGatewayBackupStorage(new RemoteStorageClient(pairing, true));
+        var run = Guid.NewGuid();
+        job = job with { Delivery = new(run, 0, directory, false) };
         await storage.PrepareAsync(job); var stored = await storage.StoreAsync(source, job); await storage.VerifyAsync(stored, job);
+        var repeated = await storage.StoreAsync(source, job with { Delivery = new(run, 0, directory, true) });
+        Assert.Equal(stored, repeated);
         await Assert.ThrowsAsync<InvalidDataException>(() => storage.DeleteAsync(stored, job with { Id = Guid.NewGuid() }));
         await Assert.ThrowsAsync<InvalidDataException>(() => storage.VerifyAsync(stored, job with { RemoteGateway = settings with { GatewayId = Guid.NewGuid() } }));
         using var copy = new MemoryStream(); await storage.CopyToAsync(stored, job, copy); Assert.Equal(await File.ReadAllBytesAsync(source), copy.ToArray());

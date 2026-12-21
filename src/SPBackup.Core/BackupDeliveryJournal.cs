@@ -1,5 +1,17 @@
 namespace SPBackup.Core;
 
+// Assigned only to the final upload, never inherited by chain repair or persisted job settings.
+internal sealed record DeliveryOperation(Guid RunId, int Index, string Work, bool Retry)
+{
+    internal Guid ObjectId => new(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.ASCII.GetBytes(FormattableString.Invariant($"{RunId:N}/{Index}"))).AsSpan(0, 16));
+
+    internal static BackupJob Bind(BackupJob target, Guid? id, int index, string staging, bool retry = false) =>
+        id is { } runId && target.StorageKind is (StorageKind.GoogleDrive or StorageKind.RemoteGateway or StorageKind.WebDav)
+            ? target with { Delivery = new(runId, index, Path.GetDirectoryName(Path.GetFullPath(staging))!, retry) }
+            : target;
+}
+
 /// <summary>Persists an exact receipt before catalog registration so recovery can repeat registration safely.</summary>
 internal static class BackupDeliveryJournal
 {
@@ -54,13 +66,26 @@ internal static class BackupDeliveryJournal
         return FileFor(directory, index).WriteAsync(new(id, target.Id, index, StorageAddress.Identity(target), receipt, archiveName), CancellationToken.None);
     }
 
+    internal static AgentJsonFile<DriveReservation> DriveFile(DeliveryOperation operation)
+    {
+        var directory = DirectoryFor(operation.Work, operation.RunId);
+        FileBackupPaths.RejectReparse(directory);
+        return new(Path.Combine(directory, DriveName(operation.Index)));
+    }
+
+    internal sealed record DriveReservation(Guid Operation, string Folder, string Id);
+    private static string DriveName(int index) => FormattableString.Invariant($"drive-{index}.json");
+
     internal static void Remove(string workDirectory, Guid runId, int destinationCount)
     {
         var path = DirectoryFor(workDirectory, runId);
         if (!Directory.Exists(path)) return;
         FileBackupPaths.RejectReparse(path);
         for (var index = 0; index < destinationCount; index++)
+        {
             File.Delete(Path.Combine(path, index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json"));
+            File.Delete(Path.Combine(path, DriveName(index)));
+        }
         Directory.Delete(path);
     }
 

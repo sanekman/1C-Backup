@@ -230,7 +230,8 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
             var pending = track is null ? null : await track(prepared);
             prepared.Retain = pending is not null;
             await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, job, 0, null, Path.GetFileName(prepared.Path));
-            var stored = (await storage.StoreAsync(prepared.Path, job, cancellationToken)) with
+            var stored = (await storage.StoreAsync(prepared.Path,
+                DeliveryOperation.Bind(job, pending is null ? null : runId, 0, stagingDirectory), cancellationToken)) with
             { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, FileCount = prepared.FileCount };
             if (pending?.Contains(stored) == false)
                 throw new InvalidDataException("Доставленная копия отличается от подготовленной.");
@@ -303,7 +304,8 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
                     var repaired = await new FileBackupChainRepair(storage, catalog, passwords).EnsureAsync(job, target, prepared.FileSnapshot,
                         Path.GetDirectoryName(Path.GetFullPath(stagingDirectory))!, cancellationToken);
                     await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, target, index - 1, null, Path.GetFileName(prepared.Path));
-                    var stored = (await storage.StoreAsync(prepared.Path, target, cancellationToken))
+                    var stored = (await storage.StoreAsync(prepared.Path,
+                        DeliveryOperation.Bind(target, pending is null ? null : runId, index - 1, stagingDirectory), cancellationToken))
                         with { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, FileCount = prepared.FileCount };
                     if (pending?.Contains(stored) == false)
                         throw new InvalidDataException("Доставленная копия отличается от подготовленной.");

@@ -57,8 +57,13 @@ public sealed class WebDavBackupStorage : IBackupStorage
         if (file.Length == 0) throw new InvalidDataException("Нельзя передать пустую копию.");
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
         file.Position = 0;
-        var path = Root(job) + job.Id.ToString("N") + "-" + Guid.NewGuid().ToString("N");
+        var path = Root(job) + job.Id.ToString("N") + "-" + (job.Delivery?.ObjectId ?? Guid.NewGuid()).ToString("N");
         var backup = new StoredBackup(path, file.Length, hash) { OriginalFileName = Path.GetFileName(completedBackupPath) };
+        if (job.Delivery?.Retry == true)
+        {
+            try { await VerifyAsync(backup, job, cancellationToken); return backup; }
+            catch (FileNotFoundException) { /* Only a confirmed 404 permits a conditional create. */ }
+        }
         using var put = new HttpRequestMessage(HttpMethod.Put, path) { Content = new StreamContent(file) };
         put.Headers.IfNoneMatch.Add(EntityTagHeaderValue.Any);
         BackupProgressContext.Report(BackupStage.CopyingToStorage, 0, file.Length);

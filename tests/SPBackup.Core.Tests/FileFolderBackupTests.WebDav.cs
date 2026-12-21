@@ -11,6 +11,8 @@ public sealed partial class FileFolderBackupTests
         public bool Offline = true;
         public byte[]? Bytes;
         public int Uploads;
+        public Uri? UploadedTo;
+        public bool LoseReply;
         public Task<NetworkCredential> GetAsync(string key, CancellationToken token = default)
         {
             Assert.Equal("dav-key", key);
@@ -27,6 +29,8 @@ public sealed partial class FileFolderBackupTests
                 Assert.Equal("*", Assert.Single(request.Headers.IfNoneMatch).Tag);
                 Uploads++;
                 Bytes = await request.Content!.ReadAsByteArrayAsync(token);
+                UploadedTo = request.RequestUri;
+                if (LoseReply) throw new IOException("lost");
                 return new(HttpStatusCode.Created);
             }
             if (request.Method == HttpMethod.Delete)
@@ -36,10 +40,30 @@ public sealed partial class FileFolderBackupTests
                 return new(HttpStatusCode.NoContent);
             }
             Assert.Equal(HttpMethod.Get, request.Method);
+            if (Bytes is null || request.RequestUri != UploadedTo) return new(HttpStatusCode.NotFound);
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Bytes!) };
             response.Headers.ETag = new("\"version1\"");
             return response;
         }
+    }
+
+    [Fact]
+    public async Task WebDavReusesVerifiedObjectAfterLostReply()
+    {
+        using var endpoint = new DavEndpoint { Offline = false, LoseReply = true };
+        var storage = new WebDavBackupStorage(new NetworkCredential("user", "secret"), endpoint);
+        var run = Guid.NewGuid();
+        var job = Job with { StorageKind = StorageKind.WebDav, DestinationDirectory = "https://dav.example/backups",
+            Delivery = new(run, 1, root, false) };
+        var path = Path.Combine(root, "copy.zip");
+        await File.WriteAllBytesAsync(path, [1, 2, 3]);
+        await Assert.ThrowsAsync<IOException>(() => storage.StoreAsync(path, job));
+        job = job with { Delivery = new(run, 1, root, true) };
+        var stored = await storage.StoreAsync(path, job);
+        Assert.Equal(endpoint.UploadedTo!.AbsoluteUri, stored.Location);
+        endpoint.Bytes = [3, 2, 1];
+        await Assert.ThrowsAsync<InvalidDataException>(() => storage.StoreAsync(path, job));
+        Assert.Equal(1, endpoint.Uploads);
     }
 
     [Fact]
