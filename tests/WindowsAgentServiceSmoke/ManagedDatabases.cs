@@ -37,6 +37,18 @@ internal static partial class Program
                     $"Missing {job.Kind} command result.", 180);
                 var receipt = server.CommandResult!;
                 var run = (await history.ReadAsync()).SingleOrDefault(r => r.RunId == receipt.RunId && r.JobId == job.Id);
+                if (job.Kind == DatabaseKind.PostgreSql && run?.Status == BackupRunStatus.Failed)
+                {
+                    var log = Path.Combine(run.WorkDirectory, "pg_dump.log");
+                    if (File.Exists(log))
+                    {
+                        var detail = await File.ReadAllTextAsync(log);
+                        var category = new[] { "root certificate", "certificate verify", "permission denied",
+                            "password authentication", "no password", "version mismatch", "connection refused" }
+                            .FirstOrDefault(term => detail.Contains(term, StringComparison.OrdinalIgnoreCase));
+                        Console.WriteLine("Managed pg_dump diagnostic category: " + (category ?? "unclassified"));
+                    }
+                }
                 Require(receipt.Status == "Succeeded" && run?.Status == BackupRunStatus.Succeeded,
                     $"{job.Kind} command {receipt.Status}: {receipt.Reason} {run?.Error}");
                 await Wait(() => Task.FromResult(Interlocked.Read(ref server.ReportedRevision) == revision),
@@ -87,14 +99,20 @@ internal static partial class Program
         Require(await Sql("SELECT value FROM ManagedRestored.dbo.fixture") is 4281, "Managed SQL data mismatch.");
         checks.Add("managed-scm-sqlserver-remote-backup-stage-cleanup-and-restore");
 
-        // libpq verify-full reads root.crt from the service user's roaming profile.
+        // The host sets APPDATA from windows-service.json. Use an isolated roaming
+        // directory as well as the SCM account's native Windows known folder.
         var user = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" +
             serviceSid, "ProfileImagePath", null) as string ?? throw new InvalidOperationException("Missing SCM user profile.");
+        var original = await WindowsServiceProfile.LoadAsync(directory) ?? throw new InvalidOperationException("Missing service profile.");
+        var roaming = Directory.CreateDirectory(Path.Combine(directory, "managed-roaming"));
+        var pgFolder = Directory.CreateDirectory(Path.Combine(roaming.FullName, "postgresql"));
+        File.Copy(postgres.RootCertificatePath, Path.Combine(pgFolder.FullName, "root.crt"));
         var trust = Directory.CreateDirectory(Path.Combine(user, "AppData", "Roaming", "postgresql"));
         var ca = Path.Combine(trust.FullName, "root.crt");
         File.Copy(postgres.RootCertificatePath, ca, overwrite: false);
         try
         {
+            await (original with { AppData = roaming.FullName }).SaveAsync(directory);
             var pg = local.PostgreSql!;
             var job = local with
             {
@@ -112,6 +130,10 @@ internal static partial class Program
                 Path.Combine(directory, "managed-restored.dump"));
             checks.Add("managed-scm-postgresql-remote-scram-tls-aes-and-restore");
         }
-        finally { File.Delete(ca); }
+        finally
+        {
+            await original.SaveAsync(directory);
+            File.Delete(ca);
+        }
     }
 }
