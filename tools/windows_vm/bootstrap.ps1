@@ -54,11 +54,17 @@ if (!(Test-Path "$root\service.secret")) {
 }
 $controlAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\SPBLab\control-agent.ps1'
 $controlSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName 'SPBackupOwnedVM-Control' -Action $controlAction -Trigger (New-ScheduledTaskTrigger -AtStartup) `
+$triggers = @(New-ScheduledTaskTrigger -AtStartup)
+if (Test-Path "$root\service.secret") {
+    # Let SetupComplete exit even if the scheduler queues the first launch.
+    # IgnoreNew prevents opening the serial port twice.
+    $triggers += New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(3)
+}
+Register-ScheduledTask -TaskName 'SPBackupOwnedVM-Control' -Action $controlAction -Trigger $triggers `
     -Settings $controlSettings -User SYSTEM -RunLevel Highest | Out-Null
 Start-ScheduledTask -TaskName 'SPBackupOwnedVM-Control'
 $controlDeadline = (Get-Date).AddSeconds(60)
-while (-not (Test-Path "$root\control-ready.txt")) {
+while (!(Test-Path "$root\service.secret") -and !(Test-Path "$root\control-ready.txt")) {
     if ((Get-Date) -gt $controlDeadline) { throw 'The owned COM2 control task did not become ready.' }
     Start-Sleep -Milliseconds 200
 }

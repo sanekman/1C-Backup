@@ -1,5 +1,14 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+trap {
+    try {
+        $diagnostic = New-Object IO.Ports.SerialPort 'COM1',115200,'None',8,'One'
+        $diagnostic.Open()
+        $diagnostic.WriteLine("FAILED: control line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.GetType().Name)")
+        $diagnostic.Close()
+    } catch {}
+    exit 1
+}
 $secret = [IO.File]::ReadAllText('C:\SPBLab\control.secret')
 $port = New-Object IO.Ports.SerialPort 'COM2',115200,'None',8,'One'
 $port.Encoding = [Text.Encoding]::UTF8
