@@ -1,0 +1,110 @@
+"""Two independent Windows installations, private Ethernet, no forwarded ports."""
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import zipfile
+
+from run import VM, ISO_URL, HERE, answer, download, guest_channel, sha256
+
+
+def provision(root, name, password, token, service, media, files):
+    root.mkdir()
+    seed = root / 'seed'
+    seed.mkdir()
+    (seed / 'SPBLAB.marker').touch()
+    (seed / 'owner.secret').write_text(password)
+    (seed / 'control.secret').write_text(token)
+    (seed / 'service.secret').write_text(service)
+    # Server Core keeps two independent system disks within the hosted runner's space.
+    xml = answer(password).replace('SPB-VM', name).replace('<Value>2</Value>', '<Value>1</Value>')
+    (seed / 'Autounattend.xml').write_text(xml)
+    for script in ('bootstrap.ps1', 'owner-task.ps1', 'control-agent.ps1'):
+        shutil.copyfile(HERE / script, seed / script)
+    shutil.copyfile(media / 'vc.exe', seed / 'vc_redist.x64.exe')
+    with zipfile.ZipFile(seed / 'bundle.zip', 'x', zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
+        archive.write(HERE / 'remote-sql.ps1', 'remote-sql.ps1')
+        for file in files:
+            archive.write(file, file.relative_to(media))
+    subprocess.run(['genisoimage', '-quiet', '-J', '-R', '-V', 'SPBLAB', '-o', str(root / 'seed.iso'), str(seed)], check=True)
+    return VM(root, media / 'windows.iso', root / 'seed.iso')
+
+
+def task(ps, phase, timeout):
+    print('Windows phase:', phase, flush=True)
+    ps(f"$a=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\\SPBLab\\bundle\\remote-sql.ps1 -Phase {phase}';"
+       f"Register-ScheduledTask -TaskName 'SQL-{phase}' -Action $a -User Administrator -Password (Get-Content C:\\SPBLab\\owner.secret -Raw) -RunLevel Highest | Out-Null;"
+       f"Start-ScheduledTask -TaskName 'SQL-{phase}'")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        time.sleep(10)
+        raw = ps(f"if(Test-Path C:\\SPBLab\\{phase}.json){{Get-Content C:\\SPBLab\\{phase}.json -Raw}}"
+                 f"elseif((Get-ScheduledTask 'SQL-{phase}').State -eq 'Ready'){{throw 'Owner task exited without report'}}")
+        if raw:
+            result = json.loads(raw)
+            print(result, flush=True)
+            if not result['success'] or result['phase'] != phase:
+                raise RuntimeError('Failed Windows phase: ' + phase)
+            return result
+    raise TimeoutError(phase)
+
+
+def main():
+    media = Path('artifacts/pair').resolve()
+    report = {'revision': os.environ['GITHUB_SHA'], 'success': False}
+    if (media / 'revision').read_text(encoding='utf-8-sig').strip() != report['revision']:
+        raise RuntimeError('Unrelated Windows probe')
+    report['sql_sha256'] = sha256(media / 'express.exe')
+    report['iso_sha256'] = download(ISO_URL, media / 'windows.iso')
+    download('https://aka.ms/vs/17/release/vc_redist.x64.exe', media / 'vc.exe')
+    service = 'SpB!9-' + secrets.token_urlsafe(24)
+    print('::add-mask::' + service)
+    with tempfile.TemporaryDirectory() as tmp:
+        links = socket.socketpair()
+        vms = []
+        guests = []
+        try:
+            for i, name in enumerate(('SPB-SQL', 'SPB-AGENT')):
+                password = 'SpB!9-' + secrets.token_urlsafe(24)
+                token = secrets.token_urlsafe(32)
+                print('::add-mask::' + password)
+                print('::add-mask::' + token)
+                files = [media / 'express.exe'] if i == 0 else [
+                    f for part in ('agent', 'probe') for f in (media / part).rglob('*') if f.is_file()]
+                vm = provision(Path(tmp) / name, name, password, token, service, media, files)
+                vms.append(vm)
+                guests.append(guest_channel(vm, password, token, {}))
+                vm.start(install=True, link=links[i], node=i+1)
+                links[i].close()
+                time.sleep(2)
+                for _ in range(12):
+                    vm.command('send-key', {'keys': [{'type': 'qcode', 'data': 'ret'}]})
+                    time.sleep(1)
+            for vm, (_, ready) in zip(vms, guests):
+                ready(2700)
+                vm.command('eject', {'device': 'seed', 'force': True})
+            sql, agent = (guest[0] for guest in guests)
+            report['setup'] = task(sql, 'setup', 1800)
+            cert = sql(r"[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\SPBLab\server.cer'))")
+            agent(r"[IO.File]::WriteAllBytes('C:\SPBLab\server.cer',[Convert]::FromBase64String('" + cert + "'))")
+            report['agent'] = task(agent, 'agent', 650)
+            report['restore'] = task(sql, 'restore', 240)
+            if not (report['agent']['run'] and len(report['agent']['sha256']) == 64
+                    and report['agent']['sha256'] == report['restore']['sha256'] and report['restore']['rows'] == 1):
+                raise RuntimeError('The delivered and restored BAK differ')
+            report['success'] = True
+        finally:
+            for vm in vms:
+                vm.stop()
+            for link in links:
+                link.close()
+            Path('artifacts/sql-pair.json').write_text(json.dumps(report, indent=2))
+
+
+if __name__ == '__main__':
+    main()

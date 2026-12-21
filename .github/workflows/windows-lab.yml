@@ -7,6 +7,7 @@ on:
       - '.github/workflows/windows-lab.yml'
       - 'tools/*windows_lab*.ps1'
       - 'tools/windows_vm/**'
+      - 'tests/WindowsAgentServiceSmoke/RemoteSql.cs'
       - 'tools/probe_windows_vm_host.py'
       - 'tests/windows_lab/**'
   workflow_dispatch:
@@ -14,7 +15,7 @@ on:
       mode:
         description: Lab bundle or accelerated VM capability probe
         type: choice
-        options: [bundle, probe-vm, vm, credential-transport]
+        options: [bundle, probe-vm, vm, sql-pair, credential-transport]
         default: bundle
 
 permissions:
@@ -46,7 +47,7 @@ jobs:
           retention-days: 14
 
   bundle:
-    if: github.event_name != 'workflow_dispatch' || (inputs.mode == 'bundle' || inputs.mode == 'vm')
+    if: (github.event_name != 'workflow_dispatch' && !contains(github.event.head_commit.message, '[sql-pair]')) || inputs.mode == 'bundle' || inputs.mode == 'vm'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -127,4 +128,69 @@ jobs:
           path: |
             artifacts/credential-transport.json
             artifacts/login-probe-controller.json
+          retention-days: 14
+
+  sql-pair-build:
+    if: contains(github.event.head_commit.message, '[sql-pair]') || inputs.mode == 'sql-pair'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.402
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in Get-ChildItem tools/windows_vm/*.ps1) {
+            $errors = $null
+            $tokens = $null
+            $null = [Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$errors)
+            if ($errors) { throw ($errors | Out-String) }
+          }
+          dotnet publish src/SPBackup.Agent -c Release -r win-x64 --self-contained true -o artifacts/pair/agent
+          if ($LASTEXITCODE) { throw 'Agent publish failed' }
+          dotnet publish tests/WindowsAgentServiceSmoke -c Release -r win-x64 --self-contained true -o artifacts/pair/probe
+          if ($LASTEXITCODE) { throw 'Probe publish failed' }
+          $private = (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'sql-media')).FullName
+          . ./tools/windows_sql/media.ps1
+          $media = Get-ExpressMedia
+          Copy-Item -LiteralPath $media.package -Destination artifacts/pair/express.exe
+          Set-Content artifacts/pair/revision $env:GITHUB_SHA
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sql-pair-input
+          path: artifacts/pair
+          retention-days: 1
+
+  sql-pair:
+    needs: sql-pair-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 105
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sql-pair-input
+          path: artifacts/pair
+      - name: Prepare private KVM network and Windows installation space
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod 660 /dev/kvm
+          python3 tools/probe_windows_vm_host.py --output artifacts/vm-host.json
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 55 ]; then
+            sudo rm -rf /usr/local/lib/android/sdk /usr/share/dotnet /opt/ghc
+          fi
+          df -h /
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf genisoimage
+      - name: Restore the delivered BAK from a separate Windows agent
+        run: python3 -u tools/windows_vm/sql_pair.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sql-pair-results
+          path: |
+            artifacts/sql-pair.json
+            artifacts/vm-host.json
           retention-days: 14

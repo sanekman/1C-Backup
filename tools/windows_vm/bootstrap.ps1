@@ -22,6 +22,11 @@ Write-Step 'Protecting the owned VM credential'
 $root = 'C:\SPBLab'
 New-Item -ItemType Directory -Path $root -Force | Out-Null
 Copy-Item "$drive\owner.secret" "$root\owner.secret"
+if (Test-Path "$drive\service.secret") {
+    Copy-Item "$drive\service.secret" "$root\service.secret"
+    & icacls.exe "$root\service.secret" /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
+    if ($LASTEXITCODE) { throw "Could not protect the disposable service credential." }
+}
 Copy-Item "$drive\control.secret" "$root\control.secret"
 & icacls.exe "$root\owner.secret" /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not protect the disposable owner credential.' }

@@ -46,7 +46,7 @@ class VM:
         subprocess.run(['qemu-img', 'create', '-f', 'qcow2', str(root / 'windows.qcow2'), '80G'], check=True)
         shutil.copyfile('/usr/share/OVMF/OVMF_VARS_4M.fd', root / 'uefi-vars.fd')
 
-    def start(self, install=False):
+    def start(self, install=False, link=None, node=0):
         setup_log = self.root / 'setup.log'
         self.serial_offset = setup_log.stat().st_size if setup_log.exists() else 0
         self.qmp_path.unlink(missing_ok=True)
@@ -70,7 +70,14 @@ class VM:
                      '-device', 'ide-cd,drive=install,bus=sata.1',
                      '-drive', f'if=none,id=seed,media=cdrom,format=raw,readonly=on,file={self.seed}',
                      '-device', 'ide-cd,drive=seed,bus=sata.2']
-        self.process = subprocess.Popen(args, stdout=self.log, stderr=self.log)
+        if link is not None:
+            # One inherited point-to-point socket. Neither guest can route to the host or Internet.
+            args[args.index('-netdev') + 1] = f'socket,id=private,fd={link.fileno()}'
+            args[args.index('e1000e,netdev=private')] += f',mac=52:54:00:77:00:{node:02x}'
+            args[args.index('-m') + 1] = '4096'
+            args[args.index('-smp') + 1] = '2'
+        self.process = subprocess.Popen(args, stdout=self.log, stderr=self.log,
+                                        pass_fds=() if link is None else (link.fileno(),))
 
     def command(self, name, arguments=None):
         with socket.socket(socket.AF_UNIX) as connection:
@@ -128,6 +135,61 @@ def answer(password):
 <settings pass="oobeSystem"><component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"><OOBE><HideEULAPage>true</HideEULAPage><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC><SkipMachineOOBE>true</SkipMachineOOBE><SkipUserOOBE>true</SkipUserOOBE></OOBE><UserAccounts><AdministratorPassword><Value>{escape(password)}</Value><PlainText>true</PlainText></AdministratorPassword></UserAccounts></component></settings></unattend>'''
 
 
+def guest_channel(vm, password, control_secret, provenance):
+    root = vm.root
+    def ps(script):
+        request_id = uuid.uuid4().hex
+        script = "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';" + script
+        request = {'protocol': 1, 'id': request_id, 'token': control_secret,
+                   'script': base64.b64encode(script.encode()).decode()}
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(40)
+            connection.connect(str(vm.control_path))
+            connection.sendall((json.dumps(request) + '\n').encode())
+            with connection.makefile('rb') as stream:
+                while True:
+                    line = stream.readline(4 * 1024 * 1024 + 1)
+                    if not line: raise ConnectionError('The private guest control channel closed.')
+                    if len(line) > 4 * 1024 * 1024: raise ValueError('Oversized private guest response.')
+                    try: result = json.loads(line)
+                    except (ValueError, UnicodeError): continue  # Firmware text is never a protocol response.
+                    if result.get('protocol') != 1 or result.get('id') != request_id: continue
+                    if result['code']:
+                        raise RuntimeError(str(result['error']).replace(password, '[redacted]').replace(control_secret, '[redacted]')[-5000:])
+                    return result['output'].strip()
+    def wait_guest(seconds):
+        deadline = time.monotonic() + seconds
+        last_setup_line = ''
+        last_error = ''
+        while time.monotonic() < deadline:
+            if vm.process.poll() is not None: raise RuntimeError('The owned VM exited before readiness.')
+            setup_log = root / 'setup.log'
+            channel_ready = False
+            if setup_log.exists():
+                lines = setup_log.read_bytes()[vm.serial_offset:].decode(errors='replace').splitlines()
+                line = lines[-1] if lines else ''
+                if line and line != last_setup_line:
+                    print('Windows setup: ' + line.replace(password, '[redacted]'), flush=True)
+                    last_setup_line = line
+                if any('FAILED:' in line for line in lines): raise RuntimeError('Windows bootstrap failed: ' + line)
+                channel_ready = any('Ready; waiting for Windows Setup' in line or 'SPBackup control channel ready' in line for line in lines)
+            if not channel_ready:
+                time.sleep(5)
+                continue
+            try:
+                value = ps("if((Get-ItemProperty HKLM:\\SYSTEM\\Setup).SystemSetupInProgress -ne 0){throw 'setup'};Get-Content C:\\SPBLab\\ready.json -Raw")
+                if json.loads(value)['ready']: return
+            except Exception as error:
+                message = (type(error).__name__ + ': ' + str(error)).replace(password, '[redacted]').replace(control_secret, '[redacted]')[-1500:]
+                provenance['last_control_error'] = message
+                if message != last_error:
+                    print('Guest readiness: ' + message, flush=True)
+                    last_error = message
+                time.sleep(5)
+        raise TimeoutError('Windows did not complete setup and private hypervisor control: ' + last_error)
+    return ps, wait_guest
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--bundle', type=Path, required=True)
@@ -175,56 +237,7 @@ def main():
         for _ in range(12):
             vm.command('send-key', {'keys': [{'type': 'qcode', 'data': 'ret'}]})
             time.sleep(1)
-        def ps(script):
-            request_id = uuid.uuid4().hex
-            script = "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';" + script
-            request = {'protocol': 1, 'id': request_id, 'token': control_secret,
-                       'script': base64.b64encode(script.encode()).decode()}
-            with socket.socket(socket.AF_UNIX) as connection:
-                connection.settimeout(40)
-                connection.connect(str(vm.control_path))
-                connection.sendall((json.dumps(request) + '\n').encode())
-                with connection.makefile('rb') as stream:
-                    while True:
-                        line = stream.readline(4 * 1024 * 1024 + 1)
-                        if not line: raise ConnectionError('The private guest control channel closed.')
-                        if len(line) > 4 * 1024 * 1024: raise ValueError('Oversized private guest response.')
-                        try: result = json.loads(line)
-                        except (ValueError, UnicodeError): continue  # Firmware text is never a protocol response.
-                        if result.get('protocol') != 1 or result.get('id') != request_id: continue
-                        if result['code']:
-                            raise RuntimeError(str(result['error']).replace(password, '[redacted]').replace(control_secret, '[redacted]')[-5000:])
-                        return result['output'].strip()
-        def wait_guest(seconds):
-            deadline = time.monotonic() + seconds
-            last_setup_line = ''
-            last_error = ''
-            while time.monotonic() < deadline:
-                if vm.process.poll() is not None: raise RuntimeError('The owned VM exited before readiness.')
-                setup_log = root / 'setup.log'
-                channel_ready = False
-                if setup_log.exists():
-                    lines = setup_log.read_bytes()[vm.serial_offset:].decode(errors='replace').splitlines()
-                    line = lines[-1] if lines else ''
-                    if line and line != last_setup_line:
-                        print('Windows setup: ' + line.replace(password, '[redacted]'), flush=True)
-                        last_setup_line = line
-                    if any('FAILED:' in line for line in lines): raise RuntimeError('Windows bootstrap failed: ' + line)
-                    channel_ready = any('Ready; waiting for Windows Setup' in line or 'SPBackup control channel ready' in line for line in lines)
-                if not channel_ready:
-                    time.sleep(5)
-                    continue
-                try:
-                    value = ps("if((Get-ItemProperty HKLM:\\SYSTEM\\Setup).SystemSetupInProgress -ne 0){throw 'setup'};Get-Content C:\\SPBLab\\ready.json -Raw")
-                    if json.loads(value)['ready']: return
-                except Exception as error:
-                    message = (type(error).__name__ + ': ' + str(error)).replace(password, '[redacted]').replace(control_secret, '[redacted]')[-1500:]
-                    provenance['last_control_error'] = message
-                    if message != last_error:
-                        print('Guest readiness: ' + message, flush=True)
-                        last_error = message
-                    time.sleep(5)
-            raise TimeoutError('Windows did not complete setup and private hypervisor control: ' + last_error)
+        ps, wait_guest = guest_channel(vm, password, control_secret, provenance)
         print('Waiting for Windows setup.', flush=True)
         # Fresh evaluation setup and Defender scanning may exceed 20 minutes on hosted KVM.
         # This budget applies only to OS provisioning; backup and reboot assertions stay bounded.

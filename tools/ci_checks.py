@@ -78,6 +78,9 @@ def checks_for(path):
         return {"full"}
     if path.startswith(("tests/postgresql/", "tools/windows_postgresql/", "tests/WindowsPostgreSql")):
         return {"postgres"}
+    # The VM controller and its dedicated probe are built by windows-lab.yml.
+    if path.startswith("tools/windows_vm/") or path == "tests/WindowsAgentServiceSmoke/RemoteSql.cs":
+        return set()
     if path.startswith("tests/WindowsAgentServiceSmoke/") and name in {"ManagedVerification.cs", "ManagedDatabases.cs", "Program.cs"}:
         return {"service"}
     if path.startswith(("tools/windows_sql/", "tests/WindowsSql")):
