@@ -50,7 +50,7 @@ public partial class MainWindow
             _ => ""
         };
         if (run?.CanRetryDelivery == true)
-            RunNextStep.Text = "Проверьте доступ к хранилищам. «Повторить доставку» отправит готовую копию только туда, где доставка не подтверждена.";
+            RunNextStep.Text = "Проверьте доступ к хранилищам. «Повторить доставку» отправит готовую копию только туда, где доставка не подтверждена. Повторный запуск задания создаст новую копию для всех хранилищ.";
         if (run is not null && RunDiagnosis.Recovered(run)) RunNextStep.Text = RunDiagnosis.Explain(run);
         if (run is not null && !available) RunNextStep.Text += " Задание сейчас недоступно; история сохранена.";
     }
