@@ -1,0 +1,9 @@
+{
+  "SchemaVersion": 1,
+  "Version": "0.2.0-alpha.51",
+  "Platform": "win-x64",
+  "InstallerKind": "inno",
+  "InstallerFile": "1C-Backup-windows-x64-setup.exe",
+  "Size": 65874111,
+  "Sha256": "dacd09118a6ad38bac06a1f93134380a00f7cb789a96952fdae92f8e8262a95c"
+}
