@@ -47,7 +47,11 @@ Write-Step 'Granting binary execution access'
 if ($LASTEXITCODE -ne 0) { throw 'Could not grant access to the owned bundle.' }
 & powercfg.exe /hibernate off
 Write-Step 'Registering private hypervisor control'
-Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
+# The SQL pair has no DHCP. Its inbound rules are scoped to the peer IP
+# and do not depend on Windows completing network classification.
+if (!(Test-Path "$root\service.secret")) {
+    Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
+}
 $controlAction = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\SPBLab\control-agent.ps1'
 $controlSettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName 'SPBackupOwnedVM-Control' -Action $controlAction -Trigger (New-ScheduledTaskTrigger -AtStartup) `

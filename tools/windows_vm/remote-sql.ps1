@@ -24,10 +24,15 @@ try {
     $report = @{ success = $false; machine = $expected; phase = $Phase }
     if ($Phase -ne 'restore') {
         $stage = 'isolated-network'
-        $nic = @(Get-NetAdapter -Physical)
+        $nic = @(Get-NetAdapter | Where-Object Status -eq 'Up')
         if ($nic.Count -ne 1) { throw 'Expected one private interface' }
         $ip = if ($agent) { '192.168.77.20' } else { '192.168.77.10' }
         New-NetIPAddress -InterfaceIndex $nic[0].ifIndex -IPAddress $ip -PrefixLength 24 | Out-Null
+        $deadline = (Get-Date).AddSeconds(45)
+        while ((Get-NetIPAddress -IPAddress $ip).AddressState -ne 'Preferred') {
+            if ((Get-Date) -ge $deadline) { throw 'Guest IP not ready' }
+            Start-Sleep -Seconds 1
+        }
         $password = [IO.File]::ReadAllText("$root\service.secret")
         $secure = ConvertTo-SecureString $password -AsPlainText -Force
         $user = New-LocalUser SPBService -Password $secure -PasswordNeverExpires
@@ -129,6 +134,8 @@ try {
     $report.stage = $stage
     $report.line = $_.InvocationInfo.ScriptLineNumber
     $report.error = $_.Exception.GetType().Name
+    $report.kind = $_.CategoryInfo.Reason
+    $report.command = $_.InvocationInfo.MyCommand.Name
     if ($_.Exception.Message -match '^Setup exit -?\d+$') { $report.error = $_.Exception.Message }
 }
 [IO.File]::WriteAllText("$root\$Phase.json", ($report | ConvertTo-Json -Compress))
