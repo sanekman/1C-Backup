@@ -1,5 +1,4 @@
 using Microsoft.Data.SqlClient;
-using Microsoft.Win32;
 using SPBackup.Core;
 using SPBackup.Core.Monitoring;
 using System.Security.AccessControl;
@@ -99,41 +98,21 @@ internal static partial class Program
         Require(await Sql("SELECT value FROM ManagedRestored.dbo.fixture") is 4281, "Managed SQL data mismatch.");
         checks.Add("managed-scm-sqlserver-remote-backup-stage-cleanup-and-restore");
 
-        // The host sets APPDATA from windows-service.json. Use an isolated roaming
-        // directory as well as the SCM account's native Windows known folder.
-        var user = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\" +
-            serviceSid, "ProfileImagePath", null) as string ?? throw new InvalidOperationException("Missing SCM user profile.");
-        var original = await WindowsServiceProfile.LoadAsync(directory) ?? throw new InvalidOperationException("Missing service profile.");
-        var roaming = Directory.CreateDirectory(Path.Combine(directory, "managed-roaming"));
-        var pgFolder = Directory.CreateDirectory(Path.Combine(roaming.FullName, "postgresql"));
-        File.Copy(postgres.RootCertificatePath, Path.Combine(pgFolder.FullName, "root.crt"));
-        var trust = Directory.CreateDirectory(Path.Combine(user, "AppData", "Roaming", "postgresql"));
-        var ca = Path.Combine(trust.FullName, "root.crt");
-        File.Copy(postgres.RootCertificatePath, ca, overwrite: false);
-        try
+        var pg = local.PostgreSql!;
+        var job = local with
         {
-            await (original with { AppData = roaming.FullName }).SaveAsync(directory);
-            var pg = local.PostgreSql!;
-            var job = local with
-            {
-                Id = Guid.NewGuid(), Name = "Managed PostgreSQL", PostgreSql = null, ArchivePasswordKey = null,
-                DestinationDirectory = Path.Combine(directory, "managed-pg"),
-                ManagedSecrets = new(true, []) { PostgreSql = new(pg.Host, pg.Port, pg.Username) }
-            };
-            await profile.Bindings.SaveAsync(job, new(job.Id, ManagedJobBindings.Scope(job), archiveKey,
-                new Dictionary<int, string>()) { PostgreSqlKey = pg.CredentialKey });
-            var copy = await Execute(job);
-            var cache = await File.ReadAllTextAsync(profile.CachePath);
-            Require(!cache.Contains(pg.CredentialKey!) && !cache.Contains(archiveKey) && !cache.Contains(postgres.Password),
-                "Managed PG credentials or local keys leaked into the plan.");
-            await AssertPostgreSqlRestores(postgres, copy, "ManagedService archive fixture password",
-                Path.Combine(directory, "managed-restored.dump"));
-            checks.Add("managed-scm-postgresql-remote-scram-tls-aes-and-restore");
-        }
-        finally
-        {
-            await original.SaveAsync(directory);
-            File.Delete(ca);
-        }
+            Id = Guid.NewGuid(), Name = "Managed PostgreSQL", PostgreSql = null, ArchivePasswordKey = null,
+            DestinationDirectory = Path.Combine(directory, "managed-pg"),
+            ManagedSecrets = new(true, []) { PostgreSql = new(pg.Host, pg.Port, pg.Username) }
+        };
+        await profile.Bindings.SaveAsync(job, new(job.Id, ManagedJobBindings.Scope(job), archiveKey,
+            new Dictionary<int, string>()) { PostgreSqlKey = pg.CredentialKey, PostgreSqlRootCertificatePath = pg.Tls!.RootCertificatePath });
+        var copy = await Execute(job);
+        var cache = await File.ReadAllTextAsync(profile.CachePath);
+        Require(!cache.Contains(Path.GetFileName(pg.Tls!.RootCertificatePath!)) && !cache.Contains(pg.CredentialKey!) && !cache.Contains(archiveKey) && !cache.Contains(postgres.Password),
+            "Managed PG credentials or local keys leaked into the plan.");
+        await AssertPostgreSqlRestores(postgres, copy, "ManagedService archive fixture password",
+            Path.Combine(directory, "managed-restored.dump"));
+        checks.Add("managed-scm-postgresql-remote-scram-tls-aes-and-restore");
     }
 }

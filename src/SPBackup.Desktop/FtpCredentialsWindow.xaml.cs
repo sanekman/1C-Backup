@@ -38,10 +38,24 @@ public partial class FtpCredentialsWindow : Window
         InitializeComponent(); Title = title; BindingName.Text = "Идентификатор: " + key;
         Closed += (_, _) => Password.Clear();
     }
+    private void BrowseCertificate_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Title = "Корневой сертификат PostgreSQL", Filter = "Сертификаты PEM|*.pem;*.crt|Все файлы|*.*" };
+        if (picker.ShowDialog(this) == true) CertificatePath.Text = picker.FileName;
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         try
         {
+            var path = CertificatePath.Text.Trim();
+            if (CertificatePanel.IsVisible && path.Length > 0 &&
+                (path.Length > 1024 || !System.IO.Path.IsPathFullyQualified(path) || !System.IO.File.Exists(path)))
+            {
+                Status.Text = "Укажите полный путь к доступному файлу сертификата.";
+                CertificatePath.Focus();
+                return;
+            }
             var password = Password.Password;
             if (jobDraft)
             {

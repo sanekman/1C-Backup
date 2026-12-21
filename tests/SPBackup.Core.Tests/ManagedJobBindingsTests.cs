@@ -77,6 +77,13 @@ public sealed class ManagedJobBindingsTests : IDisposable
         Assert.Equal(tools.PgDumpPath, ready.PostgreSql.PgDumpPath);
         Assert.Equal(tools.PgRestorePath, ready.PostgreSql.PgRestorePath);
         Assert.NotNull(ready.PostgreSql.Tls);
+        Assert.Null(ready.PostgreSql.Tls.RootCertificatePath);
+        var certificate = Path.Combine(root, "ca.pem");
+        var bound = access with { PostgreSqlKey = "local-key", PostgreSqlRootCertificatePath = certificate };
+        await Assert.ThrowsAsync<InvalidDataException>(() => bindings.SaveAsync(plan, bound with { PostgreSqlRootCertificatePath = "relative.crt" }));
+        await bindings.SaveAsync(plan, bound);
+        ready = await bindings.ResolveAsync(plan);
+        Assert.Equal(certificate, ready.PostgreSql!.Tls!.RootCertificatePath);
         Assert.Equal(5433, ready.PostgreSql.Port);
         Assert.False(ManagedJobBindings.Ready(await new ManagedJobBindings(root, () => null).ResolveAsync(ready)));
         var changed = ready with { ManagedSecrets = plan.ManagedSecrets with { PostgreSql = source with { Port = 5432 } } };

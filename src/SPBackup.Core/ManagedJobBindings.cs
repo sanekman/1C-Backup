@@ -8,6 +8,7 @@ public sealed record ManagedJobAccess(Guid JobId, string Scope, string? ArchiveP
 {
     public IReadOnlyDictionary<int, string>? WebDavKeys { get; init; }
     public IReadOnlyDictionary<int, string>? RemoteKeys { get; init; }
+    public string? PostgreSqlRootCertificatePath { get; init; }
     public string? PostgreSqlKey { get; init; }
 }
 
@@ -81,11 +82,16 @@ public sealed class ManagedJobBindings(string directory, Func<PostgreSqlToolInst
             && indices.All(i => access.WebDavKeys!.TryGetValue(i, out var key) && Key(key));
     }
 
+    private static bool ValidCertificate(string? path) => path is null ||
+        (path.Length <= 1024 && Path.IsPathFullyQualified(path) && !path.Any(char.IsControl));
+
     public async Task SaveAsync(BackupJob job, ManagedJobAccess access, CancellationToken token = default)
     {
         var requirements = job.ManagedSecrets ?? throw new InvalidDataException("Задание не запрашивает защищённый доступ.");
         if (!ValidStorageKeys(job, access) || access.JobId != job.Id || access.Scope != Scope(job) || requirements.ArchivePassword != (access.ArchivePasswordKey is not null)
             || (requirements.PostgreSql != null ? !Key(access.PostgreSqlKey) : access.PostgreSqlKey != null)
+            || !ValidCertificate(access.PostgreSqlRootCertificatePath)
+            || (requirements.PostgreSql == null && access.PostgreSqlRootCertificatePath != null)
             || access.ArchivePasswordKey is not null && !Key(access.ArchivePasswordKey)
             || access.NetworkKeys is null || access.NetworkKeys.Count != requirements.NetworkDestinations.Count
             || requirements.NetworkDestinations.Any(i => !access.NetworkKeys.TryGetValue(i, out var key) || !Key(key)))
@@ -110,13 +116,13 @@ public sealed class ManagedJobBindings(string directory, Func<PostgreSqlToolInst
         if (requirements.RemoteFolders) resolved = BindRemoteFolders(resolved, access.RemoteKeys);
         if (requirements.PostgreSql is { } pg)
         {
-            if (!Key(access.PostgreSqlKey)) return job;
+            if (!Key(access.PostgreSqlKey) || !ValidCertificate(access.PostgreSqlRootCertificatePath)) return job;
             var tools = findPostgreSql != null ? findPostgreSql() : PostgreSqlToolDiscovery.DefaultInstallation();
             if (tools == null) return job;
             resolved = resolved with { PostgreSql = new()
             {
                 Host = pg.Host, Port = pg.Port, Username = pg.Username, CredentialKey = access.PostgreSqlKey,
-                PgDumpPath = tools.PgDumpPath, PgRestorePath = tools.PgRestorePath, Tls = new()
+                PgDumpPath = tools.PgDumpPath, PgRestorePath = tools.PgRestorePath, Tls = new() { RootCertificatePath = access.PostgreSqlRootCertificatePath }
             } };
         }
         NetworkShareSettings? Settings(int index, string path) => requirements.NetworkDestinations.Contains(index)

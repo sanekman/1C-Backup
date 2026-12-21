@@ -28,7 +28,7 @@ public partial class MainWindow
         var dav = new WindowsWebDavCredentialStore();
         var davKeys = new Dictionary<int, string>();
         var postgres = new WindowsPostgreSqlCredentialStore();
-        string? postgresKey = null;
+        string? postgresKey = null, postgresCa = null;
         var archive = new WindowsArchivePasswordStore();
         var network = new WindowsNetworkShareCredentialStore();
         string? passwordKey = null;
@@ -67,7 +67,10 @@ public partial class MainWindow
                 var key = Guid.NewGuid().ToString("N");
                 var dialog = new FtpCredentialsWindow(key, postgres.Save, "Пароль PostgreSQL") { Owner = this };
                 dialog.DescribeJobDraft($"{pg.Host}:{pg.Port} · {job.Source}", pg.Username, "Пользователь PostgreSQL",
-                    $"{tools.Label}. Для TLS требуется доверенный корневой сертификат в профиле исполнителя.");
+                    $"{tools.Label}. Оставьте путь пустым, если сертификат уже есть в профиле исполнителя. Службе нужен доступ на чтение файла.");
+                dialog.CertificatePanel.Visibility = Visibility.Visible;
+                dialog.CertificatePath.Text = job.PostgreSql?.Tls?.RootCertificatePath ?? "";
+                dialog.Height = 480;
                 ((System.Windows.Controls.TextBox)dialog.FindName("Username")).IsReadOnly = true;
                 if (dialog.ShowDialog() != true)
                 {
@@ -75,6 +78,7 @@ public partial class MainWindow
                     return;
                 }
                 postgresKey = key;
+                postgresCa = string.IsNullOrWhiteSpace(dialog.CertificatePath.Text) ? null : dialog.CertificatePath.Text.Trim();
             }
             if (required.ArchivePassword)
             {
@@ -160,7 +164,7 @@ public partial class MainWindow
             if (required.RemoteFolders) resolved = ManagedJobBindings.BindRemoteFolders(resolved, remoteKeys);
             await WindowsFtpCredentialStore.ExportProfileForServiceAsync([resolved], []);
             if (postgresKey != null) await postgres.ExportForServiceAsync(postgresKey);
-            await profile.Bindings.SaveAsync(job, new(job.Id, scope, passwordKey, keys) { PostgreSqlKey = postgresKey, WebDavKeys = davKeys, RemoteKeys = remoteKeys });
+            await profile.Bindings.SaveAsync(job, new(job.Id, scope, passwordKey, keys) { PostgreSqlKey = postgresKey, PostgreSqlRootCertificatePath = postgresCa, WebDavKeys = davKeys, RemoteKeys = remoteKeys });
             saved = true;
             await LoadEffectiveJobsAsync();
             Jobs.SelectedItem = jobs.FirstOrDefault(j => j.Id == job.Id);
