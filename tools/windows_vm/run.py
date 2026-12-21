@@ -74,7 +74,8 @@ class VM:
             # One inherited point-to-point socket. Neither guest can route to the host or Internet.
             args[args.index('-netdev') + 1] = f'socket,id=private,fd={link.fileno()}'
             args[args.index('e1000e,netdev=private')] += f',mac=52:54:00:77:00:{node:02x}'
-            args[args.index('-m') + 1] = '4096'
+            args[args.index('-m') + 1] = '5120'
+            args[args.index('-boot') + 1] += ',strict=on'
             args[args.index('-smp') + 1] = '2'
         self.process = subprocess.Popen(args, stdout=self.log, stderr=self.log,
                                         pass_fds=() if link is None else (link.fileno(),))

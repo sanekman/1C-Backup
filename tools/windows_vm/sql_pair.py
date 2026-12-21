@@ -66,6 +66,9 @@ def main():
                     '--speed-limit', '2097152', '--speed-time', '45', '--max-time', '480',
                     '--retry', '3', '--retry-all-errors', '--retry-max-time', '600',
                     '--output', str(media / 'windows.iso'), ISO_URL], check=True, timeout=1100)
+    print('Downloaded bytes:', (media / 'windows.iso').stat().st_size, flush=True)
+    if (media / 'windows.iso').stat().st_size < 4 * 1024**3:
+        raise RuntimeError('Incomplete Windows ISO')
     report['iso_sha256'] = sha256(media / 'windows.iso')
     download('https://aka.ms/vs/17/release/vc_redist.x64.exe', media / 'vc.exe')
     service = 'SpB!9-' + secrets.token_urlsafe(24)
@@ -85,14 +88,22 @@ def main():
                 vm = provision(Path(tmp) / name, name, password, token, service, media, files)
                 vms.append(vm)
                 guests.append(guest_channel(vm, password, token, {}))
+            for i, vm in enumerate(vms):
                 vm.start(install=True, link=links[i], node=i+1)
                 links[i].close()
-                time.sleep(2)
-                for _ in range(12):
+            # Send keys to both guests while firmware initializes. The boot
+            # prompt can appear late when two guests compete for CPU.
+            time.sleep(1)
+            for _ in range(60):
+                for vm in vms:
                     vm.command('send-key', {'keys': [{'type': 'qcode', 'data': 'ret'}]})
-                    time.sleep(1)
+                time.sleep(0.7)
             for vm, (_, ready) in zip(vms, guests):
-                ready(2700)
+                try:
+                    ready(2100)
+                except Exception:
+                    print(vm.root.name, vm.process.poll(), (vm.root / 'qemu.log').read_text(errors='replace')[-500:])
+                    raise
                 vm.command('eject', {'device': 'seed', 'force': True})
             sql, agent = (guest[0] for guest in guests)
             report['setup'] = task(sql, 'setup', 1800)

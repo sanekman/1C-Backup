@@ -178,9 +178,6 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod 660 /dev/kvm
           python3 tools/probe_windows_vm_host.py --output artifacts/vm-host.json
-          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt 55 ]; then
-            sudo rm -rf /usr/local/lib/android/sdk /usr/share/dotnet /opt/ghc
-          fi
           df -h /
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf genisoimage
