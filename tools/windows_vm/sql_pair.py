@@ -60,7 +60,13 @@ def main():
     if (media / 'revision').read_text(encoding='utf-8-sig').strip() != report['revision']:
         raise RuntimeError('Unrelated Windows probe')
     report['sql_sha256'] = sha256(media / 'express.exe')
-    report['iso_sha256'] = download(ISO_URL, media / 'windows.iso')
+    # Bound slow transfers as well as stalled sockets on disposable runners.
+    print('Downloading Windows Server Evaluation', flush=True)
+    subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location', '--proto', '=https',
+                    '--speed-limit', '2097152', '--speed-time', '45', '--max-time', '480',
+                    '--retry', '3', '--retry-all-errors', '--retry-max-time', '600',
+                    '--output', str(media / 'windows.iso'), ISO_URL], check=True, timeout=1100)
+    report['iso_sha256'] = sha256(media / 'windows.iso')
     download('https://aka.ms/vs/17/release/vc_redist.x64.exe', media / 'vc.exe')
     service = 'SpB!9-' + secrets.token_urlsafe(24)
     print('::add-mask::' + service)
