@@ -535,7 +535,17 @@ jobs:
           } finally { $zip.Dispose() }
       - run: python tools/build_windows_installer.py
       - run: python tests/distribution/installer_smoke.py
+      - name: Check closed beta upgrade
+        if: github.ref == 'refs/tags/v0.2.0-beta.1'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_VERSION: '0.2.0-alpha.52'
+          EXPECTED_VERSION: '0.2.0-beta.1'
+          SPBACKUP_CANDIDATE_DIR: artifacts
+        run: ./tests/distribution/retention_upgrade.ps1
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/tags/v0.2.0-beta.1'
         with:
           name: windows-x64-distribution
           path: |
@@ -552,7 +562,14 @@ jobs:
           name: installed-windows-ui-verification
           path: artifacts/installed-ui/
           retention-days: 14
-      - if: startsWith(github.ref, 'refs/tags/')
+      - if: github.ref == 'refs/tags/v0.2.0-beta.1'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem 'artifacts/SP-Backup-0.2.0-beta.1-windows-x64*' | ForEach-Object { $_.FullName }
+          gh release create "$env:GITHUB_REF_NAME" @files --verify-tag --draft --prerelease --title 'SP Backup 0.2.0-beta.1 — Windows x64' --notes 'Закрытый пилот. Установщик без подписи Authenticode. Обновление с alpha.52 проверено на изолированном стенде.'
+      - if: startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/tags/v0.2.0-beta.1'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

@@ -13,8 +13,12 @@ $work = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP ('retention-up
 $out = (New-Item -ItemType Directory -Force artifacts/retention-upgrade).FullName
 function Install-PublishedAgent([string]$version) {
     $name = "SP-Backup-$version-windows-x64-setup.exe"
-    gh release download "v$version" -p "$name*" -D $work | Out-Host
-    $installer = Join-Path $work $name
+    if ($env:SPBACKUP_CANDIDATE_DIR -and $version -eq $env:EXPECTED_VERSION) {
+        $installer = Join-Path $env:SPBACKUP_CANDIDATE_DIR $name
+    } else {
+        gh release download "v$version" -p "$name*" -D $work | Out-Host
+        $installer = Join-Path $work $name
+    }
     $hash = ((Get-Content "$installer.sha256" -Raw).Trim() -split '\s+')[0]
     Assert-Condition ((Get-FileHash -LiteralPath $installer).Hash -eq $hash) "Installer checksum mismatch for $version."
     $process = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -PassThru
