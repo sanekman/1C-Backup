@@ -1,0 +1,146 @@
+name: Verify management server
+on:
+  workflow_call:
+    inputs:
+      scope:
+        type: string
+      platform:
+        type: string
+      windows_runner:
+        type: string
+      candidate_version:
+        type: string
+permissions:
+  contents: read
+jobs:
+  server:
+    if: github.event_name != 'workflow_dispatch' || (inputs.scope != 'compose' && inputs.scope != 'installed' && inputs.scope != 'cross-host' && inputs.scope != 'clone-candidate' && inputs.scope != 'clone-lab' && inputs.scope != 'proxmox' && inputs.scope != 'reports' && inputs.scope != 'publish-accepted')
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && (inputs.platform == 'windows' || inputs.scope == 'maintenance') && '[{"os":"windows-latest","runtime":"win-x64"}]' || github.event_name == 'workflow_dispatch' && inputs.platform == 'linux' && '[{"os":"ubuntu-latest","runtime":"linux-x64"}]' || '[{"os":"windows-latest","runtime":"win-x64"},{"os":"ubuntu-latest","runtime":"linux-x64"}]') }}
+    runs-on: ${{ matrix.runtime == 'win-x64' && (inputs.windows_runner || 'windows-latest') || matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.402
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & (Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/server/windows_script_syntax.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Windows PowerShell 5.1 syntax check failed.' }
+      - run: python -m unittest discover -s tests/server -p "test_*.py"
+      - run: dotnet restore tests/SPBackup.Server.Tests --locked-mode
+      - run: dotnet build tests/SPBackup.Server.Tests --no-restore -m:1 -nr:false
+      - if: runner.os == 'Linux'
+        run: |
+          python3 tools/dev_server_db.py start --state-dir /tmp/onec-server-ci --name onec-server-ci
+          echo "ONECBACKUP_SERVER_TEST_CONNECTION_FILE=/tmp/onec-server-ci/connection-string.txt" >> "$GITHUB_ENV"
+      - if: runner.os == 'Linux'
+        run: dotnet test tests/SPBackup.Server.Tests --no-build --no-restore -m:1 -nr:false --filter 'Category!=ServerPackage' --logger 'trx;LogFileName=server-linux.trx' --results-directory artifacts/server-tests
+      - if: runner.os == 'Windows' && inputs.scope != 'maintenance' && inputs.scope != 'snapshot'
+        run: python tests/server/run_windows.py
+      - name: Build the server distribution
+        shell: bash
+        env:
+          CANDIDATE_VERSION: ${{ inputs.candidate_version }}
+        run: |
+          args=()
+          if [[ -n "$CANDIDATE_VERSION" ]]; then
+            [[ "${{ inputs.scope }}" == full && "${{ github.ref_type }}" == branch ]]
+            args+=(--version "$CANDIDATE_VERSION")
+          fi
+          python tools/build_server_distribution.py --runtime ${{ matrix.runtime }} "${args[@]}"
+      - if: runner.os == 'Linux'
+        run: |
+          export ONECBACKUP_SERVER_TEST_PACKAGE_DIR="$GITHUB_WORKSPACE/artifacts/server/linux-x64"
+          dotnet test tests/SPBackup.Server.Tests --no-build --no-restore -m:1 -nr:false --filter 'Category=ServerPackage' --logger 'trx;LogFileName=server-package-linux.trx' --results-directory artifacts/server-tests
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:ONECBACKUP_SERVER_TEST_PACKAGE_DIR = Join-Path $PWD 'artifacts/server/win-x64'
+          python tests/server/run_windows.py --package
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Invoke-WebRequest 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile artifacts/server/vc_redist.x64.exe
+      - if: runner.os == 'Windows' && inputs.scope != 'integration'
+        run: python tools/build_server_windows_installer.py
+      - if: runner.os == 'Windows' && inputs.scope != 'integration' && inputs.scope != 'snapshot'
+        shell: pwsh
+        env:
+          CANDIDATE_VERSION: ${{ inputs.candidate_version }}
+        run: |
+          $baselineVersion, $baselineSchema, $baselineHash = if ($env:CANDIDATE_VERSION) {
+            '0.1.0-preview.17', 6, '5ad976145338cd37b33e21740ece4237518c25dc86fd6803378064b9ea693f27'
+          } else {
+            '0.1.0-preview.8', 5, '491b9157d5d0664d53ac45ac5f4ba3bc298ab71c0d63cf4d385b126311748309'
+          }
+          $name = "SP-Backup-Server-$baselineVersion-windows-x64-setup.exe"
+          $baseline = Join-Path $env:RUNNER_TEMP $name
+          Invoke-WebRequest "https://github.com/sanekman/1C-Backup/releases/download/server-v$baselineVersion/$name" -OutFile $baseline
+          if ((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -ne $baselineHash) { throw 'Published baseline checksum differs.' }
+          $installer = (Get-ChildItem artifacts/server/SP-Backup-Server-*-windows-x64-setup.exe).FullName
+          & (Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe') -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tests/server/windows_upgrade_smoke.ps1 -Installer $installer -BaselineInstaller $baseline -BaselineSchema $baselineSchema
+          if ($LASTEXITCODE -ne 0) { throw 'Native Windows upgrade/recovery acceptance failed.' }
+      - if: runner.os == 'Windows' && inputs.scope != 'integration'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem artifacts/server/SP-Backup-Server-*-windows-x64-setup.exe).FullName
+          & tests/server/windows_installer_smoke.ps1 -Installer $installer
+      - run: python tests/server/verify_results.py --runtime ${{ matrix.runtime }} ${{ inputs.scope == 'snapshot' && '--snapshot-only' || inputs.scope == 'maintenance' && '--maintenance-only' || inputs.scope == 'integration' && '--integration-only' || '' }}
+      - if: runner.os == 'Linux'
+        run: python3 tests/server/compose_smoke.py
+      - if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setupLog = Join-Path $env:ProgramData 'OneCBackupServer/setup.log'
+          if (Test-Path $setupLog) {
+            Copy-Item $setupLog artifacts/server-tests/windows-setup.log
+            Get-Content $setupLog
+          }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.runtime }}-verification
+          path: |
+            artifacts/server/SP-Backup-Server-*.exe
+            artifacts/server/*.zip
+            artifacts/server/*.tar.gz
+            artifacts/server/*.sha256
+            artifacts/server-tests/*.trx
+            artifacts/server-tests/compose-result.json
+            artifacts/server-tests/windows-installer-result.json
+            artifacts/server-tests/windows-snapshot-result.json
+            artifacts/server-tests/windows-upgrade-result.json
+            artifacts/server-tests/windows-installer-*.log
+            artifacts/server-tests/windows-setup.log
+          retention-days: 14
+      - if: always() && runner.os == 'Linux'
+        run: python3 tools/dev_server_db.py stop --state-dir /tmp/onec-server-ci --name onec-server-ci
+
+  proxmox-installer:
+    if: github.event_name != 'workflow_dispatch' || (inputs.platform != 'windows' && inputs.scope != 'compose' && inputs.scope != 'maintenance' && inputs.scope != 'installed' && inputs.scope != 'cross-host' && inputs.scope != 'clone-candidate' && inputs.scope != 'clone-lab' && inputs.scope != 'reports' && inputs.scope != 'integration' && inputs.scope != 'publish-accepted')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s tests/server -p 'test_proxmox*.py'
+      - name: Verify native installation with PostgreSQL and HTTPS on Debian 13
+        run: python3 tests/server/lxc_installer_smoke.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-proxmox-installer-verification
+          path: |
+            artifacts/server-tests/proxmox-installer-result.json
+            artifacts/server-tests/proxmox-update-result.json
+          retention-days: 14
