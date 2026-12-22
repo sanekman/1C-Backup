@@ -534,6 +534,11 @@ jobs:
             }
           } finally { $zip.Dispose() }
       - run: python tools/build_windows_installer.py
+      - name: Verify a clean profile before testing the closed beta installer
+        if: github.ref == 'refs/tags/v0.2.0-beta.1'
+        shell: pwsh
+        run: |
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'OneCBackup')) { throw 'Expected an unused test profile.' }
       - run: python tests/distribution/installer_smoke.py
       - name: Check closed beta upgrade
         if: github.ref == 'refs/tags/v0.2.0-beta.1'
@@ -543,7 +548,13 @@ jobs:
           PREVIOUS_VERSION: '0.2.0-alpha.52'
           EXPECTED_VERSION: '0.2.0-beta.1'
           SPBACKUP_CANDIDATE_DIR: artifacts
-        run: ./tests/distribution/retention_upgrade.ps1
+        run: |
+          $profile = Join-Path $env:LOCALAPPDATA 'OneCBackup'
+          if (Test-Path $profile) {
+            Move-Item -LiteralPath $profile -Destination (Join-Path $env:RUNNER_TEMP 'installer-smoke-profile')
+          }
+          ./tests/distribution/retention_upgrade.ps1
+          Get-Content artifacts/retention-upgrade/result.json
       - uses: actions/upload-artifact@v4
         if: github.ref != 'refs/tags/v0.2.0-beta.1'
         with:
