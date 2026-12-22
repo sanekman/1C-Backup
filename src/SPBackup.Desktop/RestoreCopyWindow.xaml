@@ -1,7 +1,7 @@
 <Window x:Class="SPBackup.Desktop.RestoreCopyWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Восстановление копии" Width="540" Height="490" MinWidth="420" MinHeight="340"
+ Title="Восстановление копии" Width="650" Height="565" MinWidth="420" MinHeight="340"
  WindowStartupLocation="CenterOwner">
  <Grid Margin="18" FocusManager.FocusedElement="{Binding ElementName=PickFolderButton}">
   <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -9,6 +9,10 @@
    <StackPanel>
     <TextBlock Text="1 из 2. Выберите параметры восстановления" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" />
     <TextBlock x:Name="CopyName" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+    <DockPanel x:Name="PointOptions" Visibility="Collapsed" Margin="0,6">
+     <Button x:Name="SwitchPoint" DockPanel.Dock="Right" Content="Выбрать" Margin="8,0,0,0" Click="SwitchPoint_Click"/>
+     <ComboBox x:Name="PointPicker" DisplayMemberPath="Label" AutomationProperties.Name="Точка восстановления и хранилище"/>
+    </DockPanel>
     <TextBlock x:Name="CopySource" TextWrapping="Wrap" Margin="0,4,0,8" />
     <TextBlock x:Name="ChainStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
     <CheckBox x:Name="AllowOtherDestinations" Visibility="Collapsed" Margin="0,6,0,0"
@@ -21,6 +25,10 @@
      <TextBox x:Name="TargetFolder" Text="Папка не выбрана" IsReadOnly="True" AutomationProperties.Name="Папка назначения" />
     </DockPanel>
     <TextBlock x:Name="FolderHint" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" />
+    <TextBlock x:Name="SpaceSummary" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Margin="0,6"/>
+    <Expander x:Name="ArchiveList" Header="Необходимые архивы" Visibility="Collapsed">
+     <TextBox x:Name="ArchivePaths" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="105" VerticalScrollBarVisibility="Auto"/>
+    </Expander>
     <TextBlock x:Name="PasswordHint" TextWrapping="Wrap" Margin="0,12,0,4" />
     <Expander x:Name="AlternatePassword" Header="Ввести другой пароль для этой операции" Expanded="AlternatePassword_Expanded" Collapsed="AlternatePassword_Collapsed">
      <PasswordBox x:Name="OverridePassword" MaxLength="1024" AutomationProperties.Name="Пароль архива для этой операции" Margin="0,5,0,0" />
@@ -29,8 +37,10 @@
     <StackPanel x:Name="FileSelection" Visibility="Collapsed" Margin="0,8,0,0">
      <WrapPanel>
       <Button x:Name="ChooseFilesButton" Content="Выбрать файлы и папки…" Click="ChooseFiles_Click" Margin="0,0,8,0" />
+      <Button x:Name="CalculateSpace" Content="Проверить архивы и рассчитать место" Click="ChooseFiles_Click" Margin="0,0,8,0" Visibility="Collapsed"/>
       <Button x:Name="RestoreAllButton" Content="Вся копия" Click="RestoreAll_Click" Visibility="Collapsed" />
      </WrapPanel>
+     <TextBox x:Name="Inspection" IsReadOnly="True" Visibility="Collapsed" MaxHeight="100" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Результат проверки архивов"/>
      <TextBlock x:Name="SelectionStatus" Text="Будет восстановлена вся копия." TextWrapping="Wrap" Margin="0,4,0,0"
       AutomationProperties.LiveSetting="Polite" />
     </StackPanel>

@@ -96,6 +96,9 @@ public sealed class AgentReliabilityTests : IDisposable
         Assert.False(items.Single(x => x.Path == "sub2/book.txt").FromEarlierSnapshot);
         var result = await restorer.RestoreAsync(partial, job, Folder("out"), selectedPaths: ["sub/book.txt"]);
         Assert.Contains("sub", result.SkippedPaths!);
+        var inspection = await restorer.InspectAsync(partial, job, verifyChain: true);
+        Assert.Contains("sub", inspection.SkippedPaths);
+        Assert.Equal(2L, inspection.Items.Single(i => i.Path == "sub/book.txt").Length);
     }
 
     [Fact]

@@ -10,6 +10,8 @@ public enum FileBackupMode { Full, Incremental }
 public sealed record BackupJob
 {
     [JsonIgnore]
+    internal DateTimeOffset? ScheduledForUtc { get; init; }
+    [JsonIgnore]
     internal DeliveryOperation? Delivery { get; init; }
 
     // Execution provenance travels with the selected immutable job, never with its configuration JSON.

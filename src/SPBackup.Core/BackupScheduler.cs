@@ -74,7 +74,7 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
                     catch (Exception ex) when (AgentRuntimeWarnings.Recoverable(ex)) { startupError = ex; }
                     if (startupError is null)
                     {
-                        try { await execute(job, cancellationToken); }
+                        try { await execute(job with { ScheduledForUtc = now.ToUniversalTime() }, cancellationToken); }
                         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
                         catch (Exception ex) { startupError = ex; }
                     }
@@ -149,8 +149,18 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
         else if (!alreadyObserved && cursor.Next < latest && BackupSchedule.LastRun(job, latest.AddTicks(-1), zone) is { } older)
             lastMissed = new(older, CatchUpAttempted: false);
 
+        var reason = cursor.LastMissedReason;
+        if (lastMissed != cursor.LastMissed && lastMissed is not null)
+        {
+            reason = lastMissed.CatchUpAttempted ? "При возобновлении расписания ещё действовал допуск опоздания."
+                : alreadyObserved ? "За один цикл планировщика наступило несколько сроков. Выбран более ранний запуск."
+                : lastMissed.ScheduledAt < latest ? "При возобновлении расписания выбран более поздний срок."
+                : job.CatchUpWithinMinutes is { } limit ? $"К моменту возобновления расписания истёк допуск опоздания ({limit} мин)."
+                : "На момент возобновления расписания запуск с опозданием был отключён.";
+        }
         token.ThrowIfCancellationRequested();
-        cursors[job.Id] = cursor with { Next = BackupSchedule.NextRun(job, now, zone), LastMissed = lastMissed };
+        cursors[job.Id] = cursor with { Next = BackupSchedule.NextRun(job, now, zone), LastMissed = lastMissed,
+            LastMissedReason = reason };
         await calendar!.WriteAsync(cursors, token);
         observedCalendars.Add(job.Id);
         return executeAt;
@@ -161,7 +171,7 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
     {
         token.ThrowIfCancellationRequested();
         Exception? error = null;
-        try { await execute(job, token); }
+        try { await execute(job with { ScheduledForUtc = scheduledAt.ToUniversalTime() }, token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex) { error = ex; }
         return new(job.Id, scheduledAt, error);

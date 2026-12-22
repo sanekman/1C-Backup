@@ -232,7 +232,7 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
             await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, job, 0, null, Path.GetFileName(prepared.Path));
             var stored = (await storage.StoreAsync(prepared.Path,
                 DeliveryOperation.Bind(job, pending is null ? null : runId, 0, stagingDirectory), cancellationToken)) with
-            { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, FileCount = prepared.FileCount };
+            { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, RestoredBytes = prepared.RestoredBytes, FileCount = prepared.FileCount };
             if (pending?.Contains(stored) == false)
                 throw new InvalidDataException("Доставленная копия отличается от подготовленной.");
             DiagnosticLog.Current.Write(DiagnosticEvent.DestinationStored, jobId: job.Id, storageKind: job.StorageKind, destinationIndex: 1, values: new(Bytes: stored.Length));
@@ -306,7 +306,7 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
                     await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, target, index - 1, null, Path.GetFileName(prepared.Path));
                     var stored = (await storage.StoreAsync(prepared.Path,
                         DeliveryOperation.Bind(target, pending is null ? null : runId, index - 1, stagingDirectory), cancellationToken))
-                        with { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, FileCount = prepared.FileCount };
+                        with { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, RestoredBytes = prepared.RestoredBytes, FileCount = prepared.FileCount };
                     if (pending?.Contains(stored) == false)
                         throw new InvalidDataException("Доставленная копия отличается от подготовленной.");
                     // A delivered file must enter the ledger even if cancellation was requested meanwhile.

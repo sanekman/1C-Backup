@@ -761,11 +761,14 @@ public partial class MainWindow : Window
                     && partialRun.Configuration.ConnectionId == new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings).ConnectionId
                     && partialRun.Configuration.JobScope == ManagedJobBindings.Scope(j)));
         RetryDeliveryButton.Visibility = redelivering || retryAllowed ? Visibility.Visible : Visibility.Collapsed;
-        RetryDeliveryButton.Content = redelivering ? "Остановить доставку" : "Повторить доставку";
+        RetryDeliveryButton.Content = waitingForDelivery ? "Прекратить ожидание" :
+            redelivering ? "Остановить доставку" : "Повторить доставку";
         RetryDeliveryButton.IsEnabled = redelivering ? copyVerification is { IsCancellationRequested: false }
-            : retryAllowed && ready && idle && configurationReady && engineAvailable && schedulingTask is null &&
+            : retryAllowed && ready && idle && configurationReady && (engineAvailable || CanSendDelivery) && schedulingTask is null &&
                 !editorOpen && !copiesRefreshing && !historyRefreshing;
-        RetryDeliveryButton.ToolTip = redelivering ? "Уже записанные копии сохранятся."
+        RetryDeliveryButton.ToolTip = waitingForDelivery ? "Принятую команду служба завершит самостоятельно."
+            : CanSendDelivery ? "Передать повторную доставку фоновому агенту."
+            : redelivering ? "Уже записанные копии сохранятся."
             : !engineAvailable || schedulingTask is not null ? "Сначала остановите фоновое копирование."
             : "Доставить существующую копию только в неподтверждённые хранилища, без повторного запуска задания.";
         UpdateAutomationOverview();
@@ -1052,6 +1055,7 @@ public partial class MainWindow : Window
                     .Contains(query, StringComparison.CurrentCultureIgnoreCase)) == true);
         }
         if (RunHistory.SelectedItem is BackupRun selected && !RunHistory.Items.Contains(selected)) RunHistory.SelectedItem = null;
+        DeliveryQueueButton.Content = $"Очередь доставки ({historyRuns.Count(r => r.CanRetryDelivery)})";
         HistorySummary.Text = $"Показано: {RunHistory.Items.Count} из {historyRuns.Count}. Время — на этом компьютере. Экспорт включает выбранные фильтром записи.";
         if (ExportHistoryButton is not null) ExportHistoryButton.IsEnabled = ready && !historyRefreshing && RunHistory.Items.Count != 0;
     }
@@ -1066,6 +1070,7 @@ public partial class MainWindow : Window
     {
         RunDetails.Text = RunHistory.SelectedItem is BackupRun run ?
             $"Задание: {run.JobName}\nРезультат: {run.StatusDescription}\n"
+            + (JobRunOverview.Timing(run) is { Length: > 0 } timing ? timing + "\n" : "")
             + (GuidanceFor(run) is { Length: > 0 } advice ? advice + "\n" : "")
             + (run.Error is null ? "" : "Ошибка: " + run.Error + "\n")
             + (run.HasWarnings ? "Предупреждения:\n" + string.Join("\n", run.Warnings!) + "\n" : "")

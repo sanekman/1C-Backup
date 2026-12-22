@@ -26,7 +26,7 @@ internal sealed record PendingDelivery(string Scope, DateTimeOffset CompletedUtc
         return new(JobScope(job), completedUtc, new StoredBackup(Path.GetFullPath(prepared.Path), input.Length, hash)
         {
             ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot,
-            FileCount = prepared.FileCount
+            RestoredBytes = prepared.RestoredBytes, FileCount = prepared.FileCount
         });
     }
 

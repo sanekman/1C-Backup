@@ -233,7 +233,7 @@ public static class FileBackupChains
                     .ThenByDescending(record => record.StorageIdentity == selected.StorageIdentity).First()];
             }
             if (matches.Length != 1 || matches[0].Backup.FileSnapshot!.Depth != snapshot.Depth - 1)
-                throw new InvalidDataException("Отсутствует или неоднозначна предыдущая копия файловой цепочки. Восстановление требует полную основу и все последующие изменения.");
+                throw new InvalidDataException("Отсутствует или неоднозначна предыдущая копия файловой цепочки. Восстановление требует полную основу и все последующие изменения. ID снимка: " + parent.ToString("N"));
             current = matches[0];
         }
         result.Reverse(); return result;

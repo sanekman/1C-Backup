@@ -69,7 +69,7 @@ internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalo
                 var stored = await storage.StoreAsync(path, target, token);
                 if (stored.Length != source.Backup.Length || !stored.Sha256.Equals(source.Backup.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Доставленный предшествующий архив не совпадает с проверенным источником.");
-                stored = stored with { FileSnapshot = source.Backup.FileSnapshot, ArchivePasswordKey = source.Backup.ArchivePasswordKey, FileCount = source.Backup.FileCount };
+                stored = stored with { FileSnapshot = source.Backup.FileSnapshot, ArchivePasswordKey = source.Backup.ArchivePasswordKey, RestoredBytes = source.Backup.RestoredBytes, FileCount = source.Backup.FileCount };
                 // Preserve original full-copy time: catch-up must not shift the weekly full-copy date.
                 var replacement = BackupCatalog.CreateRecord(target, stored, source.CompletedUtc);
                 await catalog.RegisterAsync(target, replacement, CancellationToken.None, existing);

@@ -7,6 +7,8 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
     StoredBackup? Backup = null, string? Error = null, IReadOnlyList<string>? Warnings = null)
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? ScheduledForUtc { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? DurationMilliseconds { get; init; }
     [System.Text.Json.Serialization.JsonInclude]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -14,6 +16,34 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
     [System.Text.Json.Serialization.JsonInclude]
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     internal PendingDelivery? PendingDelivery { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTimeOffset? NextDeliveryUtc => PendingDelivery is null || !CanRetryDelivery ? null :
+        Destinations!.Max(d => d.LastRetryUtc)?.AddMinutes(5) ?? FinishedUtc?.AddMinutes(1);
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public long? TemporaryBytes
+    {
+        get
+        {
+            if (PendingCleanup is not { } cleanup) return null;
+            var files = cleanup.Files.ToDictionary(f => f.Path, f => f.Length, StringComparer.OrdinalIgnoreCase);
+            if (cleanup.SqlSource is { } sql) files[sql.Path] = sql.Length;
+            if (PendingDelivery is { } ready) files[ready.Artifact.Location] = ready.Artifact.Length;
+            return files.Values.Sum();
+        }
+    }
+
+    public string? DeliveryBlockReason(BackupJob? job, string workRoot)
+    {
+        if (job is null) return "Задание недоступно";
+        if (Configuration != job.ExecutionConfiguration && (Configuration is null || job.ExecutionConfiguration is not null))
+            return "Ревизия изменилась";
+        if (!ManagedJobBindings.Ready(job)) return "Требуется доступ";
+        if (PendingDelivery is null) return "Только вручную";
+        if (!PendingDelivery.Matches(this, job, workRoot)) return "Настройки изменились";
+        return job.Enabled ? null : "Задание выключено";
+    }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public bool CanRetryDelivery => (Status == BackupRunStatus.PartiallySucceeded ||
         PendingDelivery is not null && Status is BackupRunStatus.Failed or BackupRunStatus.Interrupted)

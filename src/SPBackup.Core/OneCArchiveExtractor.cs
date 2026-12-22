@@ -8,6 +8,23 @@ public sealed record ExtractedOneCFile(string Path, long Length, string Sha256);
 /// <summary>Extracts a verified file-base archive into a new directory, without touching an existing base.</summary>
 public sealed class OneCArchiveExtractor(IArchivePasswordStore? passwords = null)
 {
+    public static long ReadSize(BackupRecord record, BackupJob job)
+    {
+        var source = BackupCopyVerifier.ValidateRecord(record, job);
+        if (File.GetAttributes(source).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Извлечение через символическую ссылку запрещено.");
+        using var archive = new ZipFile(source);
+        return DatabaseEntry(archive).Size;
+    }
+
+    private static ZipEntry DatabaseEntry(ZipFile archive)
+    {
+        if (archive.Count != 1 || !string.Equals(archive[0].Name, "1Cv8.1CD", StringComparison.OrdinalIgnoreCase)
+            || archive[0].Size <= 0)
+            throw new InvalidDataException("Нужен архив с одним непустым файлом 1Cv8.1CD без вложенных каталогов.");
+        return archive[0];
+    }
+
     public async Task<ExtractedOneCFile> ExtractAsync(BackupRecord record, BackupJob job, string parentDirectory,
         CancellationToken cancellationToken = default, string? passwordOverride = null)
     {
@@ -29,10 +46,9 @@ public sealed class OneCArchiveExtractor(IArchivePasswordStore? passwords = null
             throw new InvalidDataException("Размер или SHA256 архива не совпадает с журналом. Извлечение остановлено.");
         input.Position = 0;
         using var archive = new ZipFile(input) { IsStreamOwner = false };
-        if (archive.Count != 1 || !string.Equals(archive[0].Name, "1Cv8.1CD", StringComparison.OrdinalIgnoreCase)
-            || archive[0].Size <= 0)
-            throw new InvalidDataException("Нужен архив с одним непустым файлом 1Cv8.1CD без вложенных каталогов.");
-        var entry = archive[0];
+        var entry = DatabaseEntry(archive);
+        BackupDiskSpace.RequireAvailable(parentDirectory, entry.Size, BackupDiskSpace.AvailableBytes,
+            "Для извлечения файла базы нужно");
         if (entry.IsCrypted)
         {
             var password = passwordOverride ?? await ArchivePasswords.ResolveAsync(record.Backup.ArchivePasswordKey, passwords, cancellationToken);

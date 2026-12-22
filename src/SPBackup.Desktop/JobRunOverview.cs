@@ -32,6 +32,22 @@ public sealed record JobRunOverview(IReadOnlyDictionary<Guid, BackupRun>? Runs, 
         return new(latest) { Delivered = delivered };
     }
 
+    internal static string DeliveryTime(BackupRun run)
+    {
+        if (!RunDiagnosis.Recovered(run)) return "";
+        var confirmed = run.Destinations!.Max(d => d.RedeliveredUtc);
+        return $"Копия от {run.StartedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss} подтверждена во всех хранилищах после повтора {confirmed?.ToLocalTime():dd.MM.yyyy HH:mm:ss}.";
+    }
+
+    internal static string Timing(BackupRun run)
+    {
+        var lines = new List<string>();
+        if (run.ScheduledForUtc is { } scheduled)
+            lines.Add($"План · {scheduled.ToLocalTime():dd.MM.yyyy HH:mm:ss}  Фактическое начало · {run.StartedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}");
+        if (RunDiagnosis.Recovered(run)) lines.Add(DeliveryTime(run));
+        return string.Join("\n", lines);
+    }
+
     internal static string DestinationDetails(DestinationResult target) => target.Destination + " — "
         + (target.Record is { } saved ? "Сохранено · " + saved.Backup.Location
             : "Доставка не подтверждена" + (string.IsNullOrWhiteSpace(target.Error) ? "" : " · " + target.Error))

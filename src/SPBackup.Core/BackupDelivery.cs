@@ -8,7 +8,7 @@ public sealed class BackupDelivery(IBackupStorage storage, IArchivePasswordStore
     {
         using var prepared = await PrepareFileAsync(job, completedBackupPath, stagingDirectory, cancellationToken);
         return (await storage.StoreAsync(prepared.Path, job, cancellationToken)) with
-        { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, FileCount = prepared.FileCount };
+        { ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot, RestoredBytes = prepared.RestoredBytes, FileCount = prepared.FileCount };
     }
 
     internal async Task<PreparedBackup> PrepareFileAsync(BackupJob job, string completedBackupPath,
@@ -20,7 +20,7 @@ public sealed class BackupDelivery(IBackupStorage storage, IArchivePasswordStore
             if (job.IsFileSnapshot)
             {
                 var manifest = await FileBackupZip.ReadManifestAsync(completedBackupPath, password, cancellationToken);
-                return new PreparedBackup(completedBackupPath, null) { FileSnapshot = manifest.GetSnapshot(), FileCount = manifest.Files.Count };
+                return new PreparedBackup(completedBackupPath, null) { FileSnapshot = manifest.GetSnapshot(), FileCount = manifest.Files.Count, RestoredBytes = manifest.Files.Sum(file => file.Length) };
             }
             if (password is not null && !(job.Kind == DatabaseKind.OneCFile && job.OneCMethod == OneCBackupMethod.FileArchive))
                 throw new InvalidDataException("Для шифрования требуется архивация в ZIP.");
@@ -54,6 +54,7 @@ public sealed class BackupDelivery(IBackupStorage storage, IArchivePasswordStore
 internal sealed record PreparedBackup(string Path, string? OwnedDirectory) : IDisposable
 {
     internal FileBackupSnapshot? FileSnapshot { get; init; }
+    internal long? RestoredBytes { get; init; }
     internal int? FileCount { get; init; }
     internal bool Retain { get; set; }
     public void Dispose() { if (!Retain && OwnedDirectory is not null) Directory.Delete(OwnedDirectory, recursive: true); }

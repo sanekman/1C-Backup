@@ -10,7 +10,7 @@ public partial class MainWindow
     private BackupJob? selectedScheduleJob;
     private AgentMode? selectedScheduleMode;
     private JobSchedulePreview? selectedSchedulePreview;
-    private Dictionary<Guid, (BackupJob Job, MissedScheduledRun Missed)> missedSchedules = [];
+    private Dictionary<Guid, (BackupJob Job, MissedRunDetails Missed)> missedSchedules = [];
     private DateTimeOffset missedSchedulesReadAt;
     private string? missedSchedulesProfile;
     private bool missedSchedulesReadFailed;
@@ -32,7 +32,7 @@ public partial class MainWindow
         try
         {
             var jobs = Jobs.Items.OfType<BackupJob>().ToArray();
-            var statuses = await LocalBackupDispatcher.ReadMissedRunsAsync(profile, jobs);
+            var statuses = await LocalBackupDispatcher.ReadMissedDetailsAsync(profile, jobs);
             missedSchedules = jobs.Where(job => statuses.ContainsKey(job.Id))
                 .ToDictionary(job => job.Id, job => (job, statuses[job.Id]));
             missedSchedulesReadFailed = false;
@@ -74,10 +74,27 @@ public partial class MainWindow
         if (job.Enabled && job.ScheduleKind is ScheduleKind.Daily or ScheduleKind.Weekly)
         {
             if (missedSchedules.TryGetValue(job.Id, out var state) && ReferenceEquals(state.Job, job))
-                lines.Add((state.Missed.CatchUpAttempted ? "Назначен запуск с опозданием · " : "Пропущенный запуск · ")
-                    + state.Missed.ScheduledAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm zzz"));
+            {
+                var missed = state.Missed.Run;
+                lines.Add((missed.CatchUpAttempted ? "Назначен запуск с опозданием · " : "Пропущенный запуск · ")
+                    + missed.ScheduledAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm zzz")
+                    + (state.Missed.Reason is { } reason ? "\n" + reason : ""));
+            }
             if (missedSchedulesReadFailed) lines.Add("Сведения о пропущенных запусках недоступны.");
         }
+        var scheduled = historyRuns.FirstOrDefault(r => r.JobId == job.Id && r.ScheduledForUtc.HasValue);
+        if (scheduled is not null)
+        {
+            var details = new List<string> { JobRunOverview.Timing(scheduled), "Результат запуска — " + scheduled.StatusDescription };
+            if (scheduled.Destinations is { Count: > 0 } destinations)
+                details.AddRange(destinations.Select(JobRunOverview.DestinationDetails));
+            else if (scheduled.Backup is { } copy) details.Add("Копия · " + copy.Location);
+            if (scheduled.Error is { } errorText) details.Add("Исходная ошибка · " + errorText);
+            lines.Add(string.Join("\n", details));
+        }
+        var recentRetry = historyRuns.FirstOrDefault(r => r.JobId == job.Id && RunDiagnosis.Recovered(r));
+        if (recentRetry is not null && recentRetry != scheduled)
+            lines.Add(JobRunOverview.DeliveryTime(recentRetry));
         if (preview.Runs.Count > 0)
         {
             lines.Add("Время на этом компьютере: " + TimeZoneInfo.Local.DisplayName);

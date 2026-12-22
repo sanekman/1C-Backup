@@ -51,12 +51,23 @@ public partial class MainWindow
             job = historical;
         }
         IReadOnlyList<BackupRecord>? alternate = null;
+        var original = RecoveryJobs.FirstOrDefault(j => j.Id == row.Record.JobId);
+        if (original is null) return;
+        long? workFree = null;
+        var size = row.Record.Backup.RestoredBytes;
         preparingCopyRestore = true;
         UpdateRunControls();
         try
         {
             var records = files ? copyRows.Select(copy => copy.Record).ToArray() : [];
             var missing = await Task.Run(() => FirstMissingLocalArchive(chain));
+            if (files)
+            {
+                var work = job?.TemporaryDirectory ?? EffectiveWorkDirectory;
+                workFree = await Task.Run(() => BackupDiskSpace.AvailableBytes(work));
+            }
+            else if (missing is null)
+                size = await Task.Run(() => OneCArchiveExtractor.ReadSize(row.Record, original));
             if (job is not null && (missing is not null || chain.Count == 0))
                 alternate = await Task.Run(() => TryMultiStorageChain(row.Record, job, records, checkLocalAvailability: true));
             if (!CopiesView.IsVisible || Copies.SelectedItem is not BackupCopyRow current || current.Record != row.Record) return;
@@ -66,6 +77,11 @@ public partial class MainWindow
                     : "Восстановление невозможно. Не найден архив: " + missing;
                 return;
             }
+        }
+        catch (Exception error)
+        {
+            CopyVerificationStatus.Text = "Не удалось подготовить восстановление. " + error.Message;
+            return;
         }
         finally
         {
@@ -80,15 +96,28 @@ public partial class MainWindow
         if (job is not null)
         {
             var restorer = new FileBackupRestorer(backupStorage, EffectiveCatalog, EffectiveWorkDirectory, new WindowsArchivePasswordStore());
-            dialog.ReadContents = async (password, useOtherDestinations, token) =>
+            dialog.ReadContents = async (password, useOtherDestinations, verifyChain, token) =>
             {
                 using var lease = AcquireEngineOrReport();
                 if (lease is null) throw new InvalidOperationException(Status.Text);
-                return await Task.Run(() => restorer.ReadContentsAsync(row.Record, job, token, password, useOtherDestinations), token);
+                return await Task.Run(() => restorer.InspectAsync(row.Record, job, token, password, useOtherDestinations, verifyChain), token);
             };
         }
+        var choices = Copies.Items.OfType<BackupCopyRow>().Where(copy => copy.Record.JobId == row.Record.JobId &&
+            (files ? copy.Record.Backup.FileSnapshot?.SourceIdentity == row.Record.Backup.FileSnapshot!.SourceIdentity :
+                CanExtractCopy(copy.Record, original)));
+        dialog.SetPlan(row, choices, alternate ?? chain, size, workFree, files);
         CopyRestoreDialogOpened?.Invoke(dialog);
-        if (dialog.ShowDialog() != true || dialog.ParentDirectory is not { } parent
+        var accepted = dialog.ShowDialog();
+        if (dialog.RequestedPoint is { } point && Copies.Items.Contains(point))
+        {
+            Copies.SelectedItem = point;
+            Copies.ScrollIntoView(point);
+            if (files && copyRestoreChainError is not null) CopyVerificationStatus.Text = copyRestoreChainError;
+            else await ShowRestoreCopyAsync(files);
+            return;
+        }
+        if (accepted != true || dialog.ParentDirectory is not { } parent
             || Copies.SelectedItem is not BackupCopyRow selected || selected.Record != row.Record) return;
         if (files) await RestoreSelectedFilesAsync(parent, dialog.PasswordOverride, dialog.SelectedPaths, dialog.UseOtherDestinations, historical);
         else await ExtractSelectedCopyAsync(parent, dialog.PasswordOverride);

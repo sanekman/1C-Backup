@@ -32,6 +32,43 @@ public sealed class MultipleDestinationsTests : IDisposable
             Path.Combine(root, "work"));
     }
 
+    [Fact]
+    public async Task ServiceDeliveryRequestUsesOriginalRunAndRejectsAnotherSession()
+    {
+        var job = Job;
+        var executor = new Executor();
+        var storage = new Storage { FailAll = true };
+        var runner = Runner(executor, storage);
+        var planned = DateTimeOffset.UtcNow.AddMinutes(-10);
+        var run = await runner.RunAsync(job with { ScheduledForUtc = planned });
+        Assert.Equal(planned, run.ScheduledForUtc);
+        Assert.Equal(run.FinishedUtc!.Value.AddMinutes(1), run.NextDeliveryUtc);
+        Assert.Equal(new FileInfo(storage.Paths.First()).Length, run.TemporaryBytes);
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await new LocalAgentControlStore(root).WriteAsync(new(id, Environment.ProcessId, now, now,
+            LocalAgentPhase.Running) { CanRetryDelivery = true });
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var queue = new LocalDeliveryQueue(root, id);
+        var result = queue.SubmitAsync(run, job, stop.Token);
+        var retry = new BackupRedelivery(storage, Catalog, History, new Passwords());
+        var work = Path.Combine(root, "work");
+        storage.FailAll = false;
+        await new LocalDeliveryQueue(root, Guid.NewGuid()).ProcessAsync(runner, new Jobs(job), retry, work, stop.Token);
+        Assert.Empty(await Catalog.ReadAsync());
+        while (!result.IsCompleted)
+        {
+            await queue.ProcessAsync(runner, new Jobs(job), retry, work, stop.Token);
+            await Task.Delay(50, stop.Token);
+        }
+        Assert.Contains("2 из 2", await result);
+        Assert.Equal(1, executor.Count);
+        var saved = Assert.Single(await History.ReadAsync());
+        Assert.Equal(planned, saved.ScheduledForUtc);
+        Assert.Null(saved.NextDeliveryUtc);
+        Assert.Null(saved.TemporaryBytes);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

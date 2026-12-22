@@ -140,6 +140,26 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
             }
         }
         var initialized = InitializeExecutionAsync();
+        async Task DeliveryLoop()
+        {
+            await initialized;
+            if (!OperatingSystem.IsWindows()) return;
+            var requests = new LocalDeliveryQueue(directory, state.SessionId);
+            var retry = new BackupRedelivery(storage, catalog, history, new WindowsArchivePasswordStore());
+            lock (stateGate) Volatile.Write(ref state, state with { CanRetryDelivery = true });
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+            while (await timer.WaitForNextTickAsync(lifetime.Token))
+            {
+                try
+                {
+                    await requests.ProcessAsync(runner, source, retry, workRoot, lifetime.Token);
+                    warnings.Set("Запрос доставки", null);
+                }
+                catch (Exception error) when (!lifetime.IsCancellationRequested)
+                { warnings.Set("Запрос доставки", error); }
+            }
+        }
+        var deliveriesTask = manual is null && OperatingSystem.IsWindows() ? DeliveryLoop() : Task.CompletedTask;
         async Task StorageCheckLoop()
         {
             await initialized;
@@ -387,6 +407,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
         try
         {
             Task[] supervised = [executionTask, controlTask, monitoringTask, manualRequestsTask, storageChecksTask, sourceChecksTask];
+            if (OperatingSystem.IsWindows()) supervised = [.. supervised, deliveriesTask];
             if (managedProfile is not null) supervised = [.. supervised, remoteCommandsTask];
             var completed = manual is null ? await Task.WhenAny(supervised) : await Task.WhenAny(executionTask, controlTask);
             await completed;
@@ -396,7 +417,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
         finally
         {
             lifetime.Cancel();
-            try { await Task.WhenAll(executionTask, controlTask, monitoringTask, notificationTask, notificationTestTask, hubTask, serverMonitoringTask, recoveryKitsTask, manualRequestsTask, storageChecksTask, sourceChecksTask, connectionTask, remoteCommandsTask); }
+            try { await Task.WhenAll(executionTask, deliveriesTask, controlTask, monitoringTask, notificationTask, notificationTestTask, hubTask, serverMonitoringTask, recoveryKitsTask, manualRequestsTask, storageChecksTask, sourceChecksTask, connectionTask, remoteCommandsTask); }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             catch (Exception ex) { failure ??= ex; }
             var error = failure?.Message ?? (manual is not null && (lastRun?.Status is BackupRunStatus.Failed or BackupRunStatus.PartiallySucceeded) ? lastRun.Error : null);

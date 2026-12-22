@@ -24,15 +24,19 @@ public sealed class LocalBackupDispatcher
         Enum.IsDefined(job.StorageKind);
 
     public static async Task<IReadOnlyDictionary<Guid, MissedScheduledRun>> ReadMissedRunsAsync(
+        string profileDirectory, IEnumerable<BackupJob> jobs, CancellationToken token = default) =>
+        (await ReadMissedDetailsAsync(profileDirectory, jobs, token)).ToDictionary(pair => pair.Key, pair => pair.Value.Run);
+
+    public static async Task<IReadOnlyDictionary<Guid, MissedRunDetails>> ReadMissedDetailsAsync(
         string profileDirectory, IEnumerable<BackupJob> jobs, CancellationToken token = default)
     {
         var cursors = await new CalendarScheduleState(Path.Combine(profileDirectory, "calendar-schedule.json")).ReadAsync(token);
-        var result = new Dictionary<Guid, MissedScheduledRun>();
+        var result = new Dictionary<Guid, MissedRunDetails>();
         foreach (var job in jobs.Where(CalendarScheduleState.Tracks))
         {
             if (cursors.GetValueOrDefault(job.Id) is { LastMissed: { } missed } cursor
                 && cursor.Schedule == CalendarScheduleState.Identity(job, BackupSchedule.ResolveTimeZone(job.TimeZoneId)))
-                result[job.Id] = missed;
+                result[job.Id] = new(missed, cursor.LastMissedReason);
         }
         return result;
     }

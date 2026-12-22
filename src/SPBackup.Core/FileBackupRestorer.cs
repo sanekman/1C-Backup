@@ -7,7 +7,12 @@ public sealed record RestoredFileBackup(string Directory, int Files, int Archive
 {
     public IReadOnlyList<string>? SkippedPaths { get; init; }
 }
-public sealed record FileRestoreItem(string Path, bool IsDirectory, bool FromEarlierSnapshot);
+public sealed record FileRestoreItem(string Path, bool IsDirectory, bool FromEarlierSnapshot)
+{
+    public long Length { get; init; }
+}
+
+public sealed record FileRestoreInspection(IReadOnlyList<FileRestoreItem> Items, IReadOnlyList<string> SkippedPaths);
 
 /// <summary>Restores a verified chain into an owned new directory; existing files are never overwritten.</summary>
 public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog catalog, string defaultWorkRoot,
@@ -16,7 +21,12 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
     internal Func<string, long?> AvailableBytes { get; init; } = BackupDiskSpace.AvailableBytes;
 
     public async Task<IReadOnlyList<FileRestoreItem>> ReadContentsAsync(BackupRecord selected, BackupJob job,
-        CancellationToken cancellationToken = default, string? passwordOverride = null, bool allowOtherDestinations = false)
+        CancellationToken cancellationToken = default, string? passwordOverride = null, bool allowOtherDestinations = false) =>
+        (await InspectAsync(selected, job, cancellationToken, passwordOverride, allowOtherDestinations)).Items;
+
+    public async Task<FileRestoreInspection> InspectAsync(BackupRecord selected, BackupJob job,
+        CancellationToken cancellationToken = default, string? passwordOverride = null, bool allowOtherDestinations = false,
+        bool verifyChain = false)
     {
         var plan = await ReadChainAsync(selected, job, allowOtherDestinations, cancellationToken);
         var password = await GetPasswordAsync(selected, passwordOverride, cancellationToken);
@@ -24,6 +34,18 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
         PrivateBackupDirectory.Create(work);
         try
         {
+            if (verifyChain)
+            {
+                foreach (var record in plan.Chain.Where(r => r.Id != selected.Id &&
+                    r.Backup.FileSnapshot?.SnapshotId != selected.Backup.FileSnapshot?.SnapshotId))
+                {
+                    var file = Path.Combine(work, record.Id.ToString("N") + ".zip");
+                    try { await ReadArchiveAsync(plan, record, job, file, password, cancellationToken); }
+                    catch (Exception error) when (error is not OperationCanceledException)
+                    { throw new IOException($"Архив {record.Backup.Location} недоступен. {error.Message}", error); }
+                    File.Delete(file);
+                }
+            }
             var archivePath = Path.Combine(work, "point.zip");
             var manifest = await ReadArchiveAsync(plan, selected, job, archivePath, password, cancellationToken);
             var skipped = (manifest.SkippedPaths ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -34,9 +56,10 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
                     if (skipped.Contains(path[..at])) return true;
                 return false;
             }
-            return manifest.Directories.Select(path => new FileRestoreItem(path, true, WasSkipped(path)))
-                .Concat(manifest.Files.Select(file => new FileRestoreItem(file.Path, false, WasSkipped(file.Path))))
+            var items = manifest.Directories.Select(path => new FileRestoreItem(path, true, WasSkipped(path)))
+                .Concat(manifest.Files.Select(file => new FileRestoreItem(file.Path, false, WasSkipped(file.Path)) { Length = file.Length }))
                 .OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+            return new(items, manifest.SkippedPaths ?? []);
         }
         finally { Directory.Delete(work, recursive: true); }
     }

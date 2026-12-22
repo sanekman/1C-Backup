@@ -3,12 +3,16 @@ using System.Text;
 
 namespace SPBackup.Core;
 
+public sealed record MissedRunDetails(MissedScheduledRun Run, string? Reason);
 public sealed record MissedScheduledRun(DateTimeOffset ScheduledAt, bool CatchUpAttempted);
 
 // The owning dispatcher holds the same profile lease used for startup schedules.
 internal sealed class CalendarScheduleState(string path)
 {
-    internal sealed record Cursor(string Schedule, DateTimeOffset Next, MissedScheduledRun? LastMissed = null);
+    internal sealed record Cursor(string Schedule, DateTimeOffset Next, MissedScheduledRun? LastMissed = null)
+    {
+        public string? LastMissedReason { get; init; }
+    }
     private readonly AgentJsonFile<Dictionary<Guid, Cursor>> file = new(path);
 
     internal static string PathBesideStartupMarker(string startupMarker) =>

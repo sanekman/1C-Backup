@@ -129,7 +129,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                             if (stored.Length != backup.Length || !string.Equals(stored.Sha256, backup.Sha256, StringComparison.OrdinalIgnoreCase))
                                 throw new InvalidDataException("Размер или SHA-256 доставленной копии не совпадает.");
                             var replacement = BackupCatalog.CreateRecord(target, stored with { FileSnapshot = snapshot,
-                                FileCount = backup.FileCount, ArchivePasswordKey = backup.ArchivePasswordKey }, completedUtc);
+                                RestoredBytes = backup.RestoredBytes, FileCount = backup.FileCount, ArchivePasswordKey = backup.ArchivePasswordKey }, completedUtc);
                             if (staged is not null)
                                 await BackupDeliveryJournal.WriteAsync(Path.Combine(run.WorkDirectory, "archive"), runId, target, i, replacement);
                             receipt = await catalog.RegisterAsync(target, replacement, CancellationToken.None, existing);

@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 namespace SPBackup.Core;
 
 /// <summary>Best-effort capacity visible to the executing account, including Windows share quotas.</summary>
-internal static class BackupDiskSpace
+public static class BackupDiskSpace
 {
-    internal static long? AvailableBytes(string directory)
+    public static long? AvailableBytes(string directory)
     {
         try
         {
@@ -58,7 +58,7 @@ internal static class BackupDiskSpace
         }
     }
 
-    internal static string Format(long bytes) => bytes >= 1024L * 1024 * 1024
+    public static string Format(long bytes) => bytes >= 1024L * 1024 * 1024
         ? $"{bytes / (1024d * 1024 * 1024):N2} ГиБ ({bytes:N0} байт)"
         : $"{bytes / (1024d * 1024):N2} МиБ ({bytes:N0} байт)";
 

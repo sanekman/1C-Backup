@@ -109,6 +109,10 @@ public sealed class SchedulerTests
             Assert.All(resumed, item => Assert.Equal(At(17, 23), item.ScheduledAt));
             Assert.Empty(await new BackupScheduler(null, state).RunDueAsync(jobs, resumedAt.AddMinutes(1), Execute));
             Assert.Empty(await new BackupScheduler(null, state).RunDueAsync(jobs, At(17, 22), Execute));
+            var details = await LocalBackupDispatcher.ReadMissedDetailsAsync(directory.FullName, jobs);
+            Assert.Contains("отключён", details[missed.Id].Reason);
+            Assert.Contains("истёк", details[expired.Id].Reason);
+            Assert.Contains("действовал", details[catchUp.Id].Reason);
             var status = await LocalBackupDispatcher.ReadMissedRunsAsync(directory.FullName, jobs);
             Assert.Equal(new MissedScheduledRun(At(17, 23), false), status[missed.Id]);
             Assert.Equal(new MissedScheduledRun(At(17, 23), true), status[catchUp.Id]);

@@ -775,7 +775,10 @@
        <TextBlock DockPanel.Dock="Left" Text="Поиск" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
        <TextBox x:Name="HistorySearch" TextChanged="HistorySearch_Changed" ToolTip="Поиск по заданию, пути или тексту ошибки" AutomationProperties.Name="Поиск в истории" />
       </DockPanel>
-      <TextBlock x:Name="HistorySummary" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
+      <DockPanel Margin="0,6,0,0">
+       <Button DockPanel.Dock="Right" x:Name="DeliveryQueueButton" Content="Очередь доставки" Click="DeliveryQueue_Click" Padding="10,4" Margin="8,0,0,0"/>
+       <TextBlock x:Name="HistorySummary" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
      </StackPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Padding="8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">

@@ -9,8 +9,7 @@ internal sealed class AutomaticRedelivery(IBackupJobSource source, BackupRunHist
         var due = (await history.ReadAsync(token))
             .Where(r => r.PendingDelivery is not null && r.CanRetryDelivery)
             .Select(r => (Run: r, Last: r.Destinations!.Max(d => d.LastRetryUtc)))
-            .Where(item => item.Last is null ? item.Run.FinishedUtc <= now.AddMinutes(-1)
-                : item.Last <= now.AddMinutes(-5))
+            .Where(item => item.Run.NextDeliveryUtc <= now)
             .OrderBy(item => item.Last ?? item.Run.FinishedUtc).ToArray();
         if (due.Length == 0) return null;
 

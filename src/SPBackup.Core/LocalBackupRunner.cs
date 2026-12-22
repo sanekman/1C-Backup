@@ -45,7 +45,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
             var issueStage = "WorkDirectory";
             using var warningScope = BackupWarningContext.Begin(warnings.Add);
             var run = new BackupRun(id, job.Id, job.Name, (timeProvider ?? TimeProvider.System).GetUtcNow(), null, BackupRunStatus.Running, work)
-            { Warnings = warnings, Configuration = job.ExecutionConfiguration };
+            { Warnings = warnings, Configuration = job.ExecutionConfiguration, ScheduledForUtc = job.ScheduledForUtc };
             // A corrupt or unwritable history prevents starting an untracked operation.
             try { await history.SaveAsync(run, cancellationToken); }
             catch (Exception ex) { log.Write(DiagnosticEvent.RunFailed, DiagnosticLevel.Error, ex); throw; }

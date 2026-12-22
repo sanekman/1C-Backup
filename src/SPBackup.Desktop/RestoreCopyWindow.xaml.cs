@@ -8,6 +8,72 @@ public partial class RestoreCopyWindow : Window
 {
     private CancellationTokenSource? readingContents;
     private readonly bool mixedChain;
+    private sealed record Point(BackupCopyRow Row)
+    {
+        public string Label => $"{Row.CompletedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss} · {Row.Record.StorageIdentity} · {Row.SizeDescription}";
+    }
+    private IReadOnlyList<FileRestoreItem>? contents;
+    private long? outputBytes;
+    private long temporaryBytes;
+    private long? temporaryFree;
+    private long? outputFree;
+    internal BackupCopyRow? RequestedPoint { get; private set; }
+
+    internal void SetPlan(BackupCopyRow selected, IEnumerable<BackupCopyRow> choices,
+        IReadOnlyList<BackupRecord> chain, long? size, long? workFree, bool files)
+    {
+        var points = choices.Select(row => new Point(row)).ToArray();
+        PointPicker.ItemsSource = points;
+        PointPicker.SelectedItem = points.FirstOrDefault(p => p.Row == selected);
+        var initial = PointPicker.SelectedItem;
+        SwitchPoint.IsEnabled = false;
+        PointPicker.SelectionChanged += (_, _) =>
+        {
+            SwitchPoint.IsEnabled = PointPicker.SelectedItem != initial;
+            UpdateRestoreAvailability();
+        };
+        PointOptions.Visibility = points.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ArchiveList.Visibility = Visibility.Visible;
+        ArchivePaths.Text = string.Join(Environment.NewLine, chain.Select((record, index) =>
+            $"{index + 1}. {record.Backup.Location} · {BackupDiskSpace.Format(record.Backup.Length)}"));
+        outputBytes = size;
+        temporaryBytes = files ? chain.Max(record => record.Backup.Length) : 0;
+        temporaryFree = workFree;
+        CalculateSpace.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
+        RefreshSpace();
+    }
+
+    private void SwitchPoint_Click(object sender, RoutedEventArgs e)
+    {
+        if (PointPicker.SelectedItem is not Point point || readingContents is not null) return;
+        RequestedPoint = point.Row;
+        DialogResult = false;
+    }
+
+    private void RefreshSpace()
+    {
+        long? required = outputBytes;
+        if (contents is not null)
+        {
+            var selected = SelectedPaths?.ToHashSet(StringComparer.Ordinal);
+            bool Included(string path)
+            {
+                if (selected is null || selected.Contains(path)) return true;
+                for (var i = path.LastIndexOf('/'); i > 0; i = path.LastIndexOf('/', i - 1))
+                    if (selected.Contains(path[..i])) return true;
+                return false;
+            }
+            required = contents.Where(item => !item.IsDirectory && Included(item.Path)).Sum(item => item.Length);
+        }
+        static string Amount(long? size) => size is long value ? BackupDiskSpace.Format(value) : "нет данных";
+        SpaceSummary.Text = "Размер файлов после восстановления — " + Amount(required)
+            + (ParentDirectory is null ? "" : " · свободно " + Amount(outputFree))
+            + (temporaryBytes == 0 ? "" : $"\nВременная папка — до {Amount(temporaryBytes)} · свободно {Amount(temporaryFree)}");
+        insufficient = required > outputFree || temporaryBytes > temporaryFree;
+        if (insufficient) SpaceSummary.Text += "\nНедостаточно места. Выберите другую папку или освободите место.";
+        UpdateRestoreAvailability();
+    }
+    private bool insufficient;
     internal RestoreCopyWindow(BackupCopyRow copy, bool files, int archives, int storages = 0,
         bool canReadOtherDestinations = false, bool requireOtherDestinations = false)
     {
@@ -37,17 +103,23 @@ public partial class RestoreCopyWindow : Window
     internal string? ParentDirectory { get; private set; }
     internal string? PasswordOverride { get; private set; }
     internal Func<OpenFolderDialog, bool>? PickFolderOverride { get; set; }
-    internal Func<string?, bool, CancellationToken, Task<IReadOnlyList<FileRestoreItem>>>? ReadContents { get; set; }
+    internal Func<string?, bool, bool, CancellationToken, Task<FileRestoreInspection>>? ReadContents { get; set; }
     internal Action<RestoreSelectionWindow>? SelectionDialogOpened { get; set; }
     internal IReadOnlyCollection<string>? SelectedPaths { get; private set; }
     internal bool UseOtherDestinations => AllowOtherDestinations.Visibility == Visibility.Visible && AllowOtherDestinations.IsChecked == true;
 
-    private void PickFolder_Click(object sender, RoutedEventArgs e)
+    private async void PickFolder_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = "Выберите папку назначения для восстановления" };
         if (!(PickFolderOverride?.Invoke(dialog) ?? (dialog.ShowDialog(this) == true))) return;
         ParentDirectory = TargetFolder.Text = dialog.FolderName;
-        UpdateRestoreAvailability();
+        outputFree = null;
+        RefreshSpace();
+        var folder = dialog.FolderName;
+        var free = await Task.Run(() => BackupDiskSpace.AvailableBytes(folder));
+        if (ParentDirectory != folder || !IsVisible || Review.IsVisible) return;
+        outputFree = free;
+        RefreshSpace();
     }
 
     private void AlternatePassword_Expanded(object sender, RoutedEventArgs e) => OverridePassword.Focus();
@@ -73,7 +145,7 @@ public partial class RestoreCopyWindow : Window
         }
         var lines = new List<string>
         {
-            CopyName.Text, CopySource.Text, "", ChainStatus.Text,
+            CopyName.Text, CopySource.Text, "", ChainStatus.Text, SpaceSummary.Text, ArchivePaths.Text, Inspection.Text,
             UseOtherDestinations ? "Разрешено чтение из других хранилищ задания." : "",
             "", "Папка назначения", ParentDirectory, FolderHint.Text, "",
             AlternatePassword.IsExpanded ? "Будет использован введённый пароль." : PasswordHint.Text
@@ -113,12 +185,22 @@ public partial class RestoreCopyWindow : Window
         if (ReadContents is null || readingContents is not null) return;
         using var cancellation = new CancellationTokenSource();
         readingContents = cancellation;
+        PointPicker.IsEnabled = CalculateSpace.IsEnabled = false;
         ChooseFilesButton.IsEnabled = ReviewButton.IsEnabled = RestoreAllButton.IsEnabled = false;
         SelectionStatus.Text = "Загружается и проверяется индекс выбранной копии…";
         try
         {
-            var items = await ReadContents(AlternatePassword.IsExpanded ? OverridePassword.Password : null, UseOtherDestinations, cancellation.Token);
+            var report = await ReadContents(AlternatePassword.IsExpanded ? OverridePassword.Password : null,
+                UseOtherDestinations, sender == CalculateSpace, cancellation.Token);
+            var items = report.Items;
             if (cancellation.IsCancellationRequested) return;
+            contents = items;
+            var skipped = report.SkippedPaths;
+            Inspection.Text = (sender == CalculateSpace ? "Архивы цепочки проверены." : "Индекс копии прочитан.")
+                + (skipped.Count == 0 ? "" : $"\nПропущено при копировании: {skipped.Count}. Возможны прежние версии.\n"
+                    + string.Join("\n", skipped.Take(100)) + (skipped.Count > 100 ? "\nПоказаны первые 100 путей." : ""));
+            Inspection.Visibility = Visibility.Visible;
+            if (sender == CalculateSpace) { RefreshSelection(); return; }
             var dialog = new RestoreSelectionWindow(items, SelectedPaths) { Owner = this };
             SelectionDialogOpened?.Invoke(dialog);
             if (dialog.ShowDialog() == true) SelectedPaths = dialog.SelectedPaths;
@@ -127,6 +209,8 @@ public partial class RestoreCopyWindow : Window
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error)
         {
+            Inspection.Visibility = Visibility.Collapsed;
+            Inspection.Text = "";
             if (!cancellation.IsCancellationRequested)
                 SelectionStatus.Text = SelectionLabel() + "\nНе удалось прочитать содержимое: " + error.Message;
         }
@@ -135,7 +219,8 @@ public partial class RestoreCopyWindow : Window
             readingContents = null;
             if (!cancellation.IsCancellationRequested)
             {
-                RestoreAllButton.IsEnabled = true;
+                PointPicker.IsEnabled = RestoreAllButton.IsEnabled = true;
+                RefreshSpace();
                 UpdateRestoreAvailability();
             }
         }
@@ -145,9 +230,10 @@ public partial class RestoreCopyWindow : Window
 
     private void UpdateRestoreAvailability()
     {
-        var canRead = readingContents is null && (!mixedChain || UseOtherDestinations);
+        var canRead = readingContents is null && (!mixedChain || UseOtherDestinations) && !(PointOptions.Visibility == Visibility.Visible && SwitchPoint.IsEnabled);
         ChooseFilesButton.IsEnabled = canRead;
-        ReviewButton.IsEnabled = canRead && ParentDirectory is not null;
+        CalculateSpace.IsEnabled = canRead;
+        ReviewButton.IsEnabled = canRead && !insufficient && ParentDirectory is not null;
     }
 
     private void RestoreAll_Click(object sender, RoutedEventArgs e)
@@ -161,6 +247,7 @@ public partial class RestoreCopyWindow : Window
 
     private void RefreshSelection()
     {
+        RefreshSpace();
         SelectionStatus.Text = SelectionLabel();
         RestoreAllButton.Visibility = SelectedPaths is null ? Visibility.Collapsed : Visibility.Visible;
     }

@@ -129,6 +129,8 @@ public partial class MainWindow
         CopyVerificationStatus.Text = "Выбрана проверенная копия. Для подтверждения восстановления извлеките данные в новую папку.";
     }
 
+    private bool waitingForDelivery;
+
     private async void RetryDelivery_Click(object sender, RoutedEventArgs e)
     {
         if (redelivering) { copyVerification?.Cancel(); return; }
@@ -146,6 +148,15 @@ public partial class MainWindow
         Status.Text = "Повторная доставка и проверка архивов…";
         try
         {
+            if (CanSendDelivery)
+            {
+                waitingForDelivery = true;
+                UpdateRunControls();
+                Status.Text = "Ожидание результата доставки от службы…";
+                var requests = new LocalDeliveryQueue(DesktopPaths.DataDirectory, backgroundState!.SessionId);
+                Status.Text = await requests.SubmitAsync(run, job, cancellation.Token);
+                return;
+            }
             var work = EffectiveWorkDirectory;
             using var lease = engine.Acquire();
             var token = cancellation.Token;
@@ -166,7 +177,7 @@ public partial class MainWindow
             var retry = new BackupRedelivery(backupStorage, EffectiveCatalog, history, new WindowsArchivePasswordStore());
             Status.Text = await Task.Run(() => retry.RetryAsync(run.RunId, saved, work, token), token);
         }
-        catch (OperationCanceledException) { Status.Text = "Повтор остановлен. Уже подтверждённые копии сохранены."; }
+        catch (OperationCanceledException) { Status.Text = waitingForDelivery ? "Ожидание завершено. Результат принятой команды появится в истории." : "Повтор остановлен. Уже подтверждённые копии сохранены."; }
         catch (Exception ex)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex);
@@ -176,6 +187,7 @@ public partial class MainWindow
         {
             try { await RefreshHistoryAsync(); await RefreshCopiesAsync(); }
             catch (Exception ex) { Status.Text = "Обновите историю и каталог. " + ex.Message; }
+            waitingForDelivery = false;
             redelivering = false;
             copyVerification = null;
             UpdateRunControls();
