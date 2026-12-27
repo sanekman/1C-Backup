@@ -31,8 +31,9 @@ public partial class ExternalMonitoringWindow
     private void UpdateMonitorControls()
     {
         var idle = ready && !busy && !lifetime.IsCancellationRequested;
-        Sources.IsEnabled = NewMonitorButton.IsEnabled = idle;
-        CollectMonitorButton.IsEnabled = DeleteMonitorButton.IsEnabled = idle && SelectedMonitor is not null;
+        Sources.IsEnabled = idle;
+        NewMonitorButton.IsEnabled = idle && !readOnly;
+        CollectMonitorButton.IsEnabled = DeleteMonitorButton.IsEnabled = !readOnly && idle && SelectedMonitor is not null;
     }
 
     private void BindMonitorSources(Guid? selectedId)

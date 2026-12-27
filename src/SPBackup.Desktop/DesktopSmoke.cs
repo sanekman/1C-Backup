@@ -333,6 +333,7 @@ internal static partial class DesktopSmoke
             if (Control<ComboBox>("ThemePicker").SelectedValue as string != "System")
                 throw new InvalidOperationException("Первый запуск не использует системную тему.");
             Control<ComboBox>("ThemePicker").SelectedValue = "Dark";
+            await VerifyEditLockAsync(window, Click, (name, target) => Screenshot("dark-" + name, target));
             window.UpdateLayout();
             var darkSurface = (System.Windows.Media.SolidColorBrush)Application.Current.Resources["SurfaceBrush"];
             if (darkSurface.Color.ToString() != "#FF1C2633" || DesktopTheme.Preference != DesktopThemePreference.Dark)
@@ -343,6 +344,7 @@ internal static partial class DesktopSmoke
             DesktopTheme.Initialize();
             if (DesktopTheme.Preference != DesktopThemePreference.Dark) throw new InvalidOperationException("Тема не восстановлена после повторной инициализации.");
             Control<ComboBox>("ThemePicker").SelectedValue = "Light";
+            await VerifyEditLockAsync(window, Click, (name, target) => Screenshot("light-" + name, target));
             window.UpdateLayout();
             var lightSurface = (System.Windows.Media.SolidColorBrush)Application.Current.Resources["SurfaceBrush"];
             // WPF can freeze resource brushes. Check the existing control's dynamic

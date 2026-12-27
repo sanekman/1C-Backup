@@ -31,6 +31,12 @@ public partial class MainWindow
             return;
         }
         if (e.Key != Key.Escape || persisting || e.Handled) return;
+        if (ChangesLocked && editorOpen && EditorCard.IsVisible)
+        {
+            IndicateEditLock();
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
         if (DeliveryDetails.IsKeyboardFocusWithin)
         {
@@ -47,6 +53,7 @@ public partial class MainWindow
 
     private void OpenEditor(Button returnButton)
     {
+        if (ChangesLocked) return;
         editorReturnButton = returnButton;
         editorOpen = true;
         EditorTitle.Text = editingId is null ? "Новое задание" : "Изменение задания";
@@ -123,6 +130,7 @@ public partial class MainWindow
         if (ItemsControl.ContainerFromElement(Jobs, e.OriginalSource as DependencyObject) is not DataGridRow row) return;
         Jobs.SelectedItem = row.Item;
         if (row.Item is BackupJob) ShowLatestCopy_Click(sender, e);
+        else if (ChangesLocked) IndicateEditLock();
         else EditJob_Click(sender, e);
     }
 

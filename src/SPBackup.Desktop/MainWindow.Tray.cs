@@ -117,9 +117,9 @@ public partial class MainWindow
     private void UpdateTray()
     {
         if (trayIcon is null) return;
-        if (trayStop is not null) trayStop.Enabled = !trayStopping &&
+        if (trayStop is not null) trayStop.Enabled = !ChangesLocked && !trayStopping &&
             (backgroundStarting || backgroundBusy && backgroundState?.Phase is LocalAgentPhase.Running or LocalAgentPhase.Stopping || schedulingTask is not null);
-        if (trayExit is not null) trayExit.Enabled = !trayStopping;
+        if (trayExit is not null) trayExit.Enabled = !ChangesLocked && !trayStopping;
         var currentProgress = latestBackupProgress is { Finished: false } snapshot &&
             (snapshot.ProcessId == Environment.ProcessId || BelongsToBackgroundAgent(snapshot));
         var working = activeRun is not null || currentProgress;
@@ -130,7 +130,7 @@ public partial class MainWindow
         {
             var canCancelBackground = currentProgress && backgroundState is { CanCancelCurrentRun: true, Phase: LocalAgentPhase.Running }
                 && latestBackupProgress?.ProcessId == backgroundState.ProcessId && trayCancelRequestedRun != latestBackupProgress.RunId;
-            trayCancelRun.Enabled = !trayStopping && !trayCancelSending && (activeRun is { IsCancellationRequested: false } || canCancelBackground);
+            trayCancelRun.Enabled = !ChangesLocked && !trayStopping && !trayCancelSending && (activeRun is { IsCancellationRequested: false } || canCancelBackground);
             trayCancelRun.ToolTipText = working && activeRun is null && backgroundState?.CanCancelCurrentRun != true
                 ? "Для остановки только текущего задания обновите и перезапустите агент." : "Расписание и агент продолжат работать.";
         }
@@ -170,7 +170,7 @@ public partial class MainWindow
 
     private async Task StopFromTrayAsync(bool exit, Func<Task>? beforeClose = null)
     {
-        if (trayStopping) return;
+        if (ChangesLocked || trayStopping) return;
         if (serviceManaging) { ShowFromTray(); Status.Text = "Дождитесь завершения установки или удаления службы."; return; }
         if (OwnedWindows.Cast<Window>().Any(window => window.IsVisible))
         { ShowFromTray(); Status.Text = "Сначала закройте окно настроек или мониторинга, затем повторите остановку из трея."; return; }

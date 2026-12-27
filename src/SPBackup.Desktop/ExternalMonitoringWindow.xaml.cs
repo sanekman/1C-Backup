@@ -48,8 +48,11 @@ public partial class ExternalMonitoringWindow : Window
     private readonly bool taskMode;
     private CancellationTokenSource? collectionCancellation;
 
-    public ExternalMonitoringWindow(AgentSettings settings, Guid? taskId = null, bool createNew = false, bool collect = false)
+    private readonly bool readOnly;
+
+    public ExternalMonitoringWindow(AgentSettings settings, Guid? taskId = null, bool createNew = false, bool collect = false, bool readOnly = false)
     {
+        this.readOnly = readOnly;
         this.settings = settings;
         taskMode = taskId is not null || createNew;
         var directory = DesktopPaths.DataDirectory;
@@ -58,6 +61,7 @@ public partial class ExternalMonitoringWindow : Window
         pollingStatus = new ExternalBackupPollingStatusStore(directory);
         engine = new BackupEngineCoordinator(directory);
         InitializeComponent();
+        SourceSettings.IsEnabled = !readOnly;
         if (taskMode)
         {
             Title = createNew ? "Новое задание наблюдения SQL" : "Задание наблюдения SQL";
@@ -86,7 +90,7 @@ public partial class ExternalMonitoringWindow : Window
                 monitors = (await store.LoadAsync(lifetime.Token)).ToList();
                 BindMonitorSources(taskId ?? (createNew ? null : monitors.FirstOrDefault()?.Id));
                 if (createNew) ClearMonitorEditor();
-                WorkspaceTabs.SelectedItem = monitors.Count == 0 || (taskMode && !collect) ? SourceSettings : HistoryTab;
+                WorkspaceTabs.SelectedItem = !readOnly && (monitors.Count == 0 || taskMode && !collect) ? SourceSettings : HistoryTab;
                 await RefreshAsync();
                 savedDraft = MonitorDraft();
                 ready = true; Editor.IsEnabled = true;
@@ -94,7 +98,7 @@ public partial class ExternalMonitoringWindow : Window
                 Status.Text = "Фоновый агент опрашивает включённые источники автоматически. Для ручной проверки остановите агент.";
                 timer.Start();
                 if (taskId is { } selectedTask) SelectTaskReports(selectedTask);
-                if (collect) Collect_Click(this, new RoutedEventArgs());
+                if (!readOnly && collect) Collect_Click(this, new RoutedEventArgs());
             }
             catch (Exception ex) { Status.Text = "Не удалось прочитать настройки или историю: " + ex.Message; }
         };
@@ -190,6 +194,7 @@ public partial class ExternalMonitoringWindow : Window
 
     private void New_Click(object sender, RoutedEventArgs e)
     {
+        if (readOnly) return;
         if (!ready || busy || !CanDiscardMonitor()) return;
         WorkspaceTabs.SelectedItem = SourceSettings;
         ReportDetailsPanel.IsExpanded = PollStatusesPanel.IsExpanded = false;
@@ -216,6 +221,7 @@ public partial class ExternalMonitoringWindow : Window
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
+        if (readOnly) return;
         if (!ready || busy) return;
         busy = true; Editor.IsEnabled = false;
         UpdateMonitorControls();
@@ -263,6 +269,7 @@ public partial class ExternalMonitoringWindow : Window
 
     private async void Collect_Click(object sender, RoutedEventArgs e)
     {
+        if (readOnly) return;
         if (!ready || busy || SelectedMonitor is not { } monitor) return;
         if (monitor.Kind == ExternalBackupSourceKind.SqlServerHistory
             && (monitor.TrustServerCertificate != (SqlTrustServerCertificate.IsChecked == true)
@@ -326,6 +333,7 @@ public partial class ExternalMonitoringWindow : Window
 
     private void CancelCollect_Click(object sender, RoutedEventArgs e)
     {
+        if (readOnly) return;
         collectionCancellation?.Cancel(); CancelCollectButton.IsEnabled = false;
         Status.Text = "Отменяется ручная проверка…";
     }
@@ -339,6 +347,7 @@ public partial class ExternalMonitoringWindow : Window
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
+        if (readOnly) return;
         if (!ready || busy || SelectedMonitor is not { } monitor) return;
         if (!CanDiscardMonitor()) return;
         if (MessageBox.Show(this, $"Удалить источник «{monitor.Name}»? Сохранённые наблюдения и внешние файлы резервных копий останутся.",

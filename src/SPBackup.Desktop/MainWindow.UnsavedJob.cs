@@ -39,7 +39,7 @@ public partial class MainWindow
 
     private async Task<bool> ConfirmLeavingEditorAsync()
     {
-        if (editorClosePending || persisting) return false;
+        if ((ChangesLocked && editorOpen) || editorClosePending || persisting) return false;
         if (!HasUnsavedJob) return true;
         editorClosePending = true;
         try

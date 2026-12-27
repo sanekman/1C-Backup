@@ -66,7 +66,7 @@ public partial class MainWindow
     private async Task OpenObservationTaskAsync(Guid? id, bool createNew = false, bool collect = false)
     {
         if (agentSettings is null) return;
-        new ExternalMonitoringWindow(agentSettings, id, createNew, collect) { Owner = this }.ShowDialog();
+        new ExternalMonitoringWindow(agentSettings, id, createNew, collect, readOnly: ChangesLocked) { Owner = this }.ShowDialog();
         await RefreshObservationTasksAsync();
     }
 
