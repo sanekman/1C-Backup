@@ -4,6 +4,7 @@
  xmlns:local="clr-namespace:SPBackup.Desktop"
  >
  <Application.Resources>
+  <local:ColumnLabels x:Key="ColumnLabels"/>
   <Style x:Key="StatusLabel" TargetType="TextBlock">
    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
    <Style.Triggers>

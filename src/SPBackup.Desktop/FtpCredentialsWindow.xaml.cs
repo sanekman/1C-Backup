@@ -11,13 +11,13 @@ public partial class FtpCredentialsWindow : Window
     private readonly Action<string, string, string> save;
     private bool jobDraft;
     public FtpCredentialsWindow(string key, WindowsFtpCredentialStore store)
-        : this(key, store.Save, "Доступ к FTP")
+        : this(key, store.Save, DesktopLanguage.Text("UiFtpCredentials"))
     {
     }
 
     internal void DescribeStorageDraft(string address, string? username)
-        => DescribeJobDraft(address, username, "Логин",
-            "Пароль хранится в Windows. Новый доступ применяется после сохранения задания. Затем проверьте хранилище.");
+        => DescribeJobDraft(address, username, DesktopLanguage.Text("UiUsername"),
+            DesktopLanguage.Text("UiCredentialHint"));
 
     internal void DescribeJobDraft(string address, string? username, string loginLabel, string explanation)
     {
@@ -28,7 +28,7 @@ public partial class FtpCredentialsWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(Username, loginLabel);
         CredentialExplanation.Text = explanation;
         EmptyPassword.Visibility = Visibility.Visible;
-        CredentialSaveButton.Content = "Применить к черновику";
+        CredentialSaveButton.SetResourceReference(System.Windows.Controls.Button.ContentProperty, "UiSave");
         Loaded += (_, _) => { if (!string.IsNullOrEmpty(Username.Text)) Password.Focus(); };
     }
 
@@ -52,7 +52,7 @@ public partial class FtpCredentialsWindow : Window
             if (CertificatePanel.IsVisible && path.Length > 0 &&
                 (path.Length > 1024 || !System.IO.Path.IsPathFullyQualified(path) || !System.IO.File.Exists(path)))
             {
-                Status.Text = "Укажите полный путь к доступному файлу сертификата.";
+                Status.Text = DesktopLanguage.Text("UiCertificatePathRequired");
                 CertificatePath.Focus();
                 return;
             }
@@ -62,13 +62,13 @@ public partial class FtpCredentialsWindow : Window
                 var useEmptyPassword = EmptyPassword.IsChecked == true;
                 if (password.Length == 0 && !useEmptyPassword)
                 {
-                    Status.Text = "Введите пароль или выберите «Использовать пустой пароль».";
+                    Status.Text = DesktopLanguage.Text("UiPasswordRequired");
                     Password.Focus();
                     return;
                 }
                 if (password.Length > 0 && useEmptyPassword)
                 {
-                    Status.Text = "Снимите флажок «Использовать пустой пароль» или очистите поле пароля.";
+                    Status.Text = DesktopLanguage.Text("UiPasswordConflict");
                     EmptyPassword.Focus();
                     return;
                 }
@@ -77,6 +77,6 @@ public partial class FtpCredentialsWindow : Window
             Password.Clear(); DialogResult = true;
         }
         catch (ArgumentException ex) { Status.Text = ex.Message; }
-        catch (Exception) { Status.Text = "Не удалось сохранить доступ в Windows. Повторите попытку или проверьте права пользователя."; }
+        catch (Exception) { Status.Text = DesktopLanguage.Text("UiCredentialFailed"); }
     }
 }

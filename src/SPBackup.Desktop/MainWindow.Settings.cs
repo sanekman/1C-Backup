@@ -40,6 +40,17 @@ public partial class MainWindow
         catch (Exception error) { Status.Text = "Не удалось открыть инструкцию: " + error.Message + " Файл: " + path; }
     }
 
+    private void Language_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || LanguagePicker.SelectedValue is not string language) return;
+        try { DesktopLanguage.Select(language); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            LanguagePicker.SelectedValue = DesktopLanguage.Preference;
+            Status.Text = (string)FindResource("UiLanguageError") + " " + error.Message;
+        }
+    }
+
     private void SettingsSection_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { CommandParameter: string selected }) return;

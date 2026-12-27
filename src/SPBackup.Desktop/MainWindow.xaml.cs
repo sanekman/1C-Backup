@@ -61,6 +61,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LanguagePicker.SelectedValue = DesktopLanguage.Preference;
         ThemePicker.SelectedValue = DesktopTheme.Preference.ToString();
         AppVersion.Text = ApplicationBuildInfo.Version;
         AppVersion.ToolTip = ApplicationBuildInfo.SupportText;
@@ -977,13 +978,16 @@ public partial class MainWindow : Window
         HistoryNavigation.Tag = page == "history" ? "Active" : null;
         CopiesNavigation.Tag = page == "copies" ? "Active" : null;
         AgentNavigation.Tag = page == "agent" ? "Active" : null;
-        (PageTitle.Text, PageDescription.Text) = page switch
+        var (title, description) = page switch
         {
-            "history" => ("История запусков", "Результаты запусков и ошибки. Время — на этом компьютере."),
-            "copies" => ("Резервные копии", "Зарегистрированные копии всех заданий, расположение файлов и проверка целостности."),
-            "agent" => ("Настройки", ""),
-            _ => ("Задания", "Резервное копирование и наблюдение за внешними SQL-копиями")
+            "history" => ("UiHistory", "UiHistoryDescription"),
+            "copies" => ("UiCopies", "UiCopiesDescription"),
+            "agent" => ("UiSettings", null),
+            _ => ("UiJobs", "UiJobsDescription")
         };
+        PageTitle.SetResourceReference(TextBlock.TextProperty, title);
+        if (description is null) PageDescription.Text = "";
+        else PageDescription.SetResourceReference(TextBlock.TextProperty, description);
         PageDescription.Visibility = page == "agent" ? Visibility.Collapsed : Visibility.Visible;
         UpdateAutomationLayout();
     }
@@ -1508,7 +1512,7 @@ public partial class MainWindow : Window
         if (!editorOpen || !ArchivePasswordButton.IsEnabled) return;
         // SaveNew creates an independent key; old copies retain their existing password.
         var dialog = new ArchivePasswordWindow { Owner = this };
-        dialog.ApplyButton.Content = "Применить к черновику";
+        dialog.ApplyButton.SetResourceReference(Button.ContentProperty, "UiSave");
         ArchivePasswordDialogOpened?.Invoke(dialog);
         if (dialog.ShowDialog() != true) return;
         archivePasswordKey = dialog.NewKey;

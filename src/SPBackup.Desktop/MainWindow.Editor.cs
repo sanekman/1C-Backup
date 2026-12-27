@@ -19,7 +19,7 @@ public partial class MainWindow
     {
         if (!editorOpen || persisting || WizardError.Visibility != Visibility.Visible) return;
         WizardError.Visibility = Visibility.Collapsed;
-        Status.Text = "Настройка задания. Изменения ещё не сохранены.";
+        Status.Text = DesktopLanguage.Text("UiJobUnsaved");
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -185,9 +185,10 @@ public partial class MainWindow
         NextStepButton.Visibility = step < 3 ? Visibility.Visible : Visibility.Collapsed;
         SaveButton.Visibility = step == 3 ? Visibility.Visible : Visibility.Collapsed;
         UpdateEditorSpacing();
-        var labels = new[] { "Источник", "Хранилище", "Расписание", "Проверка" };
+        var labels = DesktopLanguage.Preference == "en" ? new[] { "Source", "Storage", "Schedule", "Review" }
+            : new[] { "Источник", "Хранилище", "Расписание", "Проверка" };
         WizardProgress.Inlines.Clear();
-        WizardProgress.Inlines.Add(new Run($"Шаг {step + 1} из {labels.Length}   ·   "));
+        WizardProgress.Inlines.Add(new Run(DesktopLanguage.Preference == "en" ? $"Step {step + 1} of {labels.Length}   ·   " : $"Шаг {step + 1} из {labels.Length}   ·   "));
         for (var i = 0; i < labels.Length; i++)
         {
             if (i > 0) WizardProgress.Inlines.Add(new Run("   →   "));
@@ -201,16 +202,16 @@ public partial class MainWindow
         }
         (WizardHeading.Text, WizardHint.Text) = step switch
         {
-            0 => ("Что будем копировать?", BackupSetupGuidance.SourceExample(Kind.SelectedItem is DatabaseKind kind ? kind : DatabaseKind.OneCFile)),
-            1 => ("Куда сохранять копии?", "Выберите отдельное место хранения. При необходимости включите ZIP и защиту паролем."),
-            2 => ("Когда запускать и сколько хранить?", "Сначала можно выбрать «Только вручную» и проверить копию. Расписание включается отдельно от фоновой работы агента."),
-            _ => ("Всё верно?", "Проверьте итог. Полные пути и параметры можно раскрыть ниже.")
+            0 => (DesktopLanguage.Text("UiSourceQuestion"), BackupSetupGuidance.SourceExample(Kind.SelectedItem is DatabaseKind kind ? kind : DatabaseKind.OneCFile)),
+            1 => (DesktopLanguage.Text("UiStorageQuestion"), DesktopLanguage.Text("UiStorageAdvice")),
+            2 => (DesktopLanguage.Text("UiScheduleQuestion"), DesktopLanguage.Text("UiScheduleAdvice")),
+            _ => (DesktopLanguage.Text("UiReviewQuestion"), DesktopLanguage.Text("UiReviewAdvice"))
         };
         UpdateFileBackupControls();
         if (!keepError)
         {
             WizardError.Visibility = Visibility.Collapsed;
-            Status.Text = "Настройка задания. Изменения ещё не сохранены.";
+            Status.Text = DesktopLanguage.Text("UiJobUnsaved");
         }
         if (step is 2 or 3) UpdateSchedulePreview();
         if (step == 3)
@@ -313,8 +314,11 @@ public partial class MainWindow
         return false;
     }
 
-    private bool ValidateWizardStep(int step)
+    private bool ValidateWizardStep(int step) => ValidateWizardStep(step, out _);
+
+    private bool ValidateWizardStep(int step, out BackupJob? storageProbe)
     {
+        storageProbe = null;
         if (step == 0)
         {
             if (Kind.SelectedItem is DatabaseKind databaseKind
@@ -393,10 +397,10 @@ public partial class MainWindow
         {
             var temporary = string.IsNullOrWhiteSpace(TemporaryFolder.Text) ? null : TemporaryFolder.Text.Trim();
             if (temporary is not null && (!Path.IsPathFullyQualified(temporary) || temporary.Any(char.IsControl)))
-                return RejectWizard("Укажите полный путь к временной папке или выберите её кнопкой справа.", 1, TemporaryFolder);
-            if (string.IsNullOrWhiteSpace(Destination.Text)) return RejectWizard("Выберите папку, в которой будут храниться резервные копии.", 1, Destination);
+                return RejectWizard(DesktopLanguage.Text("UiFullTempPath"), 1, TemporaryFolder);
+            if (string.IsNullOrWhiteSpace(Destination.Text)) return RejectWizard(DesktopLanguage.Text("UiChooseBackupFolder"), 1, Destination);
             if (Storage.SelectedValue is StorageKind.LocalDirectory or StorageKind.NetworkShare && !Path.IsPathFullyQualified(Destination.Text.Trim()))
-                return RejectWizard("Укажите полный путь к папке копий или выберите её кнопкой справа.", 1, Destination);
+                return RejectWizard(DesktopLanguage.Text("UiFullFolderPath"), 1, Destination);
             var ftpPort = 21;
             if (Storage.SelectedValue is StorageKind.Ftp)
             {
@@ -404,7 +408,7 @@ public partial class MainWindow
                 if (addressError is not null)
                     return RejectWizard(addressError, 1, ftpPort is < 1 or > 65535 ? FtpPort : FtpHost);
                 if (FtpKeyFor(ftpPort) is null)
-                    return RejectWizard("Нажмите «Задать доступ FTP…» и введите данные для указанного сервера.", 1, FtpCredentialsButton);
+                    return RejectWizard(DesktopLanguage.Text("UiEnterFtpAccess"), 1, FtpCredentialsButton);
             }
             var job = new BackupJob { Name = "check", Source = "check", DestinationDirectory = Destination.Text.Trim(), StorageKind = (StorageKind)Storage.SelectedValue,
                 TemporaryDirectory = temporary,
@@ -420,6 +424,7 @@ public partial class MainWindow
             if (EncryptArchive.IsChecked == true && archivePasswordKey is null) return RejectWizard("Нажмите «Задать пароль ZIP…», затем введите пароль дважды.", 1, ArchivePasswordButton);
             if (EncryptArchive.IsChecked == true && ArchiveCopies.IsChecked != true && !(Kind.SelectedItem is DatabaseKind.OneCFile && OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive))
                 return RejectWizard("Для защиты паролем включите архивацию в ZIP.", 1, ArchiveCopies);
+            storageProbe = job;
         }
         if (step == 2)
         {

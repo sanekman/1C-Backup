@@ -315,6 +315,21 @@ internal static partial class DesktopSmoke
             File.WriteAllText(Path.Combine(output, "build-info.json"), JsonSerializer.Serialize(new
             { version = ApplicationBuildInfo.Version, revision = ApplicationBuildInfo.Revision, supportText = Clipboard.GetText() }));
             Click("GeneralSettingsButton");
+            var language = Control<ComboBox>("LanguagePicker");
+            if (language.SelectedValue as string != "ru")
+                throw new InvalidOperationException("The default display language should be Russian.");
+            language.SelectedValue = "en";
+            window.UpdateLayout();
+            if ((string)Control<Button>("GeneralSettingsButton").Content != "General"
+                || Control<TextBlock>("PageTitle").Text != "Settings")
+                throw new InvalidOperationException("The English settings labels were not applied.");
+            DesktopLanguage.Initialize();
+            if (DesktopLanguage.Preference != "en")
+                throw new InvalidOperationException("The display language did not persist.");
+            language.SelectedValue = "ru";
+            window.UpdateLayout();
+            if ((string)Control<Button>("GeneralSettingsButton").Content != "Основное")
+                throw new InvalidOperationException("The Russian settings labels were not restored.");
             if (Control<ComboBox>("ThemePicker").SelectedValue as string != "System")
                 throw new InvalidOperationException("Первый запуск не использует системную тему.");
             Control<ComboBox>("ThemePicker").SelectedValue = "Dark";
@@ -454,6 +469,23 @@ internal static partial class DesktopSmoke
             if (!Control<TextBlock>("WizardError").Text.Contains("несколько раз") || !Control<StackPanel>("StorageStep").IsVisible)
                 throw new InvalidOperationException("Повторное хранилище не остановило мастер.");
             SetAdditionalStorage(secondaryDirectory, edit: true, keepLast: 2);
+            string? draftReport = null;
+            _ = window.Dispatcher.BeginInvoke(new Action(async () =>
+            {
+                var dialog = Application.Current.Windows.OfType<DraftStorageCheckWindow>().SingleOrDefault();
+                if (dialog is null) return;
+                try
+                {
+                    await WaitUntil(() => dialog.ActionButton.Content as string == "Закрыть", "Проверка хранилища в мастере.");
+                    draftReport = dialog.Report.Text;
+                }
+                finally { dialog.Close(); }
+            }));
+            Click("CheckDraftStorageButton");
+            if (draftReport is null || !draftReport.Contains(secondaryDirectory)
+                || !draftReport.Contains(temporaryDirectory) || draftReport.Split("Доступно").Length != 4
+                || !File.Exists(temporaryMarker))
+                throw new InvalidOperationException("Не проверены оба хранилища и временная папка в мастере. " + draftReport);
             var storageList = Control<ListBox>("AdditionalStorageList");
             var previousStorageTheme = DesktopTheme.Preference;
             try

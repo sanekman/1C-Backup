@@ -45,7 +45,7 @@ internal static partial class DesktopSmoke
             {
                 key = dialog.CredentialKey;
                 if (!((TextBlock)dialog.FindName("BindingName")).Text.Contains("sql.example")
-                    || (string)((Button)dialog.FindName("CredentialSaveButton")).Content != "Применить к черновику")
+                    || (string)((Button)dialog.FindName("CredentialSaveButton")).Content != "Сохранить")
                     throw new InvalidOperationException("SQL-диалог не показывает сервер и применение к черновику.");
                 ((TextBox)dialog.FindName("Username")).Text = "fixture-backup-user";
                 ((PasswordBox)dialog.FindName("Password")).Password = secret;

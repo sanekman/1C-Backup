@@ -83,6 +83,7 @@ public partial class App : Application
             return;
         }
         DesktopTheme.Initialize();
+        DesktopLanguage.Initialize();
         base.OnStartup(e);
         // Simulate an upgrade from a profile that hid selective restore and recovery kits.
         if (smokeOutput is not null)

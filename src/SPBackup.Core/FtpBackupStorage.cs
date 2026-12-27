@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
 using FluentFTP;
 
@@ -18,6 +20,39 @@ public sealed class FtpBackupStorage(NetworkCredential credentials, string verif
         return client;
     }
 
+    private static async Task ConnectAsync(AsyncFtpClient client, CancellationToken token)
+    {
+        string? rejection = null;
+        client.ValidateCertificate += (_, certificate) =>
+        {
+            certificate.Accept = certificate.PolicyErrors == SslPolicyErrors.None;
+            if (!certificate.Accept)
+                rejection = CertificateError(certificate.PolicyErrors, certificate.Chain?.ChainStatus ?? []);
+        };
+        try { await client.Connect(token); }
+        catch (Exception error) when (rejection is not null && !token.IsCancellationRequested)
+        {
+            throw new IOException(rejection, error);
+        }
+    }
+
+    internal static string CertificateError(SslPolicyErrors errors, X509ChainStatus[] chain)
+    {
+        var reasons = new List<string>();
+        if (errors.HasFlag(SslPolicyErrors.RemoteCertificateNotAvailable))
+            reasons.Add("Сервер не предоставил сертификат.");
+        if (errors.HasFlag(SslPolicyErrors.RemoteCertificateNameMismatch))
+            reasons.Add("Имя сервера не совпадает с сертификатом. Укажите DNS-имя из сертификата.");
+        if (errors.HasFlag(SslPolicyErrors.RemoteCertificateChainErrors))
+        {
+            if (chain.Any(item => item.Status.HasFlag(X509ChainStatusFlags.NotTimeValid)))
+                reasons.Add("Проверьте срок действия сертификатов и системное время.");
+            reasons.Add("Windows не подтвердила цепочку доверия. Проверьте корневой и промежуточные сертификаты.");
+        }
+        var codes = string.Join(", ", chain.Select(item => item.Status).Distinct());
+        return "FTPS: " + string.Join(" ", reasons) + (codes.Length == 0 ? "" : $" ({codes})");
+    }
+
     public Task DeleteAsync(StoredBackup backup, BackupJob job, CancellationToken cancellationToken = default) =>
         VerifyOrDeleteAsync(backup, job, delete: true, cancellationToken);
 
@@ -31,7 +66,7 @@ public sealed class FtpBackupStorage(NetworkCredential credentials, string verif
         var remote = StorageAddress.ValidateLocation(job, backup);
         cancellationToken.ThrowIfCancellationRequested();
         using var client = CreateClient(job.Ftp!, credentials);
-        await client.Connect(cancellationToken);
+        await ConnectAsync(client, cancellationToken);
         if (!await client.FileExists(remote, cancellationToken)) throw new FileNotFoundException("FTP-копия не найдена.", remote);
         if (!await client.DownloadStream(destination, remote, token: cancellationToken))
             throw new IOException("Не удалось скачать FTP-копию.");
@@ -48,7 +83,7 @@ public sealed class FtpBackupStorage(NetworkCredential credentials, string verif
         using var client = CreateClient(job.Ftp!, credentials);
         try
         {
-            await client.Connect(cancellationToken);
+            await ConnectAsync(client, cancellationToken);
             if (!await client.FileExists(remote, cancellationToken))
             {
                 if (delete) return;
@@ -90,7 +125,7 @@ public sealed class FtpBackupStorage(NetworkCredential credentials, string verif
         try
         {
             BackupProgressContext.Report(BackupStage.ConnectingStorage);
-            await client.Connect(cancellationToken);
+            await ConnectAsync(client, cancellationToken);
             if (await client.FileExists(remote, cancellationToken))
                 throw new IOException("Копия с таким именем уже существует на FTP-сервере.");
             uploadStarted = true;

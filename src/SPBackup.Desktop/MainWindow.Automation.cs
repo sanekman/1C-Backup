@@ -112,8 +112,8 @@ public partial class MainWindow
         var stoppedService = state.Execution == AutomationExecution.Off && observation.Service == AutomationService.Stopped;
         var label = state.Execution switch {
             AutomationExecution.Service when count > 0 =>
-                "Служба запущена. Резервные копии создаются по расписанию в автоматическом режиме.",
-            AutomationExecution.Service => "Служба запущена.",
+                (string)FindResource("UiServiceScheduled"),
+            AutomationExecution.Service => (string)FindResource("UiServiceRunning"),
             AutomationExecution.Background => autostartUnknown ? "Фоновый агент работает после закрытия окна. Автозапуск проверить не удалось."
                 : autostart ? "Фоновый агент работает после закрытия окна. Автозапуск при входе включён."
                 : "Фоновый агент работает после закрытия окна. Автозапуск этой копии выключен.",
@@ -124,16 +124,16 @@ public partial class MainWindow
             AutomationExecution.Stopping => "Копирование останавливается…",
             AutomationExecution.OneRun => "Идёт разовая копия. Расписание не включено.",
             AutomationExecution.Busy => "Профиль занят. Работа расписания пока не подтверждена.",
-            AutomationExecution.ServiceStartFailed => ServiceStartFailureText,
+            AutomationExecution.ServiceStartFailed => (string)FindResource("UiServiceStartFailed"),
             AutomationExecution.ServiceNotReady => "Служба запущена, но агент ещё не подтвердил готовность.",
             AutomationExecution.Faulted => "Агент остановлен с ошибкой. Откройте историю и включите его снова.",
             AutomationExecution.Unavailable => "Не удалось проверить агент. Работа расписания не подтверждена.",
-            _ when stoppedService => "Служба остановлена. Выполните резервное копирование вручную.",
+            _ when stoppedService => (string)FindResource("UiServiceStopped"),
             _ when observation.Service == AutomationService.OtherProfile => "Служба настроена для другого профиля. Проверьте «Фоновая работа».",
             _ when observation.Service == AutomationService.Unavailable => "Не удалось проверить службу. Откройте «Фоновая работа».",
-            _ => "Расписание выключено. Управление в разделе «Фоновая работа»."
+            _ => (string)FindResource("UiScheduleDisabled")
         };
-        if (state.ScheduleRunning && count == 0) label += " Заданий по расписанию нет.";
+        if (state.ScheduleRunning && count == 0) label += " " + (string)FindResource("UiScheduleEmpty");
         BackgroundStatus.Text = label;
         BackgroundStatus.SetResourceReference(TextBlock.ForegroundProperty,
             state.Execution == AutomationExecution.ServiceStartFailed ? "ErrorBrush"

@@ -94,7 +94,7 @@ internal static partial class DesktopSmoke
             window.PostgreSqlCredentialsDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
             {
                 Require(((TextBlock)dialog.FindName("BindingName")).Text.Contains("pg.example:5433")
-                    && (string)((Button)dialog.FindName("CredentialSaveButton")).Content == "Применить к черновику"
+                    && (string)((Button)dialog.FindName("CredentialSaveButton")).Content == "Сохранить"
                     && ((PasswordBox)dialog.FindName("Password")).Password.Length == 0,
                     "Диалог PostgreSQL не показывает назначение, момент применения и пустое поле пароля.");
                 dialog.DialogResult = false;
