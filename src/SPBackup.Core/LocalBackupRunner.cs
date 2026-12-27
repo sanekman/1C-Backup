@@ -112,7 +112,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 if (job.AdditionalDestinations?.Count > 0)
                 {
                     var completed = await completion.CompleteManyAsync(job, dump, Path.Combine(work, "archive"),
-                        completedUtc, cancellationToken, id, TrackDelivery ? TrackAsync : null);
+                        completedUtc, cancellationToken, id, TrackDelivery ? TrackAsync : null, TrackDelivery ? history : null);
                     var copies = completed.Destinations.Where(result => result.Record is not null).ToArray();
                     var failures = completed.Destinations.Where(result => result.Error is not null).ToArray();
                     warnings.AddRange(completed.Destinations.SelectMany(result => (result.Warnings ?? [])
@@ -129,7 +129,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 else
                 {
                     var completed = await completion.CompleteAsync(job, dump, Path.Combine(work, "archive"),
-                        completedUtc, cancellationToken, id, TrackDelivery ? TrackAsync : null);
+                        completedUtc, cancellationToken, id, TrackDelivery ? TrackAsync : null, TrackDelivery ? history : null);
                     warnings.AddRange(completed.Retention.Failures.Select(f => "Очистка: " + f.Error.Message));
                     warnings.AddRange(completed.Retention.Warnings);
                     run = run with { Status = BackupRunStatus.Succeeded, Backup = completed.Record.Backup, Destinations = null };

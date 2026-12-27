@@ -12,9 +12,9 @@ internal static class FtpAccessDraft
     public static string? ValidateAddress(string host, string portText, out int port)
     {
         if (!int.TryParse(portText, out port) || port is < 1 or > 65535)
-            return "Укажите порт FTP от 1 до 65535.";
+            return DesktopLanguage.Text("UiWizardPort");
         return Uri.CheckHostName(host.Trim()) == UriHostNameType.Unknown
-            ? "Укажите имя или IP-адрес FTP-сервера без схемы и пути." : null;
+            ? DesktopLanguage.Text("UiWizardHost") : null;
     }
 
     public static string AddressLabel(string host, int port, bool useTls)
@@ -27,9 +27,9 @@ internal static class FtpAccessDraft
 
     public static string Status(FtpSettings? access, string? key, bool edited) =>
         key is not null
-            ? edited ? "Доступ задан в черновике. Применится после сохранения задания."
-                : "Доступ задан. Проверьте хранилище под фактическим исполнителем."
+            ? edited ? DesktopLanguage.Text("UiWizardAccessEdited")
+                : DesktopLanguage.Text("UiWizardAccessSaved")
             : access is null || string.IsNullOrWhiteSpace(access.CredentialKey)
-                ? "Доступ к хранилищу не задан."
-                : "Адрес, порт или режим защиты изменился. Задайте доступ для нового подключения.";
+                ? DesktopLanguage.Text("UiWizardAccessMissing")
+                : DesktopLanguage.Text("UiWizardAccessChanged");
 }

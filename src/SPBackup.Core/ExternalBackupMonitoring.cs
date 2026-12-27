@@ -175,6 +175,20 @@ public sealed class ExternalBackupOutbox(string path)
                     r.Observation.SourceKey == observation.SourceKey);
                 if (existing is not null)
                 {
+                    if (observation is { Evidence: "SqlServerMsdbHistory", Outcome: ExternalBackupOutcome.Failed,
+                            Error: SqlServerBackupHistorySource.DamagedBackup } &&
+                        existing.Observation.Outcome == ExternalBackupOutcome.Completed &&
+                        JsonSerializer.Serialize(existing.Observation with { Outcome = observation.Outcome, Error = observation.Error })
+                            == JsonSerializer.Serialize(observation))
+                    {
+                        reports[reports.IndexOf(existing)] = existing with
+                        {
+                            ReportId = Guid.NewGuid(), Observation = observation, DeliveredUtc = null,
+                            SourceFingerprint = fingerprint
+                        };
+                        changed = true;
+                        continue;
+                    }
                     if (JsonSerializer.Serialize(existing.Observation) != JsonSerializer.Serialize(observation))
                         throw new InvalidDataException("Содержимое ранее полученного отчёта изменилось: " + observation.SourceKey);
                     if (existing.SourceFingerprint != fingerprint)

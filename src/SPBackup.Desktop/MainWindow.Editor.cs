@@ -56,7 +56,7 @@ public partial class MainWindow
         if (ChangesLocked) return;
         editorReturnButton = returnButton;
         editorOpen = true;
-        EditorTitle.Text = editingId is null ? "Новое задание" : "Изменение задания";
+        EditorTitle.Text = editingId is null ? DesktopLanguage.Text("UiWizardNew") : DesktopLanguage.Text("UiWizardEdit");
         JobListCard.Visibility = Visibility.Collapsed;
         EditorCard.Visibility = Visibility.Visible;
         SetWizardStep(0);
@@ -182,6 +182,17 @@ public partial class MainWindow
         WizardHint.Margin = new Thickness(0, 6, 0, compact ? 6 : wizardStep == 3 ? 8 : 16);
     }
 
+    private static string SourceExample(DatabaseKind kind) =>
+        DesktopLanguage.Preference == "ru" ? BackupSetupGuidance.SourceExample(kind) : kind switch
+        {
+            DatabaseKind.OneCFile => @"Example: C:\Bases\Accounting or \\SERVER\Bases\Accounting. Choose the folder containing 1Cv8.1CD.",
+            DatabaseKind.FilesAndFolders => @"Example: D:\Documents or \\NAS\Documents. Select the backup folder in the next step.",
+            DatabaseKind.SqlServer => "Example: Accounting. Enter the exact database name from SSMS. Enter the server below.",
+            DatabaseKind.PostgreSql => "Example: accounting. Enter the database name from pgAdmin. Enter the server, port and user below.",
+            DatabaseKind.WebDav => "Example: https://cloud.example.org/dav/Documents/ — the WebDAV folder URL.",
+            _ => "Choose a source type."
+        };
+
     private void SetWizardStep(int step, bool keepError = false)
     {
         wizardStep = step;
@@ -210,7 +221,7 @@ public partial class MainWindow
         }
         (WizardHeading.Text, WizardHint.Text) = step switch
         {
-            0 => (DesktopLanguage.Text("UiSourceQuestion"), BackupSetupGuidance.SourceExample(Kind.SelectedItem is DatabaseKind kind ? kind : DatabaseKind.OneCFile)),
+            0 => (DesktopLanguage.Text("UiSourceQuestion"), SourceExample(Kind.SelectedItem is DatabaseKind kind ? kind : DatabaseKind.OneCFile)),
             1 => (DesktopLanguage.Text("UiStorageQuestion"), DesktopLanguage.Text("UiStorageAdvice")),
             2 => (DesktopLanguage.Text("UiScheduleQuestion"), DesktopLanguage.Text("UiScheduleAdvice")),
             _ => (DesktopLanguage.Text("UiReviewQuestion"), DesktopLanguage.Text("UiReviewAdvice"))
@@ -224,51 +235,66 @@ public partial class MainWindow
         if (step is 2 or 3) UpdateSchedulePreview();
         if (step == 3)
         {
-            var type = Kind.SelectedItem switch { DatabaseKind.SqlServer => "MS SQL", DatabaseKind.PostgreSql => "PostgreSQL", DatabaseKind.FilesAndFolders => "Файлы и папки", DatabaseKind.WebDav => "Файлы WebDAV", _ => "Файловая 1С" };
+            var type = Kind.SelectedItem switch { DatabaseKind.SqlServer => "MS SQL", DatabaseKind.PostgreSql => "PostgreSQL", DatabaseKind.FilesAndFolders => DesktopLanguage.Text("UiWizardFiles"), DatabaseKind.WebDav => DesktopLanguage.Text("UiWizardWebDav"), _ => DesktopLanguage.Text("UiWizardOneC") };
             var method = Kind.SelectedItem is DatabaseKind.OneCFile
-                ? OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive ? "ZIP файла базы, без платформы" : "Выгрузка .dt через платформу 1С"
+                ? OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive ? DesktopLanguage.Text("UiWizardOneCZip") : DesktopLanguage.Text("UiWizardPlatformDump")
                 : Kind.SelectedItem is DatabaseKind.FilesAndFolders or DatabaseKind.WebDav
-                    ? FileBackupModePicker.SelectedValue is FileBackupMode.Incremental ? "Инкрементная, первая копия полная" : "Полная файловая копия"
-                    : Kind.SelectedItem is DatabaseKind.SqlServer ? "Полная копия .bak" : "Дамп .dump";
-            var schedule = Schedule.SelectedValue is ScheduleKind.Manual ? "Только вручную"
-                : Enabled.IsChecked != true ? "Автоматические запуски отключены"
-                : Schedule.SelectedValue is ScheduleKind.SystemStartup ? "При запуске системы, после входа в Windows"
-                : (Schedule.SelectedValue is ScheduleKind.Weekly ? "По дням: " + string.Join(", ", DayControls.Where(day => day.Box.IsChecked == true).Select(day => day.Box.Content)) : "Ежедневно") + " · " + DailyAt.Text.Trim();
+                    ? FileBackupModePicker.SelectedValue is FileBackupMode.Incremental ? DesktopLanguage.Text("UiWizardIncrement") : DesktopLanguage.Text("UiWizardFull")
+                    : Kind.SelectedItem is DatabaseKind.SqlServer ? DesktopLanguage.Text("UiWizardBak") : DesktopLanguage.Text("UiWizardPg");
+            var schedule = Schedule.SelectedValue is ScheduleKind.Manual ? DesktopLanguage.Text("UiWizardManual")
+                : Enabled.IsChecked != true ? DesktopLanguage.Text("UiWizardDisabled")
+                : Schedule.SelectedValue is ScheduleKind.SystemStartup ? DesktopLanguage.Text("UiWizardOnBoot")
+                : (Schedule.SelectedValue is ScheduleKind.Weekly ? DesktopLanguage.Text("UiWizardDays") + string.Join(", ", DayControls.Where(day => day.Box.IsChecked == true).Select(day => day.Box.Content)) : DesktopLanguage.Text("UiWizardDaily")) + " · " + DailyAt.Text.Trim();
             if (Enabled.IsChecked == true && Schedule.SelectedValue is ScheduleKind kind && ReadCatchUpWindow(kind) is > 0 and var minutes)
-                schedule += $" · догоняющий запуск до {minutes} мин";
-            var format = EncryptArchive.IsChecked == true ? "ZIP с паролем (AES-256)"
+                schedule += string.Format(DesktopLanguage.Text("UiWizardCatchUp"), minutes);
+            var format = EncryptArchive.IsChecked == true ? DesktopLanguage.Text("UiWizardEncrypted")
                 : ArchiveCopies.IsChecked == true || OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive && Kind.SelectedItem is DatabaseKind.OneCFile
-                    ? "ZIP без пароля" : "Исходный формат копии";
-            var connection = Kind.SelectedItem is DatabaseKind.SqlServer ? "\nСервер: " + SqlBackupServer.Text.Trim()
-                : Kind.SelectedItem is DatabaseKind.PostgreSql ? "\nСервер: " + PgHost.Text.Trim() + ":" + PgPort.Text.Trim() : "";
-            var ftpAddress = Storage.SelectedValue is StorageKind.Ftp ? "\nFTP-сервер: " + FtpHost.Text.Trim() + ":" + FtpPort.Text.Trim()
-                + (FtpTls.IsChecked == true ? " (FTPS)" : " (без TLS)") : "";
+                    ? DesktopLanguage.Text("UiWizardZip") : DesktopLanguage.Text("UiWizardNative");
+            var connection = Kind.SelectedItem is DatabaseKind.SqlServer ? DesktopLanguage.Text("UiWizardServer") + SqlBackupServer.Text.Trim()
+                : Kind.SelectedItem is DatabaseKind.PostgreSql ? DesktopLanguage.Text("UiWizardServer") + PgHost.Text.Trim() + ":" + PgPort.Text.Trim() : "";
+            var ftpAddress = Storage.SelectedValue is StorageKind.Ftp ? DesktopLanguage.Text("UiWizardFtpServer") + FtpHost.Text.Trim() + ":" + FtpPort.Text.Trim()
+                + (FtpTls.IsChecked == true ? " (FTPS)" : DesktopLanguage.Text("UiWizardPlain")) : "";
             var platformDescription = Kind.SelectedItem is DatabaseKind.OneCFile && OneCMethodPicker.SelectedValue is OneCBackupMethod.PlatformDump
-                ? "\nПлатформа: " + (AutoOneCPlatform.IsChecked == true
-                    ? string.IsNullOrWhiteSpace(OneCPlatformVersion.Text) ? "самая новая установленная" : "версия " + OneCPlatformVersion.Text.Trim()
+                ? DesktopLanguage.Text("UiWizardPlatform") + (AutoOneCPlatform.IsChecked == true
+                    ? string.IsNullOrWhiteSpace(OneCPlatformVersion.Text) ? DesktopLanguage.Text("UiWizardLatest") : DesktopLanguage.Text("UiWizardVersion") + OneCPlatformVersion.Text.Trim()
                     : OneCExecutable.Text.Trim()) : "";
             var zoneDescription = "";
-            var extraDestinations = additionalDestinations.Count == 0 ? "" : "\nТакже отправлять:\n" + string.Join("\n", additionalDestinations.Select(destination => "• " + destination.Description
+            var extraDestinations = additionalDestinations.Count == 0 ? "" : DesktopLanguage.Text("UiWizardExtra") + string.Join("\n", additionalDestinations.Select(destination => "• " + destination.Description
                 + (destination.KeepLast is null ? " (" + KeepLast.Text.Trim() + ")" : "")));
             var temporary = string.IsNullOrWhiteSpace(TemporaryFolder.Text)
-                ? Path.Combine(DesktopPaths.DataDirectory, "work") + " (по умолчанию)" : TemporaryFolder.Text.Trim();
-            WizardSummary.Text = $"{JobName.Text.Trim()}\nБаза: {type}\nИсточник: {Source.Text.Trim()}{connection}\nСпособ: {method}{platformDescription}\nХранилище: {(Storage.SelectedItem as KeyValuePair<StorageKind, string>?)?.Value}{ftpAddress}\nПапка: {(Storage.SelectedValue is StorageKind.GoogleDrive ? googleDriveSettings?.FolderName : Destination.Text.Trim())}{extraDestinations}\nВременная папка: {temporary}\nЗащита: {format}\nЗапуск: {schedule}{zoneDescription}\nОсновное хранилище: хранить {KeepLast.Text.Trim()} успешных копий";
+                ? Path.Combine(DesktopPaths.DataDirectory, "work") + DesktopLanguage.Text("UiWizardDefault") : TemporaryFolder.Text.Trim();
+            WizardSummary.Text = string.Format(DesktopLanguage.Text("UiWizardSummary"),
+                JobName.Text.Trim(),
+                type,
+                Source.Text.Trim(),
+                connection,
+                method,
+                platformDescription,
+                (Storage.SelectedItem as KeyValuePair<StorageKind, string>?)?.Value,
+                ftpAddress,
+                (Storage.SelectedValue is StorageKind.GoogleDrive ? googleDriveSettings?.FolderName : Destination.Text.Trim()),
+                extraDestinations,
+                temporary,
+                format,
+                schedule,
+                zoneDescription,
+                KeepLast.Text.Trim());
             WizardSummary.Text += "\n\n" + NextRun.Text;
             if (Kind.SelectedItem is DatabaseKind.SqlServer)
-                WizardSummary.Text += "\nВход в MS SQL: " + (SelectedSqlAuthentication == SqlServerAuthentication.Windows
-                    ? "учётная запись Windows исполнителя" : "сохранённый логин MS SQL")
-                    + "\nСертификат MS SQL: " + (SqlTrustServerCertificate.IsChecked == true ? "проверка отключена" : "проверка включена")
-                    + "\nШифрование MS SQL: " + (SqlAllowUnencrypted.IsChecked == true ? "по требованию сервера" : "обязательно")
-                    + "\nПапка на MS SQL: " + SqlServerDirectory.Text.Trim()
-                    + "\nТа же папка для агента: " + SqlAgentDirectory.Text.Trim();
+                WizardSummary.Text += DesktopLanguage.Text("UiWizardSqlLogin") + (SelectedSqlAuthentication == SqlServerAuthentication.Windows
+                    ? DesktopLanguage.Text("UiWizardWinUser") : DesktopLanguage.Text("UiWizardSqlUser"))
+                    + DesktopLanguage.Text("UiWizardSqlCert") + (SqlTrustServerCertificate.IsChecked == true ? DesktopLanguage.Text("UiWizardOff") : DesktopLanguage.Text("UiWizardOn"))
+                    + DesktopLanguage.Text("UiWizardSqlEncryption") + (SqlAllowUnencrypted.IsChecked == true ? DesktopLanguage.Text("UiWizardOptional") : DesktopLanguage.Text("UiWizardRequired"))
+                    + DesktopLanguage.Text("UiWizardSqlDir") + SqlServerDirectory.Text.Trim()
+                    + DesktopLanguage.Text("UiWizardAgentDir") + SqlAgentDirectory.Text.Trim();
             if (Kind.SelectedItem is DatabaseKind.PostgreSql)
-                WizardSummary.Text += "\nВход в PostgreSQL: " + (UseSavedPostgreSqlPassword ? "пароль, сохранённый в Windows" : "существующие настройки PostgreSQL исполнителя");
+                WizardSummary.Text += DesktopLanguage.Text("UiWizardPgLogin") + (UseSavedPostgreSqlPassword ? DesktopLanguage.Text("UiWizardPgPassword") : DesktopLanguage.Text("UiWizardPgSettings"));
             if (Storage.SelectedValue is StorageKind.NetworkShare)
-                WizardSummary.Text += "\nСетевой вход: " + (NetworkUseCredentials.IsChecked == true ? "отдельный логин NAS, сохранённый в Windows" : "пользователь агента или службы Windows");
+                WizardSummary.Text += DesktopLanguage.Text("UiWizardNetwork") + (NetworkUseCredentials.IsChecked == true ? DesktopLanguage.Text("UiWizardNas") : DesktopLanguage.Text("UiWizardService"));
             if (Kind.SelectedItem is DatabaseKind.PostgreSql)
-                WizardSummary.Text += "\nЗащита подключения: " + (PgTlsRequired.IsChecked == true ? "TLS с проверкой сертификата и имени сервера" : "прежние настройки PostgreSQL исполнителя");
+                WizardSummary.Text += DesktopLanguage.Text("UiWizardSecurity") + (PgTlsRequired.IsChecked == true ? DesktopLanguage.Text("UiWizardTls") : DesktopLanguage.Text("UiWizardPgPrevious"));
             if (Kind.SelectedItem is DatabaseKind.FilesAndFolders or DatabaseKind.WebDav && FileBackupModePicker.SelectedValue is FileBackupMode.Incremental)
-                WizardSummary.Text += "\n" + FullBackupPlanDescription + " Нужные предшествующие архивы сохраняются сверх лимита хранилища.";
+                WizardSummary.Text += "\n" + FullBackupPlanDescription + DesktopLanguage.Text("UiWizardDependencies");
             ReviewTechnicalDetails.IsExpanded = false;
             ReviewJobName.Text = JobName.Text.Trim();
             ReviewJobName.ToolTip = ReviewJobName.Text;
@@ -283,22 +309,22 @@ public partial class MainWindow
             var shortMethod = Kind.SelectedItem switch
             {
                 DatabaseKind.SqlServer => "SQL .bak", DatabaseKind.PostgreSql => "PG .dump",
-                DatabaseKind.FilesAndFolders or DatabaseKind.WebDav => FileBackupModePicker.SelectedValue is FileBackupMode.Incremental ? "Инкрементная, первая полная" : "Полная",
-                _ => OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive ? "1Cv8.1CD, без платформы" : "Выгрузка .dt"
+                DatabaseKind.FilesAndFolders or DatabaseKind.WebDav => FileBackupModePicker.SelectedValue is FileBackupMode.Incremental ? DesktopLanguage.Text("UiWizardShortIncrement") : DesktopLanguage.Text("UiWizardShortFull"),
+                _ => OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive ? DesktopLanguage.Text("UiWizardDirect") : DesktopLanguage.Text("UiWizardShortDump")
             };
             if (Kind.SelectedItem is DatabaseKind.OneCFile && OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive)
             {
-                shortMethod += AllowOpenOneCDatabase.IsChecked == true ? " · Открытая база разрешена — риск повреждения" : " · Только закрытая база";
-                if (AllowOpenOneCDatabase.IsChecked == true) WizardSummary.Text += "\n\n" + OneCFileArchiveExecutor.OpenDatabaseWarning;
+                shortMethod += AllowOpenOneCDatabase.IsChecked == true ? DesktopLanguage.Text("UiWizardRisk") : DesktopLanguage.Text("UiWizardClosed");
+                if (AllowOpenOneCDatabase.IsChecked == true) WizardSummary.Text += "\n\n" + DesktopLanguage.Text("UiWizardOpenRisk");
             }
             ReviewFormat.Text = format + " · " + shortMethod;
             ReviewFormat.ToolTip = ReviewFormat.Text + platformDescription;
             static string StorageLabel(StorageKind kind, bool tls) => kind switch
-            { StorageKind.WebDav => "WebDAV", StorageKind.GoogleDrive => "Google Drive", StorageKind.RemoteGateway => "Шлюз", StorageKind.Ftp => tls ? "FTPS" : "FTP", StorageKind.NetworkShare => "Сеть", _ => "Диск" };
+            { StorageKind.WebDav => "WebDAV", StorageKind.GoogleDrive => "Google Drive", StorageKind.RemoteGateway => DesktopLanguage.Text("UiWizardGatewayShort"), StorageKind.Ftp => tls ? "FTPS" : "FTP", StorageKind.NetworkShare => DesktopLanguage.Text("UiWizardNetworkShort"), _ => DesktopLanguage.Text("UiWizardDriveShort") };
             var storageSummaries = new[] { StorageLabel((StorageKind)Storage.SelectedValue, FtpTls.IsChecked == true) + " — " + KeepLast.Text.Trim() }
                 .Concat(additionalDestinations.Select(destination => StorageLabel(destination.StorageKind, destination.Ftp?.UseTls == true)
                     + " — " + (destination.KeepLast?.ToString(CultureInfo.InvariantCulture) ?? KeepLast.Text.Trim())));
-            ReviewStorages.Text = string.Join("; ", storageSummaries) + " копий";
+            ReviewStorages.Text = string.Join("; ", storageSummaries) + DesktopLanguage.Text("UiWizardCopies");
             ReviewStorages.ToolTip = (Storage.SelectedValue is StorageKind.GoogleDrive ? googleDriveSettings?.FolderName : Destination.Text.Trim()) + ftpAddress + extraDestinations;
             ReviewSchedule.Text = schedule;
             ReviewSchedule.ToolTip = schedule + zoneDescription + "\n" + NextRun.Text;
@@ -315,7 +341,7 @@ public partial class MainWindow
         SetWizardStep(step, keepError: true);
         WizardError.Text = message;
         WizardError.Visibility = Visibility.Visible;
-        Status.Text = "Настройки ещё не сохранены. " + message;
+        Status.Text = DesktopLanguage.Text("UiWizardUnsaved") + message;
         for (DependencyObject? parent = field; parent is not null; parent = LogicalTreeHelper.GetParent(parent))
             if (parent is Expander expander) expander.IsExpanded = true;
         field.BringIntoView(); field.Focus();

@@ -108,8 +108,9 @@ public sealed class FtpBackupStorage(NetworkCredential credentials, string verif
         var settings = job.Ftp!;
         cancellationToken.ThrowIfCancellationRequested();
         var source = Path.GetFullPath(completedBackupPath);
-        var fileName = Path.GetFileName(source);
-        if (fileName.Any(char.IsControl) || fileName.Contains('\\'))
+        var fileName = job.Delivery?.OriginalFtpName ?? Path.GetFileName(source);
+        if (string.IsNullOrWhiteSpace(fileName) || fileName is "." or ".." || fileName.Contains('/') ||
+            fileName.Any(char.IsControl) || fileName.Contains('\\'))
             throw new ArgumentException("Имя копии содержит недопустимые символы.", nameof(completedBackupPath));
         await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
             81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -117,7 +118,18 @@ public sealed class FtpBackupStorage(NetworkCredential credentials, string verif
         BackupProgressContext.Report(BackupStage.Verifying);
         var sourceHash = await SHA256.HashDataAsync(input, cancellationToken);
         var remote = job.DestinationDirectory.TrimEnd('/') + "/" + fileName;
-        var temporary = remote + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var location = new UriBuilder(settings.UseTls ? "ftps" : "ftp", settings.Host, settings.Port, remote).Uri.AbsoluteUri;
+        var result = new StoredBackup(location, length, Convert.ToHexString(sourceHash));
+        string Temporary(Guid id) => remote + "." + id.ToString("N") + ".tmp";
+        var temporaryId = Guid.NewGuid();
+        var operation = job.Delivery;
+        var journal = operation is null ? null : BackupDeliveryJournal.FtpFile(operation);
+        var rename = operation is null ? null : new BackupDeliveryJournal.FtpRename(
+            operation.ObjectId, job.Id, StorageAddress.Identity(job), result, temporaryId);
+        var previous = operation?.Retry == true ? await journal!.ReadBoundedAsync(64 * 1024, cancellationToken) : null;
+        if (previous is not null && (previous.TemporaryId == Guid.Empty || previous != (rename! with { TemporaryId = previous.TemporaryId })))
+            throw new InvalidDataException("Сведения о переименовании на FTP относятся к другой операции.");
+        var temporary = Temporary(previous?.TemporaryId ?? temporaryId);
         Directory.CreateDirectory(verificationDirectory);
         var verificationFile = Path.Combine(verificationDirectory, Guid.NewGuid().ToString("N") + ".verify");
         using var client = CreateClient(settings, credentials);
@@ -126,31 +138,46 @@ public sealed class FtpBackupStorage(NetworkCredential credentials, string verif
         {
             BackupProgressContext.Report(BackupStage.ConnectingStorage);
             await ConnectAsync(client, cancellationToken);
-            if (await client.FileExists(remote, cancellationToken))
-                throw new IOException("Копия с таким именем уже существует на FTP-сервере.");
-            uploadStarted = true;
-            BackupProgressContext.Report(BackupStage.CopyingToStorage, 0, length);
-            var uploadProgress = BackupProgressContext.Bytes(BackupStage.CopyingToStorage, length);
-            var uploaded = await client.UploadFile(source, temporary, FtpRemoteExists.Skip, createRemoteDir: true,
-                progress: new InlineProgress<FtpProgress>(p => uploadProgress.Report(p.TransferredBytes)), token: cancellationToken);
-            if (uploaded != FtpStatus.Success) throw new IOException("Загрузка копии на FTP не завершена.");
-
-            BackupProgressContext.Report(BackupStage.Verifying);
-            // A full readback works even on servers without HASH/SHA256 support.
-            var downloaded = await client.DownloadFile(verificationFile, temporary, FtpLocalExists.Skip,
-                token: cancellationToken);
-            if (downloaded != FtpStatus.Success) throw new IOException("Не удалось прочитать копию с FTP для проверки.");
-            await using (var stored = File.OpenRead(verificationFile))
+            async Task VerifyRemoteAsync(string path)
             {
-                var storedHash = await SHA256.HashDataAsync(stored, cancellationToken);
-                if (stored.Length != length || !CryptographicOperations.FixedTimeEquals(sourceHash, storedHash))
-                    throw new InvalidDataException("Проверка содержимого копии на FTP не пройдена.");
+                BackupProgressContext.Report(BackupStage.Verifying);
+                if (await client.DownloadFile(verificationFile, path, FtpLocalExists.Skip, token: cancellationToken) != FtpStatus.Success)
+                    throw new IOException("Не удалось прочитать копию с FTP для проверки.");
+                await StorageAddress.VerifyFileAsync(verificationFile, result, cancellationToken);
             }
+
+            if (await client.FileExists(remote, cancellationToken))
+            {
+                // Only a verified upload with a durable rename intent can be reconciled.
+                if (previous is null || await client.FileExists(temporary, cancellationToken))
+                    throw new IOException("Копия с таким именем уже существует на FTP-сервере.");
+                await VerifyRemoteAsync(remote);
+                return result;
+            }
+            if (previous is not null && await client.FileExists(temporary, cancellationToken))
+            {
+                // The server did not apply RNTO. Reuse only the exact verified temporary file.
+                await VerifyRemoteAsync(temporary);
+            }
+            else
+            {
+                temporary = Temporary(temporaryId);
+                uploadStarted = true;
+                BackupProgressContext.Report(BackupStage.CopyingToStorage, 0, length);
+                var uploadProgress = BackupProgressContext.Bytes(BackupStage.CopyingToStorage, length);
+                var uploaded = await client.UploadFile(source, temporary, FtpRemoteExists.Skip, createRemoteDir: true,
+                    progress: new InlineProgress<FtpProgress>(p => uploadProgress.Report(p.TransferredBytes)), token: cancellationToken);
+                if (uploaded != FtpStatus.Success) throw new IOException("Загрузка копии на FTP не завершена.");
+                await VerifyRemoteAsync(temporary);
+                if (journal is not null) await journal.WriteAsync(rename!, cancellationToken);
+            }
+            // During an ambiguous rename the presence of the temp file distinguishes
+            // a conflict from a completed move. Never remove that evidence on timeout.
+            if (journal is not null) uploadStarted = false;
             cancellationToken.ThrowIfCancellationRequested();
             if (!await client.MoveFile(temporary, remote, FtpRemoteExists.Skip, cancellationToken))
                 throw new IOException("Не удалось сохранить FTP-копию под окончательным именем.");
-            var location = new UriBuilder(settings.UseTls ? "ftps" : "ftp", settings.Host, settings.Port, remote).Uri.AbsoluteUri;
-            return new StoredBackup(location, length, Convert.ToHexString(sourceHash));
+            return result;
         }
         catch (Exception operationError)
         {

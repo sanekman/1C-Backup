@@ -88,43 +88,9 @@ public partial class MainWindow : Window
             Dispatcher.InvokeAsync(() => ExecuteJobAsync(job, token)).Task.Unwrap());
         Closing += WindowClosingToTray;
         SourceInitialized += (_, _) => FitInitialWindowToWorkArea();
-        AgentModePicker.ItemsSource = new Dictionary<AgentMode, string>
-        {
-            [AgentMode.Standalone] = "Задания на этом компьютере",
-            [AgentMode.Managed] = "Задания с сервера"
-        };
-        AgentModePicker.SelectedValue = AgentMode.Standalone;
-        FullBackupDayPicker.ItemsSource = new Dictionary<int, string>
-        {
-            [-1] = "По числу архивов", [1] = "Понедельник", [2] = "Вторник", [3] = "Среда",
-            [4] = "Четверг", [5] = "Пятница", [6] = "Суббота", [0] = "Воскресенье"
-        };
-        FullBackupDayPicker.SelectedValue = -1;
         Kind.ItemsSource = Enum.GetValues<DatabaseKind>();
         Kind.SelectedItem = DatabaseKind.OneCFile;
-        OneCMethodPicker.ItemsSource = new Dictionary<OneCBackupMethod, string>
-        {
-            [OneCBackupMethod.PlatformDump] = "Выгрузка через 1С (.dt)",
-            [OneCBackupMethod.FileArchive] = "Архив базы (ZIP)"
-        };
-        OneCMethodPicker.SelectedValue = OneCBackupMethod.PlatformDump;
-        Storage.ItemsSource = new Dictionary<StorageKind, string>
-        {
-            [StorageKind.LocalDirectory] = "Локальный диск",
-            [StorageKind.NetworkShare] = "Сетевая папка (UNC)",
-            [StorageKind.Ftp] = "FTP / FTPS",
-            [StorageKind.GoogleDrive] = "Google Drive",
-            [StorageKind.RemoteGateway] = "Шлюз хранилища (Proxmox)"
-        };
-        Storage.SelectedValue = StorageKind.LocalDirectory;
-        Schedule.ItemsSource = new Dictionary<ScheduleKind, string>
-        {
-            [ScheduleKind.Manual] = "Только вручную",
-            [ScheduleKind.Daily] = "Ежедневно",
-            [ScheduleKind.Weekly] = "По выбранным дням недели",
-            [ScheduleKind.SystemStartup] = "Копировать при запуске системы"
-        };
-        Schedule.SelectedValue = ScheduleKind.Daily;
+        RefreshWizardChoices();
         Mon.IsChecked = true;
 
         SaveButton.IsEnabled = DeleteButton.IsEnabled = JobEditor.IsEnabled = false;
@@ -559,7 +525,7 @@ public partial class MainWindow : Window
     {
         UpdateOneCControls();
         if (editorOpen && wizardStep == 0 && Kind.SelectedItem is DatabaseKind sourceKind)
-            WizardHint.Text = BackupSetupGuidance.SourceExample(sourceKind);
+            WizardHint.Text = SourceExample(sourceKind);
     }
 
     private void OneCMethod_Changed(object sender, SelectionChangedEventArgs e) => UpdateOneCControls();
@@ -1061,8 +1027,8 @@ public partial class MainWindow : Window
                     .Contains(query, StringComparison.CurrentCultureIgnoreCase)) == true);
         }
         if (RunHistory.SelectedItem is BackupRun selected && !RunHistory.Items.Contains(selected)) RunHistory.SelectedItem = null;
-        DeliveryQueueButton.Content = $"Очередь доставки ({historyRuns.Count(r => r.CanRetryDelivery)})";
-        HistorySummary.Text = $"Показано: {RunHistory.Items.Count} из {historyRuns.Count}. Время — на этом компьютере. Экспорт включает выбранные фильтром записи.";
+        DeliveryQueueButton.Content = $"{DesktopLanguage.Text("UiDeliveryQueue")} ({historyRuns.Count(r => r.CanRetryDelivery || r.CleanupPending)})";
+        HistorySummary.Text = string.Format(DesktopLanguage.Text("UiHistoryCounts"), RunHistory.Items.Count, historyRuns.Count);
         if (ExportHistoryButton is not null) ExportHistoryButton.IsEnabled = ready && !historyRefreshing && RunHistory.Items.Count != 0;
     }
 
@@ -1442,15 +1408,15 @@ public partial class MainWindow : Window
         Enabled.Visibility = kind == ScheduleKind.Manual ? Visibility.Collapsed : Visibility.Visible;
         SchedulePreviewHint.Visibility = Visibility.Collapsed;
         if (StartupSchedulePanel is not null) StartupSchedulePanel.Visibility = kind == ScheduleKind.SystemStartup ? Visibility.Visible : Visibility.Collapsed;
-        if (kind == ScheduleKind.Manual) { NextRun.Text = "Запуск только вручную."; return; }
-        if (Enabled.IsChecked != true) { NextRun.Text = "Автоматические запуски отключены. Чтобы увидеть ближайшие запуски, включите «Выполнять задание по расписанию»."; return; }
+        if (kind == ScheduleKind.Manual) { NextRun.Text = DesktopLanguage.Text("UiWizardManualHint"); return; }
+        if (Enabled.IsChecked != true) { NextRun.Text = DesktopLanguage.Text("UiWizardDisabledHint"); return; }
         if (kind == ScheduleKind.SystemStartup)
         {
-            NextRun.Text = "Одна попытка за загрузку системы после запуска агента. До входа в Windows агент не работает. Перезапуск программы и выход из сна не повторяют копию. После ошибки повторите вручную.";
+            NextRun.Text = DesktopLanguage.Text("UiWizardStartupHint");
             return;
         }
         if (!TryParseRunTimes(DailyAt.Text, out var times))
-        { NextRun.Text = "Укажите от 1 до 48 уникальных времён в формате чч:мм через запятую."; return; }
+        { NextRun.Text = DesktopLanguage.Text("UiWizardTimeError"); return; }
         try
         {
             var job = new BackupJob { DailyAt = times[0], AdditionalDailyTimes = times.Skip(1).ToArray(),
@@ -1465,7 +1431,7 @@ public partial class MainWindow : Window
                 upcoming.Add(next.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture));
                 after = next;
             }
-            NextRun.Text = "Ближайшие 3 запуска по местному времени:\n" + string.Join("\n", upcoming);
+            NextRun.Text = DesktopLanguage.Text("UiWizardUpcoming") + string.Join("\n", upcoming);
             SchedulePreviewHint.Visibility = Visibility.Visible;
         }
         catch (ArgumentException ex) { NextRun.Text = ex.Message.Split(Environment.NewLine)[0]; }
@@ -1496,10 +1462,10 @@ public partial class MainWindow : Window
     private void UpdateArchivePasswordStatus()
     {
         if (ArchivePasswordStatus is null) return;
-        ArchivePasswordButton.Content = archivePasswordKey is null ? "Задать пароль архива…" : "Изменить пароль архива…";
-        ArchivePasswordStatus.Text = archivePasswordKey is null ? "Пароль архива не задан."
-            : archivePasswordEdited ? "Пароль задан в черновике. После сохранения задания он будет использоваться для новых копий."
-            : "Пароль задан. Прежние копии сохраняют свой пароль.";
+        ArchivePasswordButton.Content = archivePasswordKey is null ? DesktopLanguage.Text("UiWizardSetPassword") : DesktopLanguage.Text("UiWizardChangePassword");
+        ArchivePasswordStatus.Text = archivePasswordKey is null ? DesktopLanguage.Text("UiWizardNoPassword")
+            : archivePasswordEdited ? DesktopLanguage.Text("UiWizardDraftPassword")
+            : DesktopLanguage.Text("UiWizardSavedPassword");
     }
 
     private void Encryption_Changed(object sender, RoutedEventArgs e)

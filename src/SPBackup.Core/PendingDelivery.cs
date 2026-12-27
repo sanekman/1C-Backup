@@ -6,6 +6,8 @@ namespace SPBackup.Core;
 // Only a ready artifact is eligible. Never reconstruct a dump or pick a file by age/name pattern.
 internal sealed record PendingDelivery(string Scope, DateTimeOffset CompletedUtc, StoredBackup Artifact)
 {
+    public long? FileSequence { get; init; }
+
     internal static string JobScope(BackupJob job) => Convert.ToHexString(SHA256.HashData(
         JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -27,7 +29,7 @@ internal sealed record PendingDelivery(string Scope, DateTimeOffset CompletedUtc
         {
             ArchivePasswordKey = job.ArchivePasswordKey, FileSnapshot = prepared.FileSnapshot,
             RestoredBytes = prepared.RestoredBytes, FileCount = prepared.FileCount
-        });
+        }) { FileSequence = prepared.FileSequence };
     }
 
     internal bool Contains(StoredBackup stored) => stored.Length == Artifact.Length &&

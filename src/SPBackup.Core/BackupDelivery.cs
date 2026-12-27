@@ -53,6 +53,7 @@ public sealed class BackupDelivery(IBackupStorage storage, IArchivePasswordStore
 
 internal sealed record PreparedBackup(string Path, string? OwnedDirectory) : IDisposable
 {
+    internal long? FileSequence { get; set; }
     internal FileBackupSnapshot? FileSnapshot { get; init; }
     internal long? RestoredBytes { get; init; }
     internal int? FileCount { get; init; }

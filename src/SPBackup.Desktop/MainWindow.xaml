@@ -159,7 +159,22 @@
   <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,3">
    <DockPanel>
     <Button x:Name="EditLockButton" DockPanel.Dock="Right" Width="34" Height="30" Padding="2" HorizontalContentAlignment="Center"
-            Margin="4,0,0,0" Click="EditLock_Click" AutomationProperties.AutomationId="EditLock">
+            Margin="4,0,0,0" FocusVisualStyle="{x:Null}" Click="EditLock_Click" AutomationProperties.AutomationId="EditLock">
+     <Button.Template>
+      <ControlTemplate TargetType="Button">
+       <Border x:Name="LockSurface" Background="Transparent" CornerRadius="3" Padding="{TemplateBinding Padding}">
+        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+         <Setter TargetName="LockSurface" Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+         <Setter TargetName="LockSurface" Property="Background" Value="{DynamicResource SelectionBrush}" />
+        </Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate>
+     </Button.Template>
      <Grid x:Name="EditLockIcon" Width="20" Height="20" RenderTransformOrigin="0.5,0.5">
       <Grid.RenderTransform>
        <TransformGroup>

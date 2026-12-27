@@ -45,12 +45,25 @@ public sealed class SqlHistoryTests
         Assert.Contains("backup_finish_date IS NOT NULL", connection.Sql);
     }
 
+    [Fact]
+    public async Task DamagedMsdbRowIsReportedAsFailed()
+    {
+        var rows = Table();
+        rows.Rows.Add("sql", Guid.NewGuid(), "db", "D", DateTime.Today, DateTime.Today.AddMinutes(1), 500m, "db.bak", true);
+        var connection = new FixtureConnection(rows);
+        var row = Assert.Single(await new SqlServerBackupHistorySource(_ => connection).ReadAsync(
+            new ExternalBackupMonitor { Name = "SQL", SqlServer = "sql", TimeZoneId = "UTC" }));
+        Assert.Contains("bs.is_damaged", connection.Sql);
+        Assert.Equal(ExternalBackupOutcome.Failed, row.Outcome);
+        Assert.Contains("is_damaged", row.Error);
+    }
+
     private static DataTable Table()
     {
         var table = new DataTable();
         foreach (var (name, type) in new[] { ("instance", typeof(string)), ("id", typeof(Guid)),
             ("database", typeof(string)), ("type", typeof(string)), ("start", typeof(DateTime)),
-            ("finish", typeof(DateTime)), ("size", typeof(decimal)), ("device", typeof(string)) })
+            ("finish", typeof(DateTime)), ("size", typeof(decimal)), ("device", typeof(string)), ("damaged", typeof(bool)) })
             table.Columns.Add(name, type);
         return table;
     }

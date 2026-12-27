@@ -59,6 +59,33 @@ public sealed class ResilientFileBackupTests : IDisposable
         }
     }
     [Fact]
+    public async Task RootEnumerationFailureWarnsOnlyForInheritedSelection()
+    {
+        await Write("fresh.txt", "same");
+        await Write("old.txt", "retained");
+        Manifest(await Runner().RunAsync(job));
+        IEnumerable<string> Partial(string path)
+        {
+            yield return Path.Combine(path, "fresh.txt");
+            throw new IOException("partial enumeration");
+        }
+        var run = await Runner(enumerate: Partial).RunAsync(job);
+        Assert.Contains(".", Manifest(run).SkippedPaths!);
+        var record = (await catalog.ReadAsync()).Single(item => item.Backup.Location == run.Backup!.Location);
+        var restorer = new FileBackupRestorer(storage, catalog, Path.Combine(root, "restore-work"));
+        var report = await restorer.InspectAsync(record, job, verifyChain: true, selectedPaths: ["old.txt"]);
+        Assert.Equal(8, report.Space!.OutputPeak);
+        Assert.True(report.Items.Single(item => item.Path == "old.txt").FromEarlierSnapshot);
+        Assert.False(report.Items.Single(item => item.Path == "fresh.txt").FromEarlierSnapshot);
+        var parent = Directory.CreateDirectory(Path.Combine(root, "restores")).FullName;
+        var inherited = await restorer.RestoreAsync(record, job, parent, selectedPaths: ["old.txt"]);
+        Assert.Contains(".", inherited.SkippedPaths!);
+        Assert.Equal("retained", await File.ReadAllTextAsync(Path.Combine(inherited.Directory, "old.txt")));
+        var fresh = await restorer.RestoreAsync(record, job, parent, selectedPaths: ["fresh.txt"]);
+        Assert.Empty(fresh.SkippedPaths!);
+    }
+
+    [Fact]
     public async Task RecoveredIncompleteIncrementKeepsTheLastReadableVersionAndThePlannedChain()
     {
         var configured = job with { FullBackupEvery = 7 };

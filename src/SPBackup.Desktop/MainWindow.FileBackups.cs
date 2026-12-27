@@ -14,9 +14,9 @@ public partial class MainWindow
         : $"Файловая копия: инкрементная. Для восстановления нужны полная основа и все изменения в этом хранилище. Архивов в цепочке: {snapshot.Depth + 1}.\n");
     private DayOfWeek? SelectedFullBackupDay => FullBackupDayPicker?.SelectedValue is int day && day is >= 0 and <= 6 ? (DayOfWeek)day : null;
     private string FullBackupPlanDescription => SelectedFullBackupDay is null
-        ? "В цепочке не более " + FullBackupEvery.Text.Trim() + " архивов."
-        : "Полная копия: " + ((KeyValuePair<int, string>)FullBackupDayPicker.SelectedItem).Value
-            + ". Первая копия полная; пропущенный день — полная при ближайшем запуске. Часовой пояс задания. Защитный предел — 365 архивов.";
+        ? DesktopLanguage.Text("UiWizardChainLimit") + FullBackupEvery.Text.Trim() + DesktopLanguage.Text("UiWizardArchives")
+        : DesktopLanguage.Text("UiWizardDayFull") + ((KeyValuePair<int, string>)FullBackupDayPicker.SelectedItem).Value
+            + DesktopLanguage.Text("UiWizardDayRule");
     private void FileBackupMode_Changed(object sender, SelectionChangedEventArgs e) => UpdateFileBackupControls();
     private void UpdateFileBackupControls()
     {

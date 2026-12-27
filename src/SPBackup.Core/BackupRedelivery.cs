@@ -35,6 +35,15 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
             DestinationDirectory = target.DestinationDirectory, Ftp = target.Ftp, KeepLast = target.KeepLast }.Description;
     }
 
+    internal async Task<bool> RetryCleanupAsync(BackupRun run, BackupJob job, string workRoot,
+        DateTimeOffset now, CancellationToken token)
+    {
+        if (!run.CleanupPending) return false;
+        var success = await run.PendingCleanup!.RetryAsync(run, job, workRoot, catalog, storage, token);
+        await history.FinishCleanupAttemptAsync(run.RunId, success, now);
+        return success;
+    }
+
     public async Task<string> RetryAsync(Guid runId, BackupJob job, string workRoot, CancellationToken token)
     {
         var run = (await history.ReadAsync(token)).SingleOrDefault(r => r.RunId == runId);
@@ -124,12 +133,14 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                             var path = await (sourcePath ??= OpenSourceAsync());
                             if (staged is not null) BackupDeliveryJournal.Prepare(run.WorkDirectory, runId);
                             var upload = DeliveryOperation.Bind(target, staged is null ? null : runId, i,
-                                Path.Combine(run.WorkDirectory, "archive"), retry: true);
+                                Path.Combine(run.WorkDirectory, "archive"), retry: true,
+                                originalFtpName: Path.GetFileName(staged?.Artifact.Location));
                             var stored = await storage.StoreAsync(path, upload, token);
                             if (stored.Length != backup.Length || !string.Equals(stored.Sha256, backup.Sha256, StringComparison.OrdinalIgnoreCase))
                                 throw new InvalidDataException("Размер или SHA-256 доставленной копии не совпадает.");
                             var replacement = BackupCatalog.CreateRecord(target, stored with { FileSnapshot = snapshot,
-                                RestoredBytes = backup.RestoredBytes, FileCount = backup.FileCount, ArchivePasswordKey = backup.ArchivePasswordKey }, completedUtc);
+                                RestoredBytes = backup.RestoredBytes, FileCount = backup.FileCount, ArchivePasswordKey = backup.ArchivePasswordKey }, completedUtc)
+                                with { FileSequence = staged?.FileSequence ?? sources.FirstOrDefault(SamePoint)?.FileSequence };
                             if (staged is not null)
                                 await BackupDeliveryJournal.WriteAsync(Path.Combine(run.WorkDirectory, "archive"), runId, target, i, replacement);
                             receipt = await catalog.RegisterAsync(target, replacement, CancellationToken.None, existing);
@@ -151,13 +162,10 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 await history.RecordRedeliveryAsync(runId, run.Configuration, i, deliveries[i], results[i]);
             }
             lease?.Dispose();
-            if (errors.Count == 0 && run.PendingCleanup is { } cleanup)
-            {
-                if (await cleanup.RetryAsync(run with { Destinations = results }, job, workRoot, catalog, storage, token))
-                    await history.ClearCleanupAsync(runId);
-                else
-                    errors.Add("Рабочие файлы сохранены. Проверьте доступ к копиям и временной папке.");
-            }
+            if (errors.Count == 0 && run.PendingCleanup is not null &&
+                !await RetryCleanupAsync(run with { Destinations = results, Backup = run.Backup ?? results[0].Record!.Backup },
+                    job, workRoot, DateTimeOffset.UtcNow, token))
+                errors.Add("Рабочие файлы сохранены. Проверьте доступ к копиям и временной папке.");
             return $"Повторная доставка: подтверждено {pending.Count(i => results[i].Record is not null)} из {pending.Length}. " + string.Join(" · ", errors);
         }
         finally

@@ -40,10 +40,63 @@ public partial class MainWindow
         catch (Exception error) { Status.Text = "Не удалось открыть инструкцию: " + error.Message + " Файл: " + path; }
     }
 
+    private void RefreshWizardChoices()
+    {
+        var previousAgentModePicker = AgentModePicker.SelectedValue;
+        AgentModePicker.ItemsSource = new Dictionary<AgentMode, string>
+        {
+            [AgentMode.Standalone] = DesktopLanguage.Text("UiWizardLocalJobs"),
+            [AgentMode.Managed] = DesktopLanguage.Text("UiWizardManagedJobs")
+        };
+        AgentModePicker.SelectedValue = previousAgentModePicker ?? AgentMode.Standalone;
+        var previousFullBackupDayPicker = FullBackupDayPicker.SelectedValue;
+        FullBackupDayPicker.ItemsSource = new Dictionary<int, string>
+        {
+            [-1] = DesktopLanguage.Text("UiWizardCount"), [1] = DesktopLanguage.Text("UiWizardMon"), [2] = DesktopLanguage.Text("UiWizardTue"), [3] = DesktopLanguage.Text("UiWizardWed"),
+            [4] = DesktopLanguage.Text("UiWizardThu"), [5] = DesktopLanguage.Text("UiWizardFri"), [6] = DesktopLanguage.Text("UiWizardSat"), [0] = DesktopLanguage.Text("UiWizardSun")
+        };
+        FullBackupDayPicker.SelectedValue = previousFullBackupDayPicker ?? -1;
+        var previousOneCMethodPicker = OneCMethodPicker.SelectedValue;
+        OneCMethodPicker.ItemsSource = new Dictionary<OneCBackupMethod, string>
+        {
+            [OneCBackupMethod.PlatformDump] = DesktopLanguage.Text("UiWizardDump"),
+            [OneCBackupMethod.FileArchive] = DesktopLanguage.Text("UiWizardArchive")
+        };
+        OneCMethodPicker.SelectedValue = previousOneCMethodPicker ?? OneCBackupMethod.PlatformDump;
+        var previousStorage = Storage.SelectedValue;
+        Storage.ItemsSource = new Dictionary<StorageKind, string>
+        {
+            [StorageKind.LocalDirectory] = DesktopLanguage.Text("UiWizardDisk"),
+            [StorageKind.NetworkShare] = DesktopLanguage.Text("UiWizardShare"),
+            [StorageKind.Ftp] = "FTP / FTPS",
+            [StorageKind.GoogleDrive] = "Google Drive",
+            [StorageKind.RemoteGateway] = DesktopLanguage.Text("UiWizardGateway")
+        };
+        Storage.SelectedValue = previousStorage ?? StorageKind.LocalDirectory;
+        var previousSchedule = Schedule.SelectedValue;
+        Schedule.ItemsSource = new Dictionary<ScheduleKind, string>
+        {
+            [ScheduleKind.Manual] = DesktopLanguage.Text("UiWizardManual"),
+            [ScheduleKind.Daily] = DesktopLanguage.Text("UiWizardDaily"),
+            [ScheduleKind.Weekly] = DesktopLanguage.Text("UiWizardWeekly"),
+            [ScheduleKind.SystemStartup] = DesktopLanguage.Text("UiWizardStartup")
+        };
+        Schedule.SelectedValue = previousSchedule ?? ScheduleKind.Daily;
+    }
+
     private void Language_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || LanguagePicker.SelectedValue is not string language) return;
-        try { DesktopLanguage.Select(language); }
+        try
+        {
+            DesktopLanguage.Select(language);
+            RefreshWizardChoices();
+            UpdateSchedulePreview();
+            UpdateArchivePasswordStatus();
+            UpdateFtpAccessStatus();
+            ApplyHistoryFilter();
+            if (editorOpen) SetWizardStep(wizardStep);
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             LanguagePicker.SelectedValue = DesktopLanguage.Preference;

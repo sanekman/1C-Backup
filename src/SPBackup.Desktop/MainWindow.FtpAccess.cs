@@ -18,7 +18,7 @@ public partial class MainWindow
     {
         if (FtpAccessStatus is null) return;
         var key = int.TryParse(FtpPort.Text, out var port) ? FtpKeyFor(port) : null;
-        FtpCredentialsButton.Content = key is null ? "Задать доступ FTP…" : "Изменить пароль…";
+        FtpCredentialsButton.Content = key is null ? DesktopLanguage.Text("UiWizardSetFtp") : DesktopLanguage.Text("UiWizardChangeFtp");
         FtpAccessStatus.Text = FtpAccessDraft.ValidateAddress(FtpHost.Text, FtpPort.Text, out _)
             ?? FtpAccessDraft.Status(ftpAccess, key, ftpAccessEdited);
     }

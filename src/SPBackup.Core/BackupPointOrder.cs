@@ -9,7 +9,9 @@ internal static class BackupPointOrder
         var roots = jobRecords.Where(record => record.Backup.FileSnapshot is not null)
             .Select(record => record.Backup.FileSnapshot!.FullSnapshotId).Distinct()
             .Select((id, index) => (id, index)).ToDictionary(item => item.id, item => item.index);
-        return points.OrderByDescending(record => record.Backup.FileSnapshot is { } snapshot
+        // Legacy entries predate sequence allocation. Keep their root/depth ordering.
+        return points.OrderByDescending(record => record.FileSequence)
+            .ThenByDescending(record => record.Backup.FileSnapshot is { } snapshot
                 ? roots[snapshot.FullSnapshotId] : -1)
             .ThenByDescending(record => record.Backup.FileSnapshot?.Depth ?? 0)
             .ThenByDescending(record => record.CompletedUtc)

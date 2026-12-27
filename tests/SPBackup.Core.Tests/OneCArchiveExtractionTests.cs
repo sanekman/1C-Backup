@@ -33,12 +33,41 @@ public sealed class OneCArchiveExtractionTests : IDisposable
         return await new BackupCatalog(Path.Combine(root, "copies.json")).RegisterAsync(Job, backup, DateTimeOffset.UtcNow);
     }
 
+    [NativeSmbFact]
+    [Trait("Category", "NativeSmbIntegration")]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public async Task RestoresOneCWithSeparateShareLogin()
+    {
+        var share = Environment.GetEnvironmentVariable("SP_TEST_SHARE_PATH") ?? throw new InvalidOperationException("Missing isolated SMB fixture.");
+        var credentials = new WindowsNetworkShareCredentialStore();
+        var key = Guid.NewGuid().ToString("N");
+        var original = await Record(("1Cv8.1CD", "saved login"));
+        var name = Path.GetFileName(original.Backup.Location);
+        var path = Path.Combine(share, name);
+        File.Copy(original.Backup.Location, Path.Combine(Environment.GetEnvironmentVariable("SP_TEST_SHARE_BACKING")!, name));
+        Assert.False(File.Exists(path));
+        var target = Job with { StorageKind = StorageKind.NetworkShare, DestinationDirectory = share,
+            NetworkShare = new() { ShareRoot = share, CredentialKey = key } };
+        var record = await new BackupCatalog(Path.Combine(root, "network.json")).RegisterAsync(target,
+            original.Backup with { Location = path }, DateTimeOffset.UtcNow);
+        credentials.Save(key, Environment.GetEnvironmentVariable("SP_TEST_SHARE_USER")!,
+            Environment.GetEnvironmentVariable("SP_TEST_SHARE_PASSWORD")!);
+        try
+        {
+            Assert.Equal(11, await OneCArchiveExtractor.ReadSizeAsync(record, target));
+            var result = await new OneCArchiveExtractor().ExtractAsync(record, target, Parent);
+            Assert.Equal("saved login", await File.ReadAllTextAsync(result.Path));
+        }
+        finally { credentials.Delete(key); }
+    }
+
     [Fact]
     public async Task ExtractsIntoNewFoldersAndPreservesExistingBaseArchiveAndCatalog()
     {
         var original = Path.Combine(Parent, "1Cv8.1CD");
         await File.WriteAllTextAsync(original, "existing base must remain");
         var record = await Record(("1Cv8.1CD", "archived database bytes"));
+        Assert.Equal("archived database bytes".Length, await OneCArchiveExtractor.ReadSizeAsync(record, Job));
         var first = await new OneCArchiveExtractor().ExtractAsync(record, Job, Parent);
         var second = await new OneCArchiveExtractor().ExtractAsync(record, Job, Parent);
         Assert.NotEqual(first.Path, second.Path);

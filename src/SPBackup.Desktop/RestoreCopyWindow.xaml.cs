@@ -17,10 +17,15 @@ public partial class RestoreCopyWindow : Window
     private long temporaryBytes;
     private long? temporaryFree;
     private long? outputFree;
+    private string? temporaryDirectory;
+    private bool? sharedVolume;
+    private RestoreSpace? estimatedSpace, measuredSpace;
+    private bool multipleStages;
+    private bool checkingVolume;
     internal BackupCopyRow? RequestedPoint { get; private set; }
 
     internal void SetPlan(BackupCopyRow selected, IEnumerable<BackupCopyRow> choices,
-        IReadOnlyList<BackupRecord> chain, long? size, long? workFree, bool files)
+        IReadOnlyList<BackupRecord> chain, long? size, long? workFree, bool files, string? workDirectory = null)
     {
         var points = choices.Select(row => new Point(row)).ToArray();
         PointPicker.ItemsSource = points;
@@ -39,6 +44,10 @@ public partial class RestoreCopyWindow : Window
         outputBytes = size;
         temporaryBytes = files ? chain.Max(record => record.Backup.Length) : 0;
         temporaryFree = workFree;
+        temporaryDirectory = files ? workDirectory : null;
+        multipleStages = chain.Count > 1;
+        if (files && chain.All(record => record.Backup.RestoredBytes.HasValue))
+            estimatedSpace = RestoreSpace.Estimate(chain.Select(record => (record.Backup.Length, record.Backup.RestoredBytes!.Value)));
         CalculateSpace.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
         RefreshSpace();
     }
@@ -65,12 +74,24 @@ public partial class RestoreCopyWindow : Window
             }
             required = contents.Where(item => !item.IsDirectory && Included(item.Path)).Sum(item => item.Length);
         }
-        static string Amount(long? size) => size is long value ? BackupDiskSpace.Format(value) : "нет данных";
-        SpaceSummary.Text = "Размер файлов после восстановления — " + Amount(required)
-            + (ParentDirectory is null ? "" : " · свободно " + Amount(outputFree))
-            + (temporaryBytes == 0 ? "" : $"\nВременная папка — до {Amount(temporaryBytes)} · свободно {Amount(temporaryFree)}");
-        insufficient = required > outputFree || temporaryBytes > temporaryFree;
-        if (insufficient) SpaceSummary.Text += "\nНедостаточно места. Выберите другую папку или освободите место.";
+        static string Amount(long? size) => size is long value ? BackupDiskSpace.Format(value) : DesktopLanguage.Text("UiWizardUnknown");
+        SpaceSummary.Text = DesktopLanguage.Text("UiWizardOutputSize") + Amount(required)
+            + (ParentDirectory is null ? "" : DesktopLanguage.Text("UiWizardSpaceFree") + Amount(outputFree))
+            + (temporaryBytes == 0 ? "" : string.Format(DesktopLanguage.Text("UiWizardTempSpace"), Amount(temporaryBytes), Amount(temporaryFree)));
+        var estimate = measuredSpace ?? (SelectedPaths is null ? estimatedSpace : null);
+        if (estimate is null && required is long bytes)
+            estimate = RestoreSpace.Estimate([(temporaryBytes, bytes)]);
+        var shared = sharedVolume == true && temporaryBytes > 0;
+        if (shared)
+            SpaceSummary.Text += string.Format(DesktopLanguage.Text("UiWizardSharedSpace"), Amount(estimate?.SharedPeak));
+        else if (estimate?.OutputPeak > required)
+            SpaceSummary.Text += string.Format(DesktopLanguage.Text("UiWizardPeakSpace"), Amount(estimate.OutputPeak));
+        if (temporaryBytes > 0 && (sharedVolume is null && ParentDirectory is not null ||
+            multipleStages && measuredSpace is null && (SelectedPaths is not null || estimatedSpace is null)))
+            SpaceSummary.Text += DesktopLanguage.Text("UiWizardIncompleteSpace");
+        insufficient = checkingVolume || estimate?.OutputPeak > outputFree || temporaryBytes > temporaryFree ||
+            shared && (estimate?.SharedPeak > outputFree || estimate?.SharedPeak > temporaryFree);
+        if (insufficient && !checkingVolume) SpaceSummary.Text += DesktopLanguage.Text("UiWizardLowSpace");
         UpdateRestoreAvailability();
     }
     private bool insufficient;
@@ -81,21 +102,21 @@ public partial class RestoreCopyWindow : Window
         CopyName.Text = $"{copy.JobName} · {copy.CompletedUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
         CopySource.Text = copy.DisplayLocation;
         ChainStatus.Text = files
-            ? (requireOtherDestinations ? $"Для восстановления нужно прочитать архивы из других хранилищ задания. Архивов: {archives}, хранилищ: {storages}."
-                : $"В каталоге найдены все архивы цепочки ({archives}). При восстановлении программа проверит каждый архив.")
-                + (copy.Record.Backup.FileSnapshot?.IsIncomplete == true ? "\nКопия с пропусками. Могут восстановиться прежние версии файлов." : "")
-            : "Из ZIP будет извлечён файл 1Cv8.1CD. Перед извлечением программа проверит архив.";
-        FolderHint.Text = files ? "В выбранной папке будет создан новый подкаталог Restored-files-…"
-            : "В выбранной папке будет создан новый подкаталог 1C-Restored-…";
+            ? (requireOtherDestinations ? string.Format(DesktopLanguage.Text("UiWizardMixed"), archives, storages)
+                : string.Format(DesktopLanguage.Text("UiWizardChain"), archives))
+                + (copy.Record.Backup.FileSnapshot?.IsIncomplete == true ? DesktopLanguage.Text("UiWizardPartial") : "")
+            : DesktopLanguage.Text("UiWizardExtractHint");
+        FolderHint.Text = files ? DesktopLanguage.Text("UiWizardFileFolder")
+            : DesktopLanguage.Text("UiWizardBaseFolder");
         var encrypted = copy.Record.Backup.ArchivePasswordKey is not null;
         PasswordHint.Text = encrypted
-            ? "Пароль архива из Windows будет использован автоматически."
-            : "Пароль архива не требуется по данным каталога.";
+            ? DesktopLanguage.Text("UiWizardSavedSecret")
+            : DesktopLanguage.Text("UiWizardNoSecret");
         AlternatePassword.Visibility = encrypted ? Visibility.Visible : Visibility.Collapsed;
         FileSelection.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
         mixedChain = requireOtherDestinations;
         AllowOtherDestinations.Visibility = mixedChain || canReadOtherDestinations ? Visibility.Visible : Visibility.Collapsed;
-        RestoreButton.Content = files ? "Восстановить файлы" : "Извлечь файл базы";
+        RestoreButton.Content = files ? DesktopLanguage.Text("UiWizardRestore") : DesktopLanguage.Text("UiWizardExtract");
         UpdateRestoreAvailability();
         Closed += (_, _) => { readingContents?.Cancel(); OverridePassword.Clear(); };
     }
@@ -110,14 +131,19 @@ public partial class RestoreCopyWindow : Window
 
     private async void PickFolder_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Выберите папку назначения для восстановления" };
+        var dialog = new OpenFolderDialog { Title = DesktopLanguage.Text("UiWizardChooseTarget") };
         if (!(PickFolderOverride?.Invoke(dialog) ?? (dialog.ShowDialog(this) == true))) return;
         ParentDirectory = TargetFolder.Text = dialog.FolderName;
         outputFree = null;
+        sharedVolume = null;
+        checkingVolume = true;
         RefreshSpace();
         var folder = dialog.FolderName;
-        var free = await Task.Run(() => BackupDiskSpace.AvailableBytes(folder));
+        var (free, shared) = await Task.Run(() => (BackupDiskSpace.AvailableBytes(folder),
+            temporaryDirectory is null ? null : RestoreSpace.SameVolume(folder, temporaryDirectory)));
         if (ParentDirectory != folder || !IsVisible || Review.IsVisible) return;
+        checkingVolume = false;
+        sharedVolume = shared;
         outputFree = free;
         RefreshSpace();
     }
@@ -187,7 +213,7 @@ public partial class RestoreCopyWindow : Window
         readingContents = cancellation;
         PointPicker.IsEnabled = CalculateSpace.IsEnabled = false;
         ChooseFilesButton.IsEnabled = ReviewButton.IsEnabled = RestoreAllButton.IsEnabled = false;
-        SelectionStatus.Text = "Загружается и проверяется индекс выбранной копии…";
+        SelectionStatus.Text = DesktopLanguage.Text("UiWizardInspecting");
         try
         {
             var report = await ReadContents(AlternatePassword.IsExpanded ? OverridePassword.Password : null,
@@ -195,15 +221,16 @@ public partial class RestoreCopyWindow : Window
             var items = report.Items;
             if (cancellation.IsCancellationRequested) return;
             contents = items;
+            measuredSpace = report.Space;
             var skipped = report.SkippedPaths;
-            Inspection.Text = (sender == CalculateSpace ? "Архивы цепочки проверены." : "Индекс копии прочитан.")
+            Inspection.Text = (sender == CalculateSpace ? DesktopLanguage.Text("UiWizardVerified") : DesktopLanguage.Text("UiWizardIndexRead"))
                 + (skipped.Count == 0 ? "" : $"\nПропущено при копировании: {skipped.Count}. Возможны прежние версии.\n"
                     + string.Join("\n", skipped.Take(100)) + (skipped.Count > 100 ? "\nПоказаны первые 100 путей." : ""));
             Inspection.Visibility = Visibility.Visible;
             if (sender == CalculateSpace) { RefreshSelection(); return; }
             var dialog = new RestoreSelectionWindow(items, SelectedPaths) { Owner = this };
             SelectionDialogOpened?.Invoke(dialog);
-            if (dialog.ShowDialog() == true) SelectedPaths = dialog.SelectedPaths;
+            if (dialog.ShowDialog() == true) { SelectedPaths = dialog.SelectedPaths; measuredSpace = null; }
             RefreshSelection();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -238,6 +265,7 @@ public partial class RestoreCopyWindow : Window
 
     private void RestoreAll_Click(object sender, RoutedEventArgs e)
     {
+        measuredSpace = null;
         SelectedPaths = null;
         RefreshSelection();
     }

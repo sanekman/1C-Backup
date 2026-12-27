@@ -3,6 +3,9 @@ namespace SPBackup.Core;
 // Persist ownership before publishing any receipts. Never discover old dumps by name or age.
 internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
 {
+    public Guid[]? RotatedReceipts { get; init; }
+    public DateTimeOffset? LastAttemptUtc { get; init; }
+
     private static readonly StringComparison Comparison = OperatingSystem.IsWindows()
         ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
@@ -105,6 +108,7 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
         try
         {
             if (run.Configuration != job.ExecutionConfiguration || run.JobId != job.Id) return false;
+            if (run.PendingDelivery is { } artifact && !artifact.Matches(run, job, workRoot)) return false;
             var results = run.Destinations;
             if (results is null && run.Backup is not null && job.StorageJobs.Count == 1)
             {
@@ -117,12 +121,17 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
             var verifier = new BackupPointVerifier(storage, catalog);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromMinutes(5));
+            var verified = false;
             for (var i = 0; i < results.Count; i++)
             {
                 var record = results[i].Record!;
                 if (record.JobId != job.Id || record.StorageIdentity != StorageAddress.Identity(job.StorageJobs[i])) return false;
+                if (run.PendingDelivery?.Contains(record.Backup) == false) return false;
+                if (RotatedReceipts?.Contains(record.Id) == true) continue;
                 await verifier.VerifyAsync(record, job, timeout.Token);
+                verified = true;
             }
+            if (!verified) return false;
             await RemoveStagedArchiveAsync(run, job, workRoot, results[0].Record!.Backup, timeout.Token);
             if (!TryRemove(run, job, workRoot, DiagnosticLog.Current)) return false;
             BackupDeliveryJournal.Remove(run.WorkDirectory, run.RunId, results.Count);

@@ -3,12 +3,15 @@ namespace SPBackup.Core;
 // Assigned only to the final upload, never inherited by chain repair or persisted job settings.
 internal sealed record DeliveryOperation(Guid RunId, int Index, string Work, bool Retry)
 {
+    // A retry may read from a randomly named export of another mirror.
+    internal string? OriginalFtpName { get; init; }
     internal Guid ObjectId => new(System.Security.Cryptography.SHA256.HashData(
         System.Text.Encoding.ASCII.GetBytes(FormattableString.Invariant($"{RunId:N}/{Index}"))).AsSpan(0, 16));
 
-    internal static BackupJob Bind(BackupJob target, Guid? id, int index, string staging, bool retry = false) =>
-        id is { } runId && target.StorageKind is (StorageKind.GoogleDrive or StorageKind.RemoteGateway or StorageKind.WebDav)
-            ? target with { Delivery = new(runId, index, Path.GetDirectoryName(Path.GetFullPath(staging))!, retry) }
+    internal static BackupJob Bind(BackupJob target, Guid? id, int index, string staging, bool retry = false, string? originalFtpName = null) =>
+        id is { } runId && target.StorageKind is (StorageKind.Ftp or StorageKind.GoogleDrive or StorageKind.RemoteGateway or StorageKind.WebDav)
+            ? target with { Delivery = new(runId, index, Path.GetDirectoryName(Path.GetFullPath(staging))!, retry)
+                { OriginalFtpName = originalFtpName } }
             : target;
 }
 
@@ -46,7 +49,7 @@ internal static class BackupDeliveryJournal
                 record.JobId != target.Id || record.Id == Guid.Empty))
             throw new InvalidDataException("Квитанция доставки не соответствует запуску и хранилищу.");
         if (entry.Record is { } receipt && run.PendingDelivery is { } ready &&
-            (receipt.CompletedUtc != ready.CompletedUtc || !ready.Contains(receipt.Backup)))
+            (receipt.CompletedUtc != ready.CompletedUtc || receipt.FileSequence != ready.FileSequence || !ready.Contains(receipt.Backup)))
             throw new InvalidDataException("Квитанция относится к другой копии.");
         return entry;
     }
@@ -64,6 +67,16 @@ internal static class BackupDeliveryJournal
         var directory = DirectoryFor(Path.GetDirectoryName(Path.GetFullPath(stagingDirectory))!, id);
         FileBackupPaths.RejectReparse(directory);
         return FileFor(directory, index).WriteAsync(new(id, target.Id, index, StorageAddress.Identity(target), receipt, archiveName), CancellationToken.None);
+    }
+
+    internal sealed record FtpRename(Guid Operation, Guid JobId, string Storage, StoredBackup Backup, Guid TemporaryId);
+    private static string FtpName(int index) => FormattableString.Invariant($"ftp-{index}.json");
+
+    internal static AgentJsonFile<FtpRename> FtpFile(DeliveryOperation operation)
+    {
+        var directory = DirectoryFor(operation.Work, operation.RunId);
+        FileBackupPaths.RejectReparse(directory);
+        return new(Path.Combine(directory, FtpName(operation.Index)));
     }
 
     internal static AgentJsonFile<DriveReservation> DriveFile(DeliveryOperation operation)
@@ -85,6 +98,7 @@ internal static class BackupDeliveryJournal
         {
             File.Delete(Path.Combine(path, index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".json"));
             File.Delete(Path.Combine(path, DriveName(index)));
+            File.Delete(Path.Combine(path, FtpName(index)));
         }
         Directory.Delete(path);
     }

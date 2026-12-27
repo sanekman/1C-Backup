@@ -8,6 +8,8 @@ public sealed record RetentionResult(IReadOnlyList<Guid> Deleted, IReadOnlyList<
 
 public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storage)
 {
+    internal BackupRunHistory? History { get; init; }
+
     public Task<RetentionResult> ApplyAsync(BackupJob job, BackupRecord newest,
         CancellationToken cancellationToken = default, int? destinationIndex = null) =>
         ApplyCoreAsync(job, newest, null, cancellationToken, destinationIndex, null);
@@ -89,10 +91,23 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
         var preceding = BackupPointOrder.NewestFirst(quotaRecords.Where(record =>
                 record.Id != newest.Id && record.Backup.FileSnapshot?.IsIncomplete != true),
                 records.Where(record => record.JobId == job.Id)).ToArray();
+        if (newest.Backup.FileSnapshot is not null &&
+            preceding.Any(p => p.FileSequence is not null && (newest.FileSequence is null || p.FileSequence > newest.FileSequence)))
+            return new([], []) { Warnings = ["Очистка пропущена: в хранилище уже есть более новый снимок."] };
         // Late receipts must not displace a more recent complete database backup.
         if (newest.Backup.FileSnapshot is null && preceding.Any(point => point.CompletedUtc > newest.CompletedUtc))
             return new([], []) { Warnings = ["Очистка пропущена: в хранилище уже есть более новая копия базы."] };
         var keep = preceding.Take(job.KeepLast - 1).Select(record => record.Id).Append(newest.Id).ToHashSet();
+        // Old receipts carry no sequence. If registration and creation times disagree
+        // across the cutoff, protect uncertain points until newer snapshots fill the quota.
+        if (newest.FileSequence is not null)
+        {
+            var legacyBoundary = preceding.Where(r => r.FileSequence is null && keep.Contains(r.Id))
+                .Min(r => (DateTimeOffset?)r.CompletedUtc);
+            if (legacyBoundary is not null && preceding.Any(r => r.FileSequence is null &&
+                !keep.Contains(r.Id) && r.CompletedUtc >= legacyBoundary))
+                return new([], []) { Warnings = ["Очистка отложена. Порядок создания прежних снимков неоднозначен."] };
+        }
         // An older catalog may not know the file count. Protect its latest candidate too.
         var previousWithFiles = confirmedPoint is null && newest.Backup.FileCount == 0
             ? preceding.FirstOrDefault(record => record.Backup.FileCount != 0) : null;
@@ -135,15 +150,26 @@ public sealed class BackupRetention(BackupCatalog catalog, IBackupStorage storag
                 }
             }
         }
+        HashSet<Guid>? pendingReceipts = null;
         foreach (var record in owned.Where(r => !keep.Contains(r.Id)).OrderByDescending(r => r.Backup.FileSnapshot?.Depth ?? 0).ThenBy(r => r.CompletedUtc))
         {
             if (keep.Contains(record.Id)) continue;
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
+                if (History is not null)
+                    pendingReceipts ??= (await History.ReadAsync(cancellationToken))
+                        .Where(r => r.JobId == job.Id && r.PendingCleanup is not null)
+                        .SelectMany(r => r.Destinations ?? []).Select(d => d.Record).OfType<BackupRecord>()
+                        .Select(r => r.Id).ToHashSet();
+                // DeleteAsync can treat an already missing object as success. Such a
+                // disappearance must never authorize deletion of a pending work file.
+                var tracked = pendingReceipts?.Contains(record.Id) == true;
+                if (tracked) await storage.VerifyAsync(record.Backup, job, cancellationToken);
                 await storage.DeleteAsync(record.Backup, job, cancellationToken);
                 await catalog.RemoveAsync(record.Id, CancellationToken.None);
                 deleted.Add(record.Id);
+                if (tracked) await History!.RecordRotationAsync(record);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception ex)
@@ -218,7 +244,7 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
 
     internal async Task<CompletedBackup> CompleteAsync(BackupJob job, string completedBackupPath, string stagingDirectory,
         DateTimeOffset completedUtc, CancellationToken cancellationToken, Guid? runId,
-        Func<PreparedBackup, Task<PendingDelivery>>? track)
+        Func<PreparedBackup, Task<PendingDelivery>>? track, BackupRunHistory? history = null)
     {
         if (job.AdditionalDestinations?.Count > 0)
             throw new InvalidOperationException("Для нескольких хранилищ используйте CompleteManyAsync.");
@@ -227,6 +253,8 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DestinationDeliveryStarted, jobId: job.Id, storageKind: job.StorageKind, destinationIndex: 1);
             using var prepared = await new BackupDelivery(storage, passwords).PrepareFileAsync(job, completedBackupPath, stagingDirectory, cancellationToken, runId);
+            if (prepared.FileSnapshot is not null)
+                prepared.FileSequence = await catalog.ReserveFileSequenceAsync(cancellationToken);
             var pending = track is null ? null : await track(prepared);
             prepared.Retain = pending is not null;
             await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, job, 0, null, Path.GetFileName(prepared.Path));
@@ -236,11 +264,11 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
             if (pending?.Contains(stored) == false)
                 throw new InvalidDataException("Доставленная копия отличается от подготовленной.");
             DiagnosticLog.Current.Write(DiagnosticEvent.DestinationStored, jobId: job.Id, storageKind: job.StorageKind, destinationIndex: 1, values: new(Bytes: stored.Length));
-            var receipt = BackupCatalog.CreateRecord(job, stored, completedUtc);
+            var receipt = BackupCatalog.CreateRecord(job, stored, completedUtc) with { FileSequence = prepared.FileSequence };
             await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, job, 0, receipt);
             var record = await catalog.RegisterAsync(job, receipt, CancellationToken.None);
             DiagnosticLog.Current.Write(DiagnosticEvent.DestinationRegistered, jobId: job.Id, storageKind: job.StorageKind, destinationIndex: 1);
-            var retentionService = new BackupRetention(catalog, storage);
+            var retentionService = new BackupRetention(catalog, storage) { History = history };
             var verified = await retentionService.VerifyDeliveryAsync(job, record, cancellationToken);
             prepared.Retain = false;
             try
@@ -265,7 +293,7 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
 
     internal async Task<MultipleBackupCompletion> CompleteManyAsync(BackupJob job, string completedBackupPath,
         string stagingDirectory, DateTimeOffset completedUtc, CancellationToken cancellationToken, Guid? runId,
-        Func<PreparedBackup, Task<PendingDelivery>>? track)
+        Func<PreparedBackup, Task<PendingDelivery>>? track, BackupRunHistory? history = null)
     {
         var errors = job.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
@@ -274,6 +302,8 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
         {
             using var prepared = await new BackupDelivery(storage, passwords).PrepareFileAsync(job,
                 completedBackupPath, stagingDirectory, cancellationToken, runId);
+            if (prepared.FileSnapshot is not null)
+                prepared.FileSequence = await catalog.ReserveFileSequenceAsync(cancellationToken);
             var pending = track is null ? null : await track(prepared);
             prepared.Retain = pending is not null;
             // Keep the prepared archive alive until every active delivery has finished cleanup.
@@ -311,11 +341,11 @@ public sealed class BackupCompletion(IBackupStorage storage, BackupCatalog catal
                         throw new InvalidDataException("Доставленная копия отличается от подготовленной.");
                     // A delivered file must enter the ledger even if cancellation was requested meanwhile.
                     DiagnosticLog.Current.Write(DiagnosticEvent.DestinationStored, jobId: job.Id, storageKind: target.StorageKind, destinationIndex: index, values: new(Bytes: stored.Length));
-                    var receipt = BackupCatalog.CreateRecord(target, stored, completedUtc);
+                    var receipt = BackupCatalog.CreateRecord(target, stored, completedUtc) with { FileSequence = prepared.FileSequence };
                     await BackupDeliveryJournal.WriteAsync(stagingDirectory, runId, target, index - 1, receipt);
                     record = await catalog.RegisterAsync(target, receipt, CancellationToken.None);
                     DiagnosticLog.Current.Write(DiagnosticEvent.DestinationRegistered, jobId: job.Id, storageKind: target.StorageKind, destinationIndex: index);
-                    var retentionService = new BackupRetention(catalog, storage);
+                    var retentionService = new BackupRetention(catalog, storage) { History = history };
                     var verified = await retentionService.VerifyDeliveryAsync(target, record, cancellationToken);
                     deliveryVerified = true;
                     var retention = await retentionService.ApplyVerifiedAsync(target, record, verified, cancellationToken, index - 1);

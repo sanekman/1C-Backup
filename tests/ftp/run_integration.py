@@ -13,6 +13,16 @@ from pyftpdlib.servers import FTPServer
 
 
 class TestHandler(FTPHandler):
+    def ftp_RNTO(self, path):
+        self.drop_rename_reply = Path(path).name.startswith("lost-reply")
+        return super().ftp_RNTO(path)
+
+    def respond(self, reply, *args, **kwargs):
+        if getattr(self, "drop_rename_reply", False) and reply.startswith("250 "):
+            self.close()  # The rename succeeded, but the client never saw the reply.
+            return
+        return super().respond(reply, *args, **kwargs)
+
     def on_file_received(self, filename):
         # Fault injection: corrupt one uploaded fixture before verification.
         if Path(filename).name.startswith("corrupt.bak."):

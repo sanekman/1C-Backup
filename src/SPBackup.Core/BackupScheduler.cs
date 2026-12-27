@@ -7,6 +7,9 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Dictionary<Guid, (string Settings, DateTimeOffset Next)> pending = [];
+    internal SemaphoreSlim? ExecutionGate { get; init; }
+    internal IBackupJobSource? CurrentJobs { get; init; }
+
     private readonly CalendarScheduleState? calendar;
     private readonly HashSet<Guid> observedCalendars = [];
 
@@ -60,43 +63,59 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
             foreach (var job in jobs)
             {
                 if (!job.Enabled || job.ScheduleKind == ScheduleKind.Manual) { pending.Remove(job.Id); continue; }
-                if (job.ScheduleKind == ScheduleKind.SystemStartup)
+                // Next remains durable while a manual run owns the executor. Commit the
+                // slot only after admission, including for startup attempts.
+                var needsAdmission = ExecutionGate is not null && (job.ScheduleKind == ScheduleKind.SystemStartup ||
+                    calendars is not null && calendars[job.Id].Next <= now);
+                if (needsAdmission) await ExecutionGate!.WaitAsync(cancellationToken);
+                try
                 {
-                    pending.Remove(job.Id);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (startup is null) throw new InvalidOperationException("Не задана история запусков при загрузке системы.");
-                    Exception? startupError = null;
-                    try
+                    if (needsAdmission)
                     {
-                        if (!await startup.TryConsumeAsync(job.Id, cancellationToken)) continue;
+                        var current = (await CurrentJobs!.LoadAsync(cancellationToken)).SingleOrDefault(j => j.Id == job.Id);
+                        if (current is null || !current.Enabled || current.ExecutionConfiguration != job.ExecutionConfiguration || current.TimeZoneId != job.TimeZoneId ||
+                            LocalStorageCheckRequest.Fingerprint(current) != LocalStorageCheckRequest.Fingerprint(job))
+                            continue;
                     }
-                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-                    catch (Exception ex) when (AgentRuntimeWarnings.Recoverable(ex)) { startupError = ex; }
-                    if (startupError is null)
+                    if (job.ScheduleKind == ScheduleKind.SystemStartup)
                     {
-                        try { await execute(job with { ScheduledForUtc = now.ToUniversalTime() }, cancellationToken); }
+                        pending.Remove(job.Id);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (startup is null) throw new InvalidOperationException("Не задана история запусков при загрузке системы.");
+                        Exception? startupError = null;
+                        try
+                        {
+                            if (!await startup.TryConsumeAsync(job.Id, cancellationToken)) continue;
+                        }
                         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-                        catch (Exception ex) { startupError = ex; }
+                        catch (Exception ex) when (AgentRuntimeWarnings.Recoverable(ex)) { startupError = ex; }
+                        if (startupError is null)
+                        {
+                            try { await execute(job with { ScheduledForUtc = now.ToUniversalTime() }, cancellationToken); }
+                            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                            catch (Exception ex) { startupError = ex; }
+                        }
+                        results.Add(new ScheduledExecution(job.Id, now, startupError));
+                        continue;
                     }
-                    results.Add(new ScheduledExecution(job.Id, now, startupError));
-                    continue;
+                    if (calendars is not null)
+                    {
+                        var due = await ConsumeCalendarAsync(job, calendars, zones![job.Id], now, cancellationToken);
+                        if (due is { } scheduledAt)
+                            results.Add(await ExecuteCalendarAsync(job, scheduledAt, execute, cancellationToken));
+                        continue;
+                    }
+                    var effectiveZone = BackupSchedule.ResolveTimeZone(job.TimeZoneId);
+                    var zoneIdentity = job.TimeZoneId == BackupSchedule.LocalTimeZone ? effectiveZone.ToSerializedString() : job.TimeZoneId;
+                    var settings = $"{job.ScheduleKind}|{(int)job.DaysOfWeek}|{string.Join(',', job.ScheduledTimes.Select(t => t.Ticks))}|{zoneIdentity}";
+                    if (!pending.TryGetValue(job.Id, out var state) || state.Settings != settings)
+                        state = (settings, BackupSchedule.NextRun(job, now.AddTicks(-1))!.Value);
+                    if (state.Next > now) { pending[job.Id] = state; continue; }
+                    // Consume the slot before execution. Failures wait for the next slot.
+                    pending[job.Id] = (settings, BackupSchedule.NextRun(job, now)!.Value);
+                    results.Add(await ExecuteCalendarAsync(job, state.Next, execute, cancellationToken));
                 }
-                if (calendars is not null)
-                {
-                    var due = await ConsumeCalendarAsync(job, calendars, zones![job.Id], now, cancellationToken);
-                    if (due is { } scheduledAt)
-                        results.Add(await ExecuteCalendarAsync(job, scheduledAt, execute, cancellationToken));
-                    continue;
-                }
-                var effectiveZone = BackupSchedule.ResolveTimeZone(job.TimeZoneId);
-                var zoneIdentity = job.TimeZoneId == BackupSchedule.LocalTimeZone ? effectiveZone.ToSerializedString() : job.TimeZoneId;
-                var settings = $"{job.ScheduleKind}|{(int)job.DaysOfWeek}|{string.Join(',', job.ScheduledTimes.Select(t => t.Ticks))}|{zoneIdentity}";
-                if (!pending.TryGetValue(job.Id, out var state) || state.Settings != settings)
-                    state = (settings, BackupSchedule.NextRun(job, now.AddTicks(-1))!.Value);
-                if (state.Next > now) { pending[job.Id] = state; continue; }
-                // Consume the slot before execution. Failures wait for the next slot.
-                pending[job.Id] = (settings, BackupSchedule.NextRun(job, now)!.Value);
-                results.Add(await ExecuteCalendarAsync(job, state.Next, execute, cancellationToken));
+                finally { if (needsAdmission) ExecutionGate!.Release(); }
             }
             return results;
         }

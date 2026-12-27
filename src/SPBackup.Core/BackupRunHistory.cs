@@ -39,10 +39,19 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
         if (Configuration != job.ExecutionConfiguration && (Configuration is null || job.ExecutionConfiguration is not null))
             return "Ревизия изменилась";
         if (!ManagedJobBindings.Ready(job)) return "Требуется доступ";
-        if (PendingDelivery is null) return "Только вручную";
-        if (!PendingDelivery.Matches(this, job, workRoot)) return "Настройки изменились";
+        if (PendingDelivery is null && !CleanupPending) return "Только вручную";
+        if (PendingDelivery?.Matches(this, job, workRoot) == false) return "Настройки изменились";
         return job.Enabled ? null : "Задание выключено";
     }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CleanupPending => PendingCleanup is not null && Backup is not null &&
+        Status is (BackupRunStatus.Succeeded or BackupRunStatus.PartiallySucceeded or BackupRunStatus.Failed or BackupRunStatus.Interrupted)
+        && (Destinations is null || Destinations.All(d => d.Record is not null));
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public DateTimeOffset? NextCleanupUtc => CleanupPending
+        ? (PendingCleanup!.LastAttemptUtc ?? FinishedUtc)?.AddMinutes(5) : null;
 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool CanRetryDelivery => (Status == BackupRunStatus.PartiallySucceeded ||
@@ -144,15 +153,38 @@ public sealed class BackupRunHistory(string path)
         finally { gate.Release(); }
     }
 
-    internal async Task ClearCleanupAsync(Guid runId)
+    // Record only confirmed deletions against the exact outstanding receipt.
+    internal async Task RecordRotationAsync(BackupRecord removed)
+    {
+        await gate.WaitAsync();
+        try
+        {
+            var runs = await ReadCoreAsync(CancellationToken.None);
+            var changed = false;
+            for (var i = 0; i < runs.Count; i++)
+            {
+                var run = runs[i];
+                if (run.JobId != removed.JobId || run.PendingCleanup is not { } cleanup ||
+                    run.Destinations?.Any(d => d.Record == removed) != true) continue;
+                runs[i] = run with { PendingCleanup = cleanup with
+                    { RotatedReceipts = [.. cleanup.RotatedReceipts ?? [], removed.Id] } };
+                changed = true;
+            }
+            if (changed) await file.WriteAsync(runs, CancellationToken.None);
+        }
+        finally { gate.Release(); }
+    }
+
+    internal async Task FinishCleanupAttemptAsync(Guid runId, bool success, DateTimeOffset now)
     {
         await gate.WaitAsync();
         try
         {
             var runs = await ReadCoreAsync(CancellationToken.None);
             var index = runs.FindIndex(run => run.RunId == runId);
-            if (index < 0) return;
-            runs[index] = runs[index] with { PendingCleanup = null, PendingDelivery = null };
+            if (index < 0 || runs[index].PendingCleanup is not { } cleanup) return;
+            runs[index] = success ? runs[index] with { PendingCleanup = null, PendingDelivery = null }
+                : runs[index] with { PendingCleanup = cleanup with { LastAttemptUtc = now } };
             await file.WriteAsync(runs, CancellationToken.None);
         }
         finally { gate.Release(); }

@@ -12,7 +12,10 @@ public sealed record FileRestoreItem(string Path, bool IsDirectory, bool FromEar
     public long Length { get; init; }
 }
 
-public sealed record FileRestoreInspection(IReadOnlyList<FileRestoreItem> Items, IReadOnlyList<string> SkippedPaths);
+public sealed record FileRestoreInspection(IReadOnlyList<FileRestoreItem> Items, IReadOnlyList<string> SkippedPaths)
+{
+    public RestoreSpace? Space { get; init; }
+}
 
 /// <summary>Restores a verified chain into an owned new directory; existing files are never overwritten.</summary>
 public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog catalog, string defaultWorkRoot,
@@ -26,7 +29,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
 
     public async Task<FileRestoreInspection> InspectAsync(BackupRecord selected, BackupJob job,
         CancellationToken cancellationToken = default, string? passwordOverride = null, bool allowOtherDestinations = false,
-        bool verifyChain = false)
+        bool verifyChain = false, IReadOnlyCollection<string>? selectedPaths = null)
     {
         var plan = await ReadChainAsync(selected, job, allowOtherDestinations, cancellationToken);
         var password = await GetPasswordAsync(selected, passwordOverride, cancellationToken);
@@ -34,13 +37,21 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
         PrivateBackupDirectory.Create(work);
         try
         {
+            var stages = new List<(long Archive, long Output)>();
+            var selection = selectedPaths?.ToHashSet(StringComparer.Ordinal);
+            void Measure(BackupRecord record, FileBackupManifest point)
+            {
+                var bytes = point.Files.Where(file => selection is null || FileBackupManifest.IsSkipped(file.Path, selection))
+                    .Sum(file => file.Length);
+                stages.Add((record.Backup.Length, bytes));
+            }
             if (verifyChain)
             {
                 foreach (var record in plan.Chain.Where(r => r.Id != selected.Id &&
                     r.Backup.FileSnapshot?.SnapshotId != selected.Backup.FileSnapshot?.SnapshotId))
                 {
                     var file = Path.Combine(work, record.Id.ToString("N") + ".zip");
-                    try { await ReadArchiveAsync(plan, record, job, file, password, cancellationToken); }
+                    try { Measure(record, await ReadArchiveAsync(plan, record, job, file, password, cancellationToken)); }
                     catch (Exception error) when (error is not OperationCanceledException)
                     { throw new IOException($"Архив {record.Backup.Location} недоступен. {error.Message}", error); }
                     File.Delete(file);
@@ -49,17 +60,14 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
             var archivePath = Path.Combine(work, "point.zip");
             var manifest = await ReadArchiveAsync(plan, selected, job, archivePath, password, cancellationToken);
             var skipped = (manifest.SkippedPaths ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            bool WasSkipped(string path)
-            {
-                if (skipped.Contains(path)) return true;
-                for (var at = path.LastIndexOf('/'); at > 0; at = path.LastIndexOf('/', at - 1))
-                    if (skipped.Contains(path[..at])) return true;
-                return false;
-            }
+            var captured = manifest.ChangedFiles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            bool WasSkipped(string path) => !captured.Contains(path) && FileBackupManifest.IsSkipped(path, skipped);
             var items = manifest.Directories.Select(path => new FileRestoreItem(path, true, WasSkipped(path)))
                 .Concat(manifest.Files.Select(file => new FileRestoreItem(file.Path, false, WasSkipped(file.Path)) { Length = file.Length }))
                 .OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray();
-            return new(items, manifest.SkippedPaths ?? []);
+            Measure(selected, manifest);
+            return new(items, manifest.SkippedPaths ?? [])
+                { Space = verifyChain ? RestoreSpace.Estimate(stages) : null };
         }
         finally { Directory.Delete(work, recursive: true); }
     }
@@ -192,11 +200,23 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
             cancellationToken.ThrowIfCancellationRequested(); RejectAncestorReparse(parentDirectory);
             reporter.Report(FileRestorePhase.Publishing, chain.Count, chain.Count, 0, 1, true);
             cancellationToken.ThrowIfCancellationRequested();
+            var warnings = final.SkippedPaths;
+            if (selection is not null && warnings is { Count: > 0 })
+            {
+                var fresh = final.ChangedFiles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var inherited = filesToVerify.Where(file => !fresh.Contains(file.Path)).Select(file => file.Path);
+                var affected = inherited.Concat(selection.Where(path => !fresh.Contains(path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var path in affected.ToArray())
+                    for (var i = path.LastIndexOf('/'); i > 0; i = path.LastIndexOf('/', i - 1))
+                        affected.Add(path[..i]);
+                if (affected.Count != 0) affected.Add(".");
+                warnings = warnings.Where(path => affected.Contains(path) || Included(path)).ToArray();
+            }
             Directory.Move(stage, result); ownsStage = false;
             reporter.Report(FileRestorePhase.Completed, chain.Count, chain.Count, 1, 1, true);
             DiagnosticLog.Current.Write(DiagnosticEvent.FileRestoreCompleted, jobId: job.Id, sourceKind: job.Kind, values: new(Count: filesToVerify.Length, Code: chain.Count));
             return new(result, filesToVerify.Length, chain.Count, final.SnapshotId)
-                { SkippedPaths = selection is null ? final.SkippedPaths : final.SkippedPaths?.Where(path => Included(path) || ancestors.Contains(path)).ToArray() };
+                { SkippedPaths = warnings };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         { DiagnosticLog.Current.Write(DiagnosticEvent.FileRestoreCancelled, jobId: job.Id); throw; }

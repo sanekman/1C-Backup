@@ -8,12 +8,15 @@ public sealed record ExtractedOneCFile(string Path, long Length, string Sha256);
 /// <summary>Extracts a verified file-base archive into a new directory, without touching an existing base.</summary>
 public sealed class OneCArchiveExtractor(IArchivePasswordStore? passwords = null)
 {
-    public static long ReadSize(BackupRecord record, BackupJob job)
+    public static long ReadSize(BackupRecord record, BackupJob job) =>
+        Task.Run(() => ReadSizeAsync(record, job)).GetAwaiter().GetResult();
+
+    public static async Task<long> ReadSizeAsync(BackupRecord record, BackupJob job, CancellationToken token = default)
     {
         var source = BackupCopyVerifier.ValidateRecord(record, job);
-        if (File.GetAttributes(source).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Извлечение через символическую ссылку запрещено.");
-        using var archive = new ZipFile(source);
+        var target = BackupCopyVerifier.GetStorageJob(record, job);
+        await using var stream = await FileBackupBases.OpenArchiveAsync(target, source, token);
+        using var archive = new ZipFile(stream) { IsStreamOwner = false };
         return DatabaseEntry(archive).Size;
     }
 
@@ -36,10 +39,7 @@ public sealed class OneCArchiveExtractor(IArchivePasswordStore? passwords = null
         var source = BackupCopyVerifier.ValidateRecord(record, job);
         if (!System.IO.Path.IsPathFullyQualified(parentDirectory) || !Directory.Exists(parentDirectory))
             throw new DirectoryNotFoundException("Выберите существующий полный путь к родительскому каталогу.");
-        if (File.GetAttributes(source).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Извлечение копии через символическую ссылку запрещено.");
-        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
-            81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var input = await FileBackupBases.OpenArchiveAsync(job, source, cancellationToken);
         var sourceHash = await SHA256.HashDataAsync(input, cancellationToken);
         if (input.Length != record.Backup.Length || !string.Equals(Convert.ToHexString(sourceHash), record.Backup.Sha256,
             StringComparison.OrdinalIgnoreCase))

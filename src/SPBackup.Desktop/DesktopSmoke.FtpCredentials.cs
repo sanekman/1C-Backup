@@ -59,6 +59,10 @@ internal static partial class DesktopSmoke
         {
             window.FtpCredentialsDialogOpened = Fill;
             window.ArchivePasswordDialogOpened = FillArchive;
+            window.LanguagePicker.SelectedValue = "en";
+            DesktopLanguage.Initialize();
+            Require(DesktopLanguage.Preference == "en" && window.HistorySummary.Text.StartsWith("Showing"),
+                "English history and language preference were not restored.");
             Click("JobsNavigation"); Click("NewJobButton");
             Control<ComboBox>("Kind").SelectedItem = DatabaseKind.FilesAndFolders;
             Control<TextBox>("JobName").Text = "FTP credential draft fixture";
@@ -66,6 +70,9 @@ internal static partial class DesktopSmoke
             Click("NextStepButton");
             Control<ComboBox>("Storage").SelectedValue = StorageKind.Ftp;
             Control<TextBox>("Destination").Text = "/copies";
+            window.FtpPort.Text = "0";
+            Require(window.FtpAccessStatus.Text.Contains("FTP port"), "FTP validation is not in English.");
+            window.FtpPort.Text = "21";
             Control<TextBox>("FtpHost").Text = "ftp-fixture.invalid";
             using (new BackupEngineCoordinator(DesktopPaths.DataDirectory).Acquire())
             {
@@ -80,8 +87,20 @@ internal static partial class DesktopSmoke
                     "Entering FTP credentials published an unfinished job.");
             }
             Click("NextStepButton"); Control<ComboBox>("Schedule").SelectedValue = ScheduleKind.Manual;
-            Control<CheckBox>("Enabled").IsChecked = false; Click("NextStepButton"); Click("SaveButton");
+            Control<CheckBox>("Enabled").IsChecked = false; Click("NextStepButton");
+            Require(window.WizardSummary.Text.Contains("FTP server: ftp-fixture.invalid") &&
+                window.ReviewSchedule.Text == "Manual only", "FTP review was not localized.");
+            var originalTheme = window.ThemePicker.SelectedValue;
+            foreach (var theme in new[] { "Light", "Dark" })
+            {
+                window.ThemePicker.SelectedValue = theme;
+                window.UpdateLayout();
+                screenshot("ftp-english-review-" + theme);
+            }
+            window.ThemePicker.SelectedValue = originalTheme;
+            Click("SaveButton");
             await WaitUntil(() => window.SmokeReady && Control<Border>("JobListCard").IsVisible, "FTP job did not save.");
+            window.LanguagePicker.SelectedValue = "ru";
             var job = (await new JobStore(path).LoadAsync()).Single(j => j.Name == "FTP credential draft fixture");
             var originalKey = job.Ftp!.CredentialKey;
             var originalArchiveKey = job.ArchivePasswordKey;

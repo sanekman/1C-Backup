@@ -6,11 +6,12 @@ namespace SPBackup.Core;
 public sealed class SqlServerBackupHistorySource(Func<ExternalBackupMonitor, DbConnection>? connectionFactory = null,
     ISqlServerCredentialStore? credentials = null) : IExternalBackupSource
 {
+    internal const string DamagedBackup = "SQL Server пометил копию как повреждённую (is_damaged).";
     internal const string Query = """
         SELECT CAST(SERVERPROPERTY('ServerName') AS nvarchar(256)),
                bs.backup_set_uuid, bs.database_name, bs.type,
                bs.backup_start_date, bs.backup_finish_date,
-               CONVERT(decimal(20,0), bs.backup_size), bmf.physical_device_name
+               CONVERT(decimal(20,0), bs.backup_size), bmf.physical_device_name, bs.is_damaged
         FROM msdb.dbo.backupset AS bs
         LEFT JOIN msdb.dbo.backupmediafamily AS bmf ON bmf.media_set_id = bs.media_set_id
         WHERE bs.backup_finish_date IS NOT NULL AND bs.backup_set_uuid IS NOT NULL
@@ -61,6 +62,8 @@ public sealed class SqlServerBackupHistorySource(Func<ExternalBackupMonitor, DbC
                     DateTime.SpecifyKind(reader.GetDateTime(5), DateTimeKind.Unspecified), monitor.TimeZoneId,
                     ExternalBackupOutcome.Completed, reader.IsDBNull(6) ? null : reader.GetDecimal(6), [], "SqlServerMsdbHistory");
             }
+            if (!reader.IsDBNull(8) && reader.GetBoolean(8))
+                observation = observation with { Outcome = ExternalBackupOutcome.Failed, Error = DamagedBackup };
             if (!reader.IsDBNull(7)) observation = observation with
                 { Locations = observation.Locations.Append(reader.GetString(7)).Distinct().ToArray() };
             observations[key] = observation;

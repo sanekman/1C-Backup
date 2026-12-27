@@ -47,6 +47,7 @@ public sealed record ExternalBackupTask(ExternalBackupMonitor Monitor, ExternalB
         + (Poll?.Error is { } error ? "\n" + Monitoring.MonitoredPollErrors.Describe(Poll.ErrorCode) + "\n" + error : "")
         + (Latest is null ? "" : "\n" + Latest.Observation.DatabaseName + " · " + Latest.Observation.FinishedAt.ToString("dd.MM.yyyy HH:mm:ss")
             + " · " + Latest.Observation.TimeZoneId + "\n" + Latest.Observation.EvidenceDescription)
+        + (Latest?.Observation.Error == SqlServerBackupHistorySource.DamagedBackup ? "\n" + Latest.Observation.Error : "")
         + BackupTypesDetails
         + "\nНаблюдение не создаёт копии. Результат чтения журнала не подтверждает возможность восстановления.";
 

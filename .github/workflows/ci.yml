@@ -260,8 +260,12 @@ jobs:
           dotnet-version: 10.0.402
       - run: dotnet restore tests/SPBackup.Core.Tests
       - run: dotnet build tests/SPBackup.Core.Tests --no-restore -m:1 -nr:false
+      - name: Restore a 1C archive accessible only through the saved SMB login
+        if: runner.environment == 'github-hosted'
+        shell: pwsh
+        run: ./tests/distribution/verify_smb_restore.ps1
       - name: Interrupt an owned SMB share during a real flushed transfer
-        run: dotnet test tests/SPBackup.Core.Tests --no-build --no-restore -m:1 -nr:false --filter 'Category=NativeSmbIntegration' --logger 'trx;LogFileName=native-smb.trx' --results-directory artifacts/native-smb
+        run: dotnet test tests/SPBackup.Core.Tests --no-build --no-restore -m:1 -nr:false --filter 'Category=NativeSmbIntegration&FullyQualifiedName!~RestoresOneCWithSeparateShareLogin' --logger 'trx;LogFileName=native-smb.trx' --results-directory artifacts/native-smb
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -535,20 +539,20 @@ jobs:
           } finally { $zip.Dispose() }
       - run: python tools/build_windows_installer.py
       - name: Verify a clean profile before testing the closed beta installer
-        if: github.ref == 'refs/tags/v0.2.0-beta.1'
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-beta.')
         shell: pwsh
         run: |
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'OneCBackup')) { throw 'Expected an unused test profile.' }
       - run: python tests/distribution/installer_smoke.py
       - name: Check closed beta upgrade
-        if: github.ref == 'refs/tags/v0.2.0-beta.1'
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-beta.')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          PREVIOUS_VERSION: '0.2.0-alpha.52'
-          EXPECTED_VERSION: '0.2.0-beta.1'
           SPBACKUP_CANDIDATE_DIR: artifacts
         run: |
+          $env:EXPECTED_VERSION = $env:GITHUB_REF_NAME.Substring(1)
+          $env:PREVIOUS_VERSION = if ($env:EXPECTED_VERSION -eq '0.2.0-beta.1') { '0.2.0-alpha.52' } else { '0.2.0-beta.1' }
           $profile = Join-Path $env:LOCALAPPDATA 'OneCBackup'
           if (Test-Path $profile) {
             Move-Item -LiteralPath $profile -Destination (Join-Path $env:RUNNER_TEMP 'installer-smoke-profile')
@@ -556,7 +560,7 @@ jobs:
           ./tests/distribution/retention_upgrade.ps1
           Get-Content artifacts/retention-upgrade/result.json
       - uses: actions/upload-artifact@v4
-        if: github.ref != 'refs/tags/v0.2.0-beta.1'
+        if: github.ref_type != 'tag' || !contains(github.ref_name, '-beta.')
         with:
           name: windows-x64-distribution
           path: |
@@ -573,14 +577,15 @@ jobs:
           name: installed-windows-ui-verification
           path: artifacts/installed-ui/
           retention-days: 14
-      - if: github.ref == 'refs/tags/v0.2.0-beta.1'
+      - if: github.ref_type == 'tag' && contains(github.ref_name, '-beta.')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $files = Get-ChildItem 'artifacts/SP-Backup-0.2.0-beta.1-windows-x64*' | ForEach-Object { $_.FullName }
-          gh release create "$env:GITHUB_REF_NAME" @files --verify-tag --draft --prerelease --title 'SP Backup 0.2.0-beta.1 — Windows x64' --notes 'Закрытый пилот. Установщик без подписи Authenticode. Обновление с alpha.52 проверено на изолированном стенде.'
-      - if: startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/tags/v0.2.0-beta.1'
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $files = Get-ChildItem "artifacts/SP-Backup-$version-windows-x64*" | ForEach-Object { $_.FullName }
+          gh release create "$env:GITHUB_REF_NAME" @files --verify-tag --draft --prerelease --title "SP Backup $version — Windows x64" --notes 'Закрытый пилот. Установщик без подписи Authenticode. Обновление проверено на изолированном стенде.'
+      - if: github.ref_type == 'tag' && !contains(github.ref_name, '-beta.') && (contains(github.ref_name, '-alpha.') || contains(github.ref_name, '-preview.'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

@@ -16,16 +16,23 @@ public partial class DeliveryQueueWindow : Window
         bool running, long? revision)
     {
         InitializeComponent();
-        var pending = history.Where(run => run.CanRetryDelivery).ToArray();
+        var pending = history.Where(run => run.CanRetryDelivery || run.CleanupPending).ToArray();
         var rows = new List<Row>();
         foreach (var run in pending)
         {
             var job = jobs.FirstOrDefault(j => j.Id == run.JobId);
             var reason = run.Configuration is { } config && config.Revision != revision
                 ? "Ревизия изменилась" : run.DeliveryBlockReason(job, work);
-            var next = reason ?? (!running ? "Планировщик выключен" :
-                run.NextDeliveryUtc <= DateTimeOffset.UtcNow ? "При освобождении агента" :
-                run.NextDeliveryUtc?.ToLocalTime().ToString("dd.MM HH:mm:ss") ?? "—");
+            var due = run.NextDeliveryUtc ?? run.NextCleanupUtc;
+            var next = reason ?? (!running ? DesktopLanguage.Text("UiQueueStopped") :
+                due <= DateTimeOffset.UtcNow ? DesktopLanguage.Text("UiQueueIdle") :
+                due?.ToLocalTime().ToString("dd.MM HH:mm:ss") ?? "—");
+            if (run.CleanupPending)
+            {
+                rows.Add(new(run, DesktopLanguage.Text("UiPendingCleanup"), next,
+                    DesktopLanguage.Text("UiCleanupHint") + Environment.NewLine + run.WorkDirectory));
+                continue;
+            }
             if (run.Destinations is not { } destinations) continue;
             foreach (var target in destinations.Where(t => t.Record is null))
             {
@@ -35,10 +42,10 @@ public partial class DeliveryQueueWindow : Window
                 rows.Add(new(run, StorageDelivery.WithoutRetention(target.Destination), next, detail));
             }
         }
-        Summary.Text = rows.Count == 0 ? "Все доставки подтверждены или нет готовых копий для повтора."
-            : $"Запусков: {pending.Length} · Ожидают доставки: {rows.Count} · Временные файлы по данным запусков: "
-                + BackupDiskSpace.Format(pending.Sum(run => run.TemporaryBytes ?? 0))
-                + "\nОбщий размер учитывает каждый запуск один раз. Время повтора указано для свободного агента.";
+        var cleanupCount = pending.Count(run => run.CleanupPending);
+        Summary.Text = rows.Count == 0 ? DesktopLanguage.Text("UiQueueEmpty")
+            : string.Format(DesktopLanguage.Text("UiQueueSummary"), pending.Length, rows.Count - cleanupCount,
+                cleanupCount, BackupDiskSpace.Format(pending.Sum(run => run.TemporaryBytes ?? 0)));
         Pending.ItemsSource = rows;
         if (rows.Count > 0) Pending.SelectedIndex = 0;
     }

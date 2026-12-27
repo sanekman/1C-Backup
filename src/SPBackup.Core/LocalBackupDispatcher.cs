@@ -17,7 +17,8 @@ public sealed class LocalBackupDispatcher
         this.store = store;
         this.execute = execute;
         scheduler = new(new StartupBackupSchedule(startupSchedulePath),
-            new CalendarScheduleState(CalendarScheduleState.PathBesideStartupMarker(startupSchedulePath)));
+            new CalendarScheduleState(CalendarScheduleState.PathBesideStartupMarker(startupSchedulePath)))
+            { ExecutionGate = executionGate, CurrentJobs = store };
     }
 
     public static bool Supports(BackupJob job) => Enum.IsDefined(job.Kind) &&
@@ -103,7 +104,7 @@ public sealed class LocalBackupDispatcher
             try
             {
                 // Retain this scheduler across stop/start so an already consumed slot is not replayed.
-                await scheduler.RunAsync(LoadScheduledJobsAsync, ExecuteAsync, report,
+                await scheduler.RunAsync(LoadScheduledJobsAsync, execute, report,
                     pollInterval, timeProvider, cancellationToken, reportWarning);
             }
             finally

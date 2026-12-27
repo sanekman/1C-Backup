@@ -44,6 +44,66 @@ public sealed class FtpStorageIntegrationTests : IDisposable
 
     public FtpStorageIntegrationTests() => Directory.CreateDirectory(directory);
 
+    [FtpTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LostRenameReplyRecoversOneVerifiedCopyWithoutOverwritingAnUnrelatedFile(bool useMirror)
+    {
+        var source = Directory.CreateDirectory(Path.Combine(directory, "source")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(source, "data.txt"), "original");
+        var job = Job with { Name = "lost-reply", Kind = DatabaseKind.FilesAndFolders, Source = source,
+            ScheduleKind = ScheduleKind.Manual };
+        var work = Path.Combine(directory, "work");
+        var catalog = new BackupCatalog(Path.Combine(directory, "copies.json"));
+        var history = new BackupRunHistory(Path.Combine(directory, "runs.json"));
+        if (useMirror)
+            job = job with { AdditionalDestinations = [new() { DestinationDirectory = Path.Combine(directory, "mirror") }] };
+        var router = new RoutedBackupStorage(new FixtureCredentials(), Path.Combine(directory, "verify"));
+        var runner = new LocalBackupRunner(new OneCFileArchiveExecutor(), new BackupCompletion(router, catalog),
+            history, work) { TrackDelivery = true };
+        var run = await runner.RunAsync(job);
+        Assert.Equal(useMirror ? BackupRunStatus.PartiallySucceeded : BackupRunStatus.Failed, run.Status);
+        var remote = Assert.Single(Directory.GetFiles(Path.Combine(RemoteRoot, remoteDirectory.TrimStart('/'))));
+        Assert.EndsWith(".zip", remote);
+        var original = await File.ReadAllBytesAsync(remote);
+        var retry = new BackupRedelivery(router, catalog, history, new UnusedPasswords());
+        var other = original.ToArray();
+        other[0] ^= 1;
+        await File.WriteAllBytesAsync(remote, other);
+        await retry.RetryAsync(run.RunId, job, work, default);
+        Assert.DoesNotContain(await catalog.ReadAsync(), r => r.StorageIdentity == StorageAddress.Identity(job));
+        Assert.Equal(other, await File.ReadAllBytesAsync(remote));
+        Assert.True(File.Exists(run.PendingDelivery!.Artifact.Location));
+        if (useMirror) File.Delete(run.PendingDelivery.Artifact.Location);
+        await File.WriteAllBytesAsync(remote, original);
+        await retry.RetryAsync(run.RunId, job, work, default);
+        var point = Assert.Single(await catalog.ReadAsync(), r => r.StorageIdentity == StorageAddress.Identity(job));
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(remote)!));
+        Assert.False(Directory.Exists(run.WorkDirectory));
+        Assert.False(Assert.Single(await history.ReadAsync()).CanRetryDelivery);
+        var restored = await new FileBackupRestorer(Storage(), catalog, work).RestoreAsync(point, job,
+            Directory.CreateDirectory(Path.Combine(directory, "restored")).FullName);
+        Assert.Equal("original", await File.ReadAllTextAsync(Path.Combine(restored.Directory, "data.txt")));
+    }
+
+    [FtpFact]
+    public async Task MatchingBytesAloneDoNotProveFtpOwnership()
+    {
+        var source = Path.Combine(directory, "foreign.bak");
+        await File.WriteAllTextAsync(source, "same content");
+        var job = Job;
+        await Storage().StoreAsync(source, job);
+        var id = Guid.NewGuid();
+        BackupDeliveryJournal.Prepare(directory, id);
+        var retry = DeliveryOperation.Bind(job, id, 0, Path.Combine(directory, "archive"), retry: true);
+        await Assert.ThrowsAsync<IOException>(() => Storage().StoreAsync(source, retry));
+    }
+
+    private sealed class UnusedPasswords : IArchivePasswordStore
+    {
+        public Task<string> GetAsync(string key, CancellationToken token = default) => throw new InvalidOperationException();
+    }
+
     [FtpFact]
     public async Task FileIncrementalChainOnFtpRestoresChangesAndKeepsFullBasisBeyondLimit()
     {

@@ -559,6 +559,29 @@ public sealed partial class FileFolderBackupTests : IDisposable
     }
 
     [Fact]
+    public async Task AmbiguousLegacyOrderDefersDeletionOnlyUntilNewPointsFillTheQuota()
+    {
+        var job = Job with { FileBackupMode = FileBackupMode.Full, KeepLast = 2 };
+        await File.WriteAllTextAsync(Path.Combine(Source, "file.txt"), "content");
+        var a = await Run(job);
+        var b = await Run(job);
+        // Earlier agent delivered A after B, before persistent snapshot ordinals existed.
+        await File.WriteAllTextAsync(Path.Combine(root, "copies.json"), JsonSerializer.Serialize(new[]
+        {
+            b with { FileSequence = null }, a with { FileSequence = null }
+        }));
+        var c = await Runner().RunAsync(job);
+        Assert.Equal(BackupRunStatus.Succeeded, c.Status);
+        Assert.Contains(c.Warnings!, warning => warning.Contains("неоднозначен"));
+        Assert.True(File.Exists(a.Backup.Location));
+        Assert.True(File.Exists(b.Backup.Location));
+        var d = await Run(job);
+        Assert.Equal(new[] { c.Backup, d.Backup }, (await catalog.ReadAsync()).Select(r => r.Backup));
+        Assert.False(File.Exists(a.Backup.Location));
+        Assert.False(File.Exists(b.Backup.Location));
+    }
+
+    [Fact]
     public async Task FullCopiesKeepTheImmediatePredecessorWhenTheClockMovesBack()
     {
         var clock = new BackupTestClock("2026-10-25T10:00:00Z");

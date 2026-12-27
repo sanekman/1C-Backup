@@ -566,6 +566,12 @@
     <system:String x:Key="UiPasswordFailed">Windows could not save the archive password. Try again.</system:String>
     <system:String x:Key="UiPasswordRestoreHint">Enter the password for this backup or leave blank to use the saved password. The password entered here applies to this operation only.</system:String>
     <system:String x:Key="UiPasswordNewHint">After you save the job, new backups will use this password. Existing backups keep their previous passwords.</system:String>
+    <system:String x:Key="UiQueueIdle">When the agent is idle</system:String>
+    <system:String x:Key="UiQueueStopped">Scheduler off</system:String>
+    <system:String x:Key="UiPendingCleanup">Temporary file cleanup</system:String>
+    <system:String x:Key="UiCleanupHint">Delivery confirmed. The agent will verify backups again before removing temporary files.</system:String>
+    <system:String x:Key="UiQueueEmpty">No pending deliveries or cleanup tasks.</system:String>
+    <system:String x:Key="UiQueueSummary">Runs — {0} · Pending deliveries — {1} · Pending cleanup — {2} · Temporary files — {3}</system:String>
     <system:String x:Key="UiEditTitle">Edit protection</system:String>
     <system:String x:Key="UiEditNotSet">No password set. Select the padlock to enable protection.</system:String>
     <system:String x:Key="UiEditLocked">View only. Select the padlock and enter your password to allow changes.</system:String>
@@ -586,4 +592,128 @@
     <system:String x:Key="UiEditMismatch">Passwords do not match. Confirm the new password again.</system:String>
     <system:String x:Key="UiEditWriteError">Could not save protection settings. Check profile access and free space.</system:String>
     <system:String x:Key="UiEditReadError">Cannot read protection settings. View only. Check profile access and restart SP Backup.</system:String>
+    <system:String x:Key="UiWizardLocalJobs" xml:space="preserve">Jobs on this computer</system:String>
+    <system:String x:Key="UiWizardManagedJobs" xml:space="preserve">Jobs from the server</system:String>
+    <system:String x:Key="UiWizardCount" xml:space="preserve">By archive count</system:String>
+    <system:String x:Key="UiWizardMon" xml:space="preserve">Monday</system:String>
+    <system:String x:Key="UiWizardTue" xml:space="preserve">Tuesday</system:String>
+    <system:String x:Key="UiWizardWed" xml:space="preserve">Wednesday</system:String>
+    <system:String x:Key="UiWizardThu" xml:space="preserve">Thursday</system:String>
+    <system:String x:Key="UiWizardFri" xml:space="preserve">Friday</system:String>
+    <system:String x:Key="UiWizardSat" xml:space="preserve">Saturday</system:String>
+    <system:String x:Key="UiWizardSun" xml:space="preserve">Sunday</system:String>
+    <system:String x:Key="UiWizardDump" xml:space="preserve">Export via 1C (.dt)</system:String>
+    <system:String x:Key="UiWizardArchive" xml:space="preserve">Database archive (ZIP)</system:String>
+    <system:String x:Key="UiWizardDisk" xml:space="preserve">Local drive</system:String>
+    <system:String x:Key="UiWizardShare" xml:space="preserve">Network share (UNC)</system:String>
+    <system:String x:Key="UiWizardGateway" xml:space="preserve">Storage gateway (Proxmox)</system:String>
+    <system:String x:Key="UiWizardManual" xml:space="preserve">Manual only</system:String>
+    <system:String x:Key="UiWizardDaily" xml:space="preserve">Daily</system:String>
+    <system:String x:Key="UiWizardWeekly" xml:space="preserve">Selected weekdays</system:String>
+    <system:String x:Key="UiWizardStartup" xml:space="preserve">Back up at system startup</system:String>
+    <system:String x:Key="UiWizardManualHint" xml:space="preserve">Run manually only.</system:String>
+    <system:String x:Key="UiWizardDisabledHint" xml:space="preserve">Enable scheduled backups to see upcoming runs.</system:String>
+    <system:String x:Key="UiWizardStartupHint" xml:space="preserve">One attempt per boot when the agent starts. Restarting the app or waking the PC does not repeat the backup. Retry failures manually.</system:String>
+    <system:String x:Key="UiWizardTimeError" xml:space="preserve">Enter 1 to 48 distinct times in HH:mm format, separated by commas.</system:String>
+    <system:String x:Key="UiWizardUpcoming" xml:space="preserve">Next 3 runs in local time:&#10;</system:String>
+    <system:String x:Key="UiWizardSetPassword" xml:space="preserve">Set archive password…</system:String>
+    <system:String x:Key="UiWizardChangePassword" xml:space="preserve">Change archive password…</system:String>
+    <system:String x:Key="UiWizardNoPassword" xml:space="preserve">No archive password set.</system:String>
+    <system:String x:Key="UiWizardDraftPassword" xml:space="preserve">The password will apply to new backups once you save the job.</system:String>
+    <system:String x:Key="UiWizardSavedPassword" xml:space="preserve">Password set. Existing backups keep their original passwords.</system:String>
+    <system:String x:Key="UiWizardPort" xml:space="preserve">Enter an FTP port from 1 to 65535.</system:String>
+    <system:String x:Key="UiWizardHost" xml:space="preserve">Enter the FTP server name or IP address without a protocol or path.</system:String>
+    <system:String x:Key="UiWizardNew" xml:space="preserve">New job</system:String>
+    <system:String x:Key="UiWizardEdit" xml:space="preserve">Edit job</system:String>
+    <system:String x:Key="UiWizardFiles" xml:space="preserve">Files and folders</system:String>
+    <system:String x:Key="UiWizardWebDav" xml:space="preserve">WebDAV files</system:String>
+    <system:String x:Key="UiWizardOneC" xml:space="preserve">1C file database</system:String>
+    <system:String x:Key="UiWizardOneCZip" xml:space="preserve">Database ZIP without the 1C platform</system:String>
+    <system:String x:Key="UiWizardPlatformDump" xml:space="preserve">Export .dt via the 1C platform</system:String>
+    <system:String x:Key="UiWizardIncrement" xml:space="preserve">Incremental, starting with a full backup</system:String>
+    <system:String x:Key="UiWizardFull" xml:space="preserve">Full file backup</system:String>
+    <system:String x:Key="UiWizardBak" xml:space="preserve">Full .bak backup</system:String>
+    <system:String x:Key="UiWizardPg" xml:space="preserve">PostgreSQL .dump</system:String>
+    <system:String x:Key="UiWizardDisabled" xml:space="preserve">Scheduled backups disabled</system:String>
+    <system:String x:Key="UiWizardOnBoot" xml:space="preserve">At system startup after Windows sign-in</system:String>
+    <system:String x:Key="UiWizardDays" xml:space="preserve">Days: </system:String>
+    <system:String x:Key="UiWizardEncrypted" xml:space="preserve">Password-protected ZIP (AES-256)</system:String>
+    <system:String x:Key="UiWizardZip" xml:space="preserve">ZIP without password</system:String>
+    <system:String x:Key="UiWizardNative" xml:space="preserve">Original backup format</system:String>
+    <system:String x:Key="UiWizardServer" xml:space="preserve">&#10;Server: </system:String>
+    <system:String x:Key="UiWizardFtpServer" xml:space="preserve">&#10;FTP server: </system:String>
+    <system:String x:Key="UiWizardPlain" xml:space="preserve"> (without TLS)</system:String>
+    <system:String x:Key="UiWizardPlatform" xml:space="preserve">&#10;Platform: </system:String>
+    <system:String x:Key="UiWizardLatest" xml:space="preserve">latest installed</system:String>
+    <system:String x:Key="UiWizardVersion" xml:space="preserve">version </system:String>
+    <system:String x:Key="UiWizardExtra" xml:space="preserve">&#10;Also send to:&#10;</system:String>
+    <system:String x:Key="UiWizardDefault" xml:space="preserve"> (default)</system:String>
+    <system:String x:Key="UiWizardSqlLogin" xml:space="preserve">&#10;MS SQL login: </system:String>
+    <system:String x:Key="UiWizardWinUser" xml:space="preserve">Windows account running the job</system:String>
+    <system:String x:Key="UiWizardSqlUser" xml:space="preserve">saved MS SQL login</system:String>
+    <system:String x:Key="UiWizardSqlCert" xml:space="preserve">&#10;MS SQL certificate: </system:String>
+    <system:String x:Key="UiWizardOff" xml:space="preserve">verification disabled</system:String>
+    <system:String x:Key="UiWizardOn" xml:space="preserve">verification enabled</system:String>
+    <system:String x:Key="UiWizardSqlEncryption" xml:space="preserve">&#10;MS SQL encryption: </system:String>
+    <system:String x:Key="UiWizardOptional" xml:space="preserve">if required by server</system:String>
+    <system:String x:Key="UiWizardRequired" xml:space="preserve">required</system:String>
+    <system:String x:Key="UiWizardSqlDir" xml:space="preserve">&#10;MS SQL folder: </system:String>
+    <system:String x:Key="UiWizardAgentDir" xml:space="preserve">&#10;Same folder for the agent: </system:String>
+    <system:String x:Key="UiWizardPgLogin" xml:space="preserve">&#10;PostgreSQL login: </system:String>
+    <system:String x:Key="UiWizardPgPassword" xml:space="preserve">password saved in Windows</system:String>
+    <system:String x:Key="UiWizardPgSettings" xml:space="preserve">existing PostgreSQL settings</system:String>
+    <system:String x:Key="UiWizardNetwork" xml:space="preserve">&#10;Network login: </system:String>
+    <system:String x:Key="UiWizardNas" xml:space="preserve">separate NAS login saved in Windows</system:String>
+    <system:String x:Key="UiWizardService" xml:space="preserve">agent or Windows service account</system:String>
+    <system:String x:Key="UiWizardSecurity" xml:space="preserve">&#10;Connection security: </system:String>
+    <system:String x:Key="UiWizardTls" xml:space="preserve">TLS with certificate and hostname verification</system:String>
+    <system:String x:Key="UiWizardPgPrevious" xml:space="preserve">previous PostgreSQL settings</system:String>
+    <system:String x:Key="UiWizardDependencies" xml:space="preserve"> Required parent archives are kept beyond the storage limit.</system:String>
+    <system:String x:Key="UiWizardShortIncrement" xml:space="preserve">Incremental after first full backup</system:String>
+    <system:String x:Key="UiWizardShortFull" xml:space="preserve">Full</system:String>
+    <system:String x:Key="UiWizardDirect" xml:space="preserve">1Cv8.1CD without the platform</system:String>
+    <system:String x:Key="UiWizardShortDump" xml:space="preserve">Export .dt</system:String>
+    <system:String x:Key="UiWizardRisk" xml:space="preserve"> · Open database allowed — risk of corruption</system:String>
+    <system:String x:Key="UiWizardClosed" xml:space="preserve"> · Closed database only</system:String>
+    <system:String x:Key="UiWizardGatewayShort" xml:space="preserve">Gateway</system:String>
+    <system:String x:Key="UiWizardNetworkShort" xml:space="preserve">Network</system:String>
+    <system:String x:Key="UiWizardDriveShort" xml:space="preserve">Drive</system:String>
+    <system:String x:Key="UiWizardCopies" xml:space="preserve"> backups</system:String>
+    <system:String x:Key="UiWizardUnsaved" xml:space="preserve">Settings have not been saved.</system:String>
+    <system:String x:Key="UiWizardSummary" xml:space="preserve">{0}&#10;Database: {1}&#10;Source: {2}{3}&#10;Method: {4}{5}&#10;Storage: {6}{7}&#10;Folder: {8}{9}&#10;Temporary folder: {10}&#10;Protection: {11}&#10;Schedule: {12}{13}&#10;Primary storage: keep {14} successful backups</system:String>
+    <system:String x:Key="UiWizardCatchUp" xml:space="preserve"> · catch up within {0} minutes</system:String>
+    <system:String x:Key="UiWizardAccessEdited" xml:space="preserve">Credentials will apply when the job is saved.</system:String>
+    <system:String x:Key="UiWizardAccessSaved" xml:space="preserve">Credentials saved. Check storage access using the account that runs backups.</system:String>
+    <system:String x:Key="UiWizardAccessMissing" xml:space="preserve">Storage credentials are missing.</system:String>
+    <system:String x:Key="UiWizardAccessChanged" xml:space="preserve">The address, port or security mode changed. Set credentials for this connection.</system:String>
+    <system:String x:Key="UiWizardSetFtp" xml:space="preserve">Set FTP credentials…</system:String>
+    <system:String x:Key="UiWizardChangeFtp" xml:space="preserve">Change password…</system:String>
+    <system:String x:Key="UiWizardChainLimit" xml:space="preserve">Maximum archives per chain: </system:String>
+    <system:String x:Key="UiWizardArchives" xml:space="preserve">.</system:String>
+    <system:String x:Key="UiWizardDayFull" xml:space="preserve">Full backup: </system:String>
+    <system:String x:Key="UiWizardDayRule" xml:space="preserve">. The first backup is full. A missed full backup runs at the next opportunity. Job time zone. Limit: 365 archives.</system:String>
+    <system:String x:Key="UiWizardUnknown" xml:space="preserve">unknown</system:String>
+    <system:String x:Key="UiWizardOutputSize" xml:space="preserve">Restored file size — </system:String>
+    <system:String x:Key="UiWizardSpaceFree" xml:space="preserve"> · available </system:String>
+    <system:String x:Key="UiWizardLowSpace" xml:space="preserve">&#10;Insufficient space. Choose another folder or free up space.</system:String>
+    <system:String x:Key="UiWizardIncompleteSpace" xml:space="preserve">&#10;Incomplete estimate. Check the shared volume and intermediate backup sizes.</system:String>
+    <system:String x:Key="UiWizardPartial" xml:space="preserve">&#10;Some files were skipped. Earlier versions may be restored.</system:String>
+    <system:String x:Key="UiWizardExtractHint" xml:space="preserve">The ZIP will be verified before extracting 1Cv8.1CD.</system:String>
+    <system:String x:Key="UiWizardFileFolder" xml:space="preserve">A new Restored-files-… subfolder will be created in the selected folder.</system:String>
+    <system:String x:Key="UiWizardBaseFolder" xml:space="preserve">A new 1C-Restored-… subfolder will be created in the selected folder.</system:String>
+    <system:String x:Key="UiWizardSavedSecret" xml:space="preserve">The archive password saved in Windows will be used automatically.</system:String>
+    <system:String x:Key="UiWizardNoSecret" xml:space="preserve">The catalog indicates no password is required.</system:String>
+    <system:String x:Key="UiWizardRestore" xml:space="preserve">Restore files</system:String>
+    <system:String x:Key="UiWizardExtract" xml:space="preserve">Extract database file</system:String>
+    <system:String x:Key="UiWizardChooseTarget" xml:space="preserve">Choose a restore folder</system:String>
+    <system:String x:Key="UiWizardInspecting" xml:space="preserve">Loading and verifying the selected backup index…</system:String>
+    <system:String x:Key="UiWizardVerified" xml:space="preserve">Chain archives verified.</system:String>
+    <system:String x:Key="UiWizardIndexRead" xml:space="preserve">Backup index loaded.</system:String>
+    <system:String x:Key="UiWizardTempSpace" xml:space="preserve">&#10;Temporary folder — up to {0} · available {1}</system:String>
+    <system:String x:Key="UiWizardSharedSpace" xml:space="preserve">&#10;Shared volume — peak usage {0}</system:String>
+    <system:String x:Key="UiWizardPeakSpace" xml:space="preserve">&#10;Peak restore folder usage — {0}</system:String>
+    <system:String x:Key="UiWizardMixed" xml:space="preserve">Recovery requires other storage locations. Archives: {0}. Locations: {1}.</system:String>
+    <system:String x:Key="UiWizardChain" xml:space="preserve">All {0} chain archives are in the catalog. Each will be verified during recovery.</system:String>
+    <system:String x:Key="UiWizardOpenRisk" xml:space="preserve">Copying an open database is allowed. Changes during archiving can corrupt the backup. ZIP verification cannot confirm database integrity. Close the database for all users before backing up.</system:String>
+    <system:String x:Key="UiHistoryCounts">Showing {0} of {1}. Times are local. Export includes filtered records.</system:String>
 </ResourceDictionary>

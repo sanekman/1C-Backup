@@ -32,6 +32,105 @@ public sealed class MultipleDestinationsTests : IDisposable
             Path.Combine(root, "work"));
     }
 
+    [Theory]
+    [InlineData(FileBackupMode.Full)]
+    [InlineData(FileBackupMode.Incremental)]
+    public async Task LateFileDeliveryDoesNotBecomeTheNewestPoint(FileBackupMode mode)
+    {
+        var source = Directory.CreateDirectory(Path.Combine(root, "source")).FullName;
+        var job = Job with { Kind = DatabaseKind.FilesAndFolders, Source = source, FileBackupMode = mode,
+            FullBackupEvery = 7, KeepLast = 2, AdditionalDestinations = null };
+        var storage = new Storage();
+        var work = Path.Combine(root, "work");
+        async Task<BackupRun> Create(string value)
+        {
+            await File.WriteAllTextAsync(Path.Combine(source, "data.txt"), value);
+            return await Runner(new Executor(), storage).RunAsync(job);
+        }
+        if (mode == FileBackupMode.Incremental)
+            Assert.Equal(BackupRunStatus.Succeeded, (await Create("full")).Status);
+        storage.FailAll = true;
+        var a = await Create("A");
+        Assert.Equal(BackupRunStatus.Failed, a.Status);
+        storage.FailAll = false;
+        var b = await Create("BB");
+        Assert.Equal(BackupRunStatus.Succeeded, b.Status);
+        await Restart(storage, job).TryNextAsync(a.FinishedUtc!.Value.AddMinutes(2), default);
+        var records = await Catalog.ReadAsync();
+        var delayed = records.Single(r => r.Backup.FileSnapshot == a.PendingDelivery!.Artifact.FileSnapshot);
+        Assert.Equal(b.Backup, LatestBackupAudit.CurrentPoints(job, records).First().Backup);
+        Assert.False(Directory.Exists(a.WorkDirectory));
+        async Task CheckRestore(BackupRecord record, string expected)
+        {
+            var parent = Directory.CreateDirectory(Path.Combine(root, "restore")).FullName;
+            var restored = await new FileBackupRestorer(new FileBackupStorage(), Catalog, work)
+                .RestoreAsync(record, job, parent);
+            Assert.Equal(expected, await File.ReadAllTextAsync(Path.Combine(restored.Directory, "data.txt")));
+        }
+        await CheckRestore(delayed, "A");
+        var c = await Create("CCC");
+        Assert.True(c.Status == BackupRunStatus.Succeeded, c.Error);
+        records = await Catalog.ReadAsync();
+        Assert.False(File.Exists(delayed.Backup.Location));
+        await CheckRestore(records.Single(r => r.Backup == b.Backup), "BB");
+        await CheckRestore(records.Single(r => r.Backup == c.Backup), "CCC");
+        if (mode == FileBackupMode.Incremental)
+            Assert.Equal(b.Backup!.FileSnapshot!.SnapshotId, c.Backup!.FileSnapshot!.ParentSnapshotId);
+        else Assert.Equal(2, records.Count);
+    }
+
+    private sealed class SqlDump : IBackupExecutor
+    {
+        public async Task<string> CreateAsync(BackupJob job, string work, CancellationToken token)
+        {
+            var path = Path.Combine(job.SqlServer!.AgentReadDirectory, Guid.NewGuid() + ".bak");
+            await File.WriteAllTextAsync(path, "SQL fixture", token);
+            return path;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnlyConfirmedRotationAllowsSqlCleanupAfterLateDelivery(bool disappeared)
+    {
+        var temp = Directory.CreateDirectory(Path.Combine(root, "sql")).FullName;
+        var job = Job with { Kind = DatabaseKind.SqlServer, ArchiveCopies = true,
+            SqlServer = new() { Server = "localhost", AgentReadDirectory = temp, ServerBackupDirectory = temp }};
+        var storage = new Storage { FailedDirectory = job.AdditionalDestinations![0].DestinationDirectory };
+        var a = await Runner(new SqlDump(), storage).RunAsync(job);
+        Assert.Equal(BackupRunStatus.PartiallySucceeded, a.Status);
+        var dump = Assert.Single(Directory.GetFiles(temp, "*.bak"));
+        var zip = a.PendingDelivery!.Artifact.Location;
+        Assert.True(File.Exists(zip));
+        if (disappeared) File.Delete(a.Backup!.Location);
+        storage.FailedDirectory = null;
+        var next = await Runner(new SqlDump(), storage).RunAsync(job);
+        Assert.Equal(BackupRunStatus.Succeeded, next.Status);
+        Assert.False(File.Exists(a.Backup!.Location));
+        var now = next.FinishedUtc!.Value.AddMinutes(2);
+        await Restart(storage, job).TryNextAsync(now, default);
+        var run = (await History.ReadAsync()).Single(r => r.RunId == a.RunId);
+        Assert.All(run.Destinations!, d => Assert.NotNull(d.Record));
+        Assert.False(run.CanRetryDelivery);
+        Assert.Equal(disappeared, run.CleanupPending);
+        Assert.Equal(disappeared, Directory.Exists(a.WorkDirectory));
+        Assert.Equal(disappeared, File.Exists(dump));
+        Assert.Equal(disappeared, File.Exists(zip));
+        if (disappeared)
+        {
+            var count = storage.Paths.Count;
+            Assert.NotNull(await Restart(storage, job).TryNextAsync(now.AddMinutes(6), default));
+            Assert.True(File.Exists(dump));
+            Assert.True(File.Exists(zip));
+            File.Copy(zip, a.Backup.Location);
+            Assert.NotNull(await Restart(storage, job).TryNextAsync(now.AddMinutes(12), default));
+            Assert.False(File.Exists(dump));
+            Assert.False(File.Exists(zip));
+            Assert.Equal(count, storage.Paths.Count);
+        }
+    }
+
     [Fact]
     public async Task ServiceDeliveryRequestUsesOriginalRunAndRejectsAnotherSession()
     {

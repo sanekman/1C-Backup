@@ -20,6 +20,23 @@ public sealed class ExternalMonitoringTests : IDisposable
         new DateTime(2026, 10, 10, 1, 0, 0, DateTimeKind.Utc), new DateTime(2026, 10, 10, 1, 2, 0, DateTimeKind.Utc),
         "UTC", ExternalBackupOutcome.Completed, 123, ["/external/backup.dump"], "PgRestoreCatalogChecked");
 
+    [Fact]
+    public async Task CorrectingSqlDamagePreservesPreviousSuccess()
+    {
+        var monitor = new ExternalBackupMonitor { Name = "SQL", SqlServer = "sql", TimeZoneId = "UTC" };
+        var good = Observation with { Evidence = "SqlServerMsdbHistory", BackupType = "D" };
+        var latest = good with { SourceKey = "sql:second", FinishedAt = good.FinishedAt.AddHours(1) };
+        await Queue.ObserveAsync(settings, monitor, [good, latest]);
+        var damaged = latest with { Outcome = ExternalBackupOutcome.Failed, Error = SqlServerBackupHistorySource.DamagedBackup };
+        await Queue.ObserveAsync(settings, monitor, [damaged]);
+        await Queue.ObserveAsync(settings, monitor, [damaged]);
+        var reports = await Queue.ReadAsync();
+        Assert.Equal(2, reports.Count);
+        var task = Assert.Single(ExternalBackupTask.Create([monitor], reports, [], settings.AgentId));
+        Assert.Equal("BackupFailed", task.ResultCode);
+        Assert.Equal(new DateTimeOffset(good.FinishedAt), task.LastSuccessfulUtc);
+    }
+
     public ExternalMonitoringTests() => Directory.CreateDirectory(root);
 
     [Fact]

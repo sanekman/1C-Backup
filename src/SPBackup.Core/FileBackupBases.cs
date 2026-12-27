@@ -5,7 +5,7 @@ namespace SPBackup.Core;
 
 internal static class FileBackupBases
 {
-    private static async Task<FileStream> OpenArchiveAsync(BackupJob target, string path, CancellationToken token)
+    internal static async Task<FileStream> OpenArchiveAsync(BackupJob target, string path, CancellationToken token)
     {
         if (target.NetworkShare is not null)
         {
@@ -35,13 +35,12 @@ internal static class FileBackupBases
             return null;
         }
         if (owned[^1].Backup.FileSnapshot is null) return null; // A deliberate source-kind change starts a new chain.
-        // A backfilled ancestor is registered later than a newer increment. Root introduction
-        // order and causal depth preserve the actual chain even after a clock correction.
-        var root = owned.Where(record => record.Backup.FileSnapshot is not null)
-            .Select(record => record.Backup.FileSnapshot!.FullSnapshotId).Distinct().Last();
-        var current = owned.Where(record => record.Backup.FileSnapshot?.FullSnapshotId == root).ToArray();
-        var depth = current.Max(record => record.Backup.FileSnapshot!.Depth);
-        var newest = current.Where(record => record.Backup.FileSnapshot!.Depth == depth).ToArray();
+        // A late sibling is a restore point, not the active tip. For legacy snapshots
+        // keep the original ambiguity check rather than guessing by wall clock.
+        var head = BackupPointOrder.NewestFirst(owned, owned).First();
+        var newest = owned.Where(record => record.FileSequence == head.FileSequence &&
+            record.Backup.FileSnapshot?.FullSnapshotId == head.Backup.FileSnapshot!.FullSnapshotId &&
+            record.Backup.FileSnapshot.Depth == head.Backup.FileSnapshot.Depth).ToArray();
         var latest = newest[0].Backup.FileSnapshot!;
         if (latest.SourceIdentity != sourceIdentity || newest[0].Backup.ArchivePasswordKey != job.ArchivePasswordKey) return null;
         if (newest.Any(record => record.Backup.FileSnapshot != latest || record.Backup.ArchivePasswordKey != job.ArchivePasswordKey))

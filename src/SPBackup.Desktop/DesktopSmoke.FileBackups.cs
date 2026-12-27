@@ -184,6 +184,31 @@ internal static partial class DesktopSmoke
         }
         finally { window.CopyExportDialogOverride = null; }
         var parent = Path.Combine(fixture, "ordinary-restores"); Directory.CreateDirectory(parent);
+        var savedTheme = window.ThemePicker.SelectedValue;
+        try
+        {
+            window.LanguagePicker.SelectedValue = "en";
+            foreach (var theme in new[] { "Light", "Dark" })
+            {
+                window.ThemePicker.SelectedValue = theme;
+                var inspected = false;
+                window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
+                {
+                    dialog.UpdateLayout();
+                    inspected = dialog.Title == "Restore backup" && dialog.ChainStatus.Text.Contains("(2)");
+                    screenshotDialog("restore-english-" + theme, dialog);
+                    dialog.DialogResult = false;
+                });
+                Click("RestoreFilesButton");
+                await WaitUntil(() => inspected && window.SmokeReady, "English restore plan was not displayed.");
+            }
+        }
+        finally
+        {
+            window.CopyRestoreDialogOpened = null;
+            window.ThemePicker.SelectedValue = savedTheme;
+            window.LanguagePicker.SelectedValue = "ru";
+        }
         var missing = first.Backup.Location + ".unavailable";
         File.Move(first.Backup.Location, missing);
         var dialogOpened = false;

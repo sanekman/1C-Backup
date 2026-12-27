@@ -67,7 +67,7 @@ public partial class MainWindow
                 workFree = await Task.Run(() => BackupDiskSpace.AvailableBytes(work));
             }
             else if (missing is null)
-                size = await Task.Run(() => OneCArchiveExtractor.ReadSize(row.Record, original));
+                size = await Task.Run(() => OneCArchiveExtractor.ReadSizeAsync(row.Record, original));
             if (job is not null && (missing is not null || chain.Count == 0))
                 alternate = await Task.Run(() => TryMultiStorageChain(row.Record, job, records, checkLocalAvailability: true));
             if (!CopiesView.IsVisible || Copies.SelectedItem is not BackupCopyRow current || current.Record != row.Record) return;
@@ -100,13 +100,14 @@ public partial class MainWindow
             {
                 using var lease = AcquireEngineOrReport();
                 if (lease is null) throw new InvalidOperationException(Status.Text);
-                return await Task.Run(() => restorer.InspectAsync(row.Record, job, token, password, useOtherDestinations, verifyChain), token);
+                var selected = dialog.SelectedPaths;
+                return await Task.Run(() => restorer.InspectAsync(row.Record, job, token, password, useOtherDestinations, verifyChain, selected), token);
             };
         }
         var choices = Copies.Items.OfType<BackupCopyRow>().Where(copy => copy.Record.JobId == row.Record.JobId &&
             (files ? copy.Record.Backup.FileSnapshot?.SourceIdentity == row.Record.Backup.FileSnapshot!.SourceIdentity :
                 CanExtractCopy(copy.Record, original)));
-        dialog.SetPlan(row, choices, alternate ?? chain, size, workFree, files);
+        dialog.SetPlan(row, choices, alternate ?? chain, size, workFree, files, job?.TemporaryDirectory ?? EffectiveWorkDirectory);
         CopyRestoreDialogOpened?.Invoke(dialog);
         var accepted = dialog.ShowDialog();
         if (dialog.RequestedPoint is { } point && Copies.Items.Contains(point))

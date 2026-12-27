@@ -4,6 +4,10 @@ namespace SPBackup.Core;
 
 public sealed record BackupRecord(Guid Id, Guid JobId, string StorageIdentity, DateTimeOffset CompletedUtc, StoredBackup Backup)
 {
+    // Allocated before delivery. All mirrors, retries and repairs retain the same ordinal.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? FileSequence { get; init; }
+
     // Absent in pre-migration catalogs. Never infer an old database from today's job.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? DatabaseIdentity { get; init; }
@@ -30,6 +34,24 @@ public sealed class BackupCatalog(string path)
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    private sealed record Sequence(long Last);
+
+    internal async Task<long> ReserveFileSequenceAsync(CancellationToken token)
+    {
+        await gate.WaitAsync(token);
+        try
+        {
+            var counter = new AgentJsonFile<Sequence>(path + ".sequence");
+            var saved = await counter.ReadBoundedAsync(1024, token);
+            // A restored catalog can be newer than the local counter.
+            var floor = (await ReadCoreAsync(token)).Max(r => r.FileSequence) ?? 0;
+            var next = checked(Math.Max(saved?.Last ?? 0, floor) + 1);
+            await counter.WriteAsync(new(next), token);
+            return next;
+        }
+        finally { gate.Release(); }
+    }
 
     public async Task<IReadOnlyList<BackupRecord>> ReadAsync(CancellationToken cancellationToken = default)
     {
@@ -112,6 +134,10 @@ public sealed class BackupCatalog(string path)
             records.Select(r => r.Backup.Location).Distinct().Count() != records.Count)
             throw new InvalidDataException("Журнал копий содержит некорректные или повторяющиеся записи.");
         foreach (var record in records) record.Backup.FileSnapshot?.Validate();
+        var numbered = records.Where(r => r.FileSequence.HasValue).ToArray();
+        if (numbered.Any(r => r.FileSequence <= 0 || r.Backup.FileSnapshot is null)
+            || numbered.GroupBy(r => (r.JobId, r.FileSequence)).Any(g => g.Select(r => r.Backup.FileSnapshot!.SnapshotId).Distinct().Skip(1).Any()))
+            throw new InvalidDataException("Нарушен порядок создания файловых снимков.");
         if (records.Where(record => record.Backup.FileSnapshot is not null)
             .GroupBy(record => (record.JobId, record.StorageIdentity, record.Backup.FileSnapshot!.SnapshotId)).Any(group => group.Count() > 1))
             throw new InvalidDataException("Журнал содержит повторяющиеся файловые снимки в одном хранилище.");

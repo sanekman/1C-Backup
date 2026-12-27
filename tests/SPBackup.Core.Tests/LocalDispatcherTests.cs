@@ -136,6 +136,60 @@ public sealed class LocalDispatcherTests : IDisposable
         Assert.EndsWith(".zip", result.Backup.Location);
     }
 
+    [Fact]
+    public async Task BusyExecutorLeavesDueTimeDurableUntilAdmission()
+    {
+        var job = Job with { CatchUpWithinMinutes = 60 };
+        await Store.SaveAsync([job]);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var busy = new LocalBackupDispatcher(Store, (_, token) => Task.Delay(Timeout.Infinite, token));
+        var manual = busy.ExecuteAsync(job, stop.Token);
+        var pending = busy.RunScheduleAsync(_ => Task.CompletedTask, stop.Token, timeProvider: new FixedClock(Now));
+        while (!File.Exists(Path.Combine(root, "calendar-schedule.json"))) await Task.Delay(10, stop.Token);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => manual);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        var starts = new List<DateTimeOffset?>();
+        for (var i = 0; i < 2; i++)
+        {
+            using var restart = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var next = new LocalBackupDispatcher(Store, (j, _) => { starts.Add(j.ScheduledForUtc); return Task.CompletedTask; });
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next.RunScheduleAsync(
+                _ => Task.CompletedTask, restart.Token, TimeSpan.FromMilliseconds(20),
+                new ReadCancellingClock(Now.AddMinutes(2), restart)));
+        }
+        Assert.Equal(Now, Assert.Single(starts));
+    }
+
+    [Theory]
+    [InlineData("delete")]
+    [InlineData("disable")]
+    [InlineData("redirect")]
+    [InlineData("reschedule")]
+    public async Task ReloadsLaterJobsAfterEarlierExecution(string change)
+    {
+        var first = Job;
+        var later = Job with { Name = "Later" };
+        await Store.SaveAsync([first, later]);
+        var started = new List<Guid>();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var dispatcher = new LocalBackupDispatcher(Store, async (j, token) =>
+        {
+            started.Add(j.Id);
+            var updated = change switch
+            {
+                "disable" => later with { Enabled = false },
+                "redirect" => later with { DestinationDirectory = Path.Combine(root, "new") },
+                "reschedule" => later with { DailyAt = new TimeOnly(14, 0) },
+                _ => later
+            };
+            await Store.SaveAsync(change == "delete" ? [first] : [first, updated], token);
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatcher.RunScheduleAsync(
+            _ => { stop.Cancel(); return Task.CompletedTask; }, stop.Token, timeProvider: new FixedClock(Now)));
+        Assert.Equal(first.Id, Assert.Single(started));
+    }
+
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     { public override DateTimeOffset GetUtcNow() => now; }
     private sealed class ReadCancellingClock(DateTimeOffset now, CancellationTokenSource cancellation) : TimeProvider

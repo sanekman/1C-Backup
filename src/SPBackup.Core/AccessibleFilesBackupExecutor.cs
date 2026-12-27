@@ -111,6 +111,9 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
             value.Skipped.Select(path => canonicalDirectories.TryGetValue(path, out var canonical) ? canonical : ArchivePath(path)).ToArray());
         var sourceScan = ReadSource(source, isFile, token);
         var scan = ForArchive(sourceScan);
+        // If enumeration stops mid-directory, mark files we actually read below
+        // that directory as captured even when their bytes did not change.
+        var incompleteRoots = scan.Skipped.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var oldFiles = previous?.Files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase)
             ?? new Dictionary<string, FileBackupEntry>(StringComparer.OrdinalIgnoreCase);
         var lengths = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -218,7 +221,8 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
                             FileBackupEntry descriptor;
                             try { descriptor = await StageAsync(item, plannedLength, staged, archiveProgress, progressLength, token); }
                             catch (FileBackupSourceException) { return false; }
-                            if (!oldFiles.TryGetValue(item.RelativePath, out var old) || old.Sha256 != descriptor.Sha256
+                            if (FileBackupManifest.IsSkipped(item.RelativePath, incompleteRoots)
+                                || !oldFiles.TryGetValue(item.RelativePath, out var old) || old.Sha256 != descriptor.Sha256
                                 || old.Length != descriptor.Length || old.Path != descriptor.Path)
                             {
                                 // Source failures occur before opening a ZIP entry.
