@@ -573,6 +573,16 @@ jobs:
           name: installed-windows-ui-verification
           path: artifacts/installed-ui/
           retention-days: 14
+      - name: Attach verified installer to a draft release
+        if: inputs.scope == 'packaging' && github.ref == 'refs/heads/checks/windows-lock-borderless-installer'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem 'artifacts/SP-Backup-*-windows-x64-setup.exe*' | ForEach-Object FullName
+          if (@($files).Count -ne 2) { throw 'Expected installer and its checksum.' }
+          gh release create windows-lock-borderless-test @files --target $env:GITHUB_SHA --draft --prerelease --title 'SP Backup — тест замка Windows x64' --notes 'Закрытая тестовая сборка с парольной защитой. Рамка кнопки замка убрана. Без подписи Authenticode.'
+          if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed.' }
       - if: github.ref == 'refs/tags/v0.2.0-beta.1'
         shell: pwsh
         env:
