@@ -566,4 +566,24 @@
     <system:String x:Key="UiPasswordFailed">Не удалось сохранить пароль архива в Windows. Повторите попытку.</system:String>
     <system:String x:Key="UiPasswordRestoreHint">Введите пароль выбранной копии. Оставьте поле пустым, чтобы использовать сохранённый пароль. Введённый пароль действует только для этой операции.</system:String>
     <system:String x:Key="UiPasswordNewHint">После сохранения задания этот пароль будет использоваться для новых копий. Для прежних архивов действует их прежний пароль.</system:String>
+    <system:String x:Key="UiEditTitle">Защита от изменений</system:String>
+    <system:String x:Key="UiEditNotSet">Пароль не задан. Нажмите на замок, чтобы включить защиту.</system:String>
+    <system:String x:Key="UiEditLocked">Только просмотр. Нажмите на замок и введите пароль, чтобы разрешить изменения.</system:String>
+    <system:String x:Key="UiEditOpen">Изменения разрешены. Нажмите на замок, чтобы заблокировать их.</system:String>
+    <system:String x:Key="UiEditEnable">Задать пароль</system:String>
+    <system:String x:Key="UiEditUnlock">Разблокировать</system:String>
+    <system:String x:Key="UiEditChange">Изменить пароль</system:String>
+    <system:String x:Key="UiEditRemove">Отключить защиту</system:String>
+    <system:String x:Key="UiEditCurrent">Текущий пароль</system:String>
+    <system:String x:Key="UiEditNew">Новый пароль</system:String>
+    <system:String x:Key="UiEditRepeat">Повторите новый пароль</system:String>
+    <system:String x:Key="UiEditSetupHint">Пароль защищает изменения в этом профиле SP Backup. Используйте не менее 8 символов. Сохраните пароль в надёжном месте.</system:String>
+    <system:String x:Key="UiEditUnlockHint">Введите пароль для изменения заданий и настроек SP Backup.</system:String>
+    <system:String x:Key="UiEditRemoveHint">После отключения защиты любой пользователь этого профиля сможет менять задания и настройки. Введите пароль для подтверждения.</system:String>
+    <system:String x:Key="UiEditWrong">Неверный пароль. Попробуйте ещё раз.</system:String>
+    <system:String x:Key="UiEditWait">Слишком много попыток. Подождите 30 секунд.</system:String>
+    <system:String x:Key="UiEditShort">Введите не менее 8 символов. Пароль не может состоять из одних пробелов.</system:String>
+    <system:String x:Key="UiEditMismatch">Пароли не совпадают. Повторите новый пароль.</system:String>
+    <system:String x:Key="UiEditWriteError">Не удалось сохранить защиту. Проверьте доступ к профилю и свободное место.</system:String>
+    <system:String x:Key="UiEditReadError">Не удалось прочитать настройки защиты. Доступен только просмотр. Проверьте доступ к профилю и перезапустите SP Backup.</system:String>
 </ResourceDictionary>

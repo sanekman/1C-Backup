@@ -566,4 +566,24 @@
     <system:String x:Key="UiPasswordFailed">Windows could not save the archive password. Try again.</system:String>
     <system:String x:Key="UiPasswordRestoreHint">Enter the password for this backup or leave blank to use the saved password. The password entered here applies to this operation only.</system:String>
     <system:String x:Key="UiPasswordNewHint">After you save the job, new backups will use this password. Existing backups keep their previous passwords.</system:String>
+    <system:String x:Key="UiEditTitle">Edit protection</system:String>
+    <system:String x:Key="UiEditNotSet">No password set. Select the padlock to enable protection.</system:String>
+    <system:String x:Key="UiEditLocked">View only. Select the padlock and enter your password to allow changes.</system:String>
+    <system:String x:Key="UiEditOpen">Editing enabled. Select the padlock to lock changes.</system:String>
+    <system:String x:Key="UiEditEnable">Set password</system:String>
+    <system:String x:Key="UiEditUnlock">Unlock</system:String>
+    <system:String x:Key="UiEditChange">Change password</system:String>
+    <system:String x:Key="UiEditRemove">Turn off protection</system:String>
+    <system:String x:Key="UiEditCurrent">Current password</system:String>
+    <system:String x:Key="UiEditNew">New password</system:String>
+    <system:String x:Key="UiEditRepeat">Confirm new password</system:String>
+    <system:String x:Key="UiEditSetupHint">The password protects changes in this SP Backup profile. Use at least 8 characters. Keep the password in a safe place.</system:String>
+    <system:String x:Key="UiEditUnlockHint">Enter your password to change SP Backup jobs and settings.</system:String>
+    <system:String x:Key="UiEditRemoveHint">Anyone using this profile will be able to change jobs and settings. Enter the current password to confirm.</system:String>
+    <system:String x:Key="UiEditWrong">Incorrect password. Try again.</system:String>
+    <system:String x:Key="UiEditWait">Too many attempts. Wait 30 seconds.</system:String>
+    <system:String x:Key="UiEditShort">Enter at least 8 characters. The password cannot consist entirely of spaces.</system:String>
+    <system:String x:Key="UiEditMismatch">Passwords do not match. Confirm the new password again.</system:String>
+    <system:String x:Key="UiEditWriteError">Could not save protection settings. Check profile access and free space.</system:String>
+    <system:String x:Key="UiEditReadError">Cannot read protection settings. View only. Check profile access and restart SP Backup.</system:String>
 </ResourceDictionary>

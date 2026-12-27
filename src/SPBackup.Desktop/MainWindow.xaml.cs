@@ -61,6 +61,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeEditLock();
         LanguagePicker.SelectedValue = DesktopLanguage.Preference;
         ThemePicker.SelectedValue = DesktopTheme.Preference.ToString();
         AppVersion.Text = ApplicationBuildInfo.Version;
@@ -158,7 +159,7 @@ public partial class MainWindow : Window
                 _ = InitializeUpdatesAsync();
                 if (Application.Current is App app)
                 {
-                    if (app.StartAgent && StartBackgroundButton.IsEnabled) StartBackground_Click(this, new RoutedEventArgs());
+                    if (app.StartAgent && canStartBackground) StartBackground_Click(this, new RoutedEventArgs());
                     if (app.StartWindowSchedule) StartSchedule_Click(this, new RoutedEventArgs());
                     app.WindowReady();
                 }
@@ -185,7 +186,7 @@ public partial class MainWindow : Window
 
     private async Task<bool> SaveEditorAsync()
     {
-        if (!canSave || !editorOpen || persisting) return false;
+        if (ChangesLocked || !canSave || !editorOpen || persisting) return false;
         for (var step = 0; step < 3; step++) if (!ValidateWizardStep(step)) return false;
         var scheduleKind = (ScheduleKind)Schedule.SelectedValue;
         TimeOnly[] times = [new(23, 0)];
@@ -281,6 +282,7 @@ public partial class MainWindow : Window
 
     private async Task<bool> PersistAsync(List<BackupJob> updated)
     {
+        if (ChangesLocked) return false;
         persisting = true;
         canSave = false;
         UpdateRunControls();
@@ -737,7 +739,7 @@ public partial class MainWindow : Window
             && jobs.Any(job => job.Id == emptyCopy.Record.JobId) ? Visibility.Visible : Visibility.Collapsed;
         ConfirmEmptySourceCleanupButton.IsEnabled = VerifyCopyButton.IsEnabled && !copiesRefreshing;
         OpenCopyDirectoryButton.IsEnabled = ready && Copies.SelectedItem is BackupCopyRow { CanOpenDirectory: true };
-        StartBackgroundButton.IsEnabled = ready && configurationReady && idle && engineAvailable && schedulingTask is null && !editorOpen && !backgroundStarting
+        StartBackgroundButton.IsEnabled = canStartBackground = ready && configurationReady && idle && engineAvailable && schedulingTask is null && !editorOpen && !backgroundStarting
             && automationService is AutomationService.None or AutomationService.Stopped or AutomationService.StartFailed;
         StopBackgroundButton.IsEnabled = ready && !serviceManaging && (backgroundBusy && backgroundState?.Phase == LocalAgentPhase.Running
             || schedulingTask is not null && !schedulerStopping || automationService == AutomationService.Running);
@@ -820,7 +822,7 @@ public partial class MainWindow : Window
 
     private async void StartBackground_Click(object sender, RoutedEventArgs e)
     {
-        if (!StartBackgroundButton.IsEnabled) return;
+        if (!canStartBackground || (ChangesLocked && sender != this)) return;
         var executable = Path.Combine(AppContext.BaseDirectory, "SPBackup.Agent.exe");
         if (!File.Exists(executable)) { Status.Text = "Фоновый агент не найден рядом с приложением. Используйте полный дистрибутив Windows."; return; }
         backgroundStarting = true; UpdateRunControls();
@@ -1397,7 +1399,7 @@ public partial class MainWindow : Window
     private async void ExternalMonitoring_Click(object sender, RoutedEventArgs e)
     {
         if (agentSettings is null || activeRun is not null || copyVerification is not null || schedulingTask is not null || manualPending) return;
-        new ExternalMonitoringWindow(agentSettings) { Owner = this }.ShowDialog();
+        new ExternalMonitoringWindow(agentSettings, readOnly: ChangesLocked) { Owner = this }.ShowDialog();
         await RefreshObservationTasksAsync();
     }
 
