@@ -195,7 +195,7 @@ internal static partial class DesktopSmoke
                 window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
                 {
                     dialog.UpdateLayout();
-                    inspected = dialog.Title == "Restore backup" && dialog.ChainStatus.Text.Contains("(2)");
+                    inspected = dialog.Title == "Restore backup" && dialog.ChainStatus.Text.Contains("All 2 chain archives");
                     screenshotDialog("restore-english-" + theme, dialog);
                     dialog.DialogResult = false;
                 });
@@ -240,7 +240,7 @@ internal static partial class DesktopSmoke
             if (!progressCaptured && value.Phase == FileRestorePhase.VerifyingFiles)
             { progressCaptured = true; screenshot("files-restore-progress-compact"); }
         };
-        window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
+        window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(async () =>
         {
             if (!Control<Button>("RecoveryKitsButton").IsVisible ||
                 !((Button)dialog.FindName("ChooseFilesButton")).IsVisible ||
@@ -252,6 +252,7 @@ internal static partial class DesktopSmoke
                 throw new InvalidOperationException("Окно восстановления не показывает состояние цепочки или требует лишний пароль.");
             dialog.PickFolderOverride = picker => { picker.FolderName = parent; return true; };
             ((Button)dialog.FindName("PickFolderButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitUntil(() => !dialog.CheckingVolume, "Restore volume check did not complete.");
             if (!restore.IsEnabled || ((TextBox)dialog.FindName("TargetFolder")).Text != parent)
                 throw new InvalidOperationException("Папка восстановления не видна до подтверждения.");
             dialog.UpdateLayout();

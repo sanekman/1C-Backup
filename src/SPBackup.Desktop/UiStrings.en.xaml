@@ -716,4 +716,12 @@
     <system:String x:Key="UiWizardChain" xml:space="preserve">All {0} chain archives are in the catalog. Each will be verified during recovery.</system:String>
     <system:String x:Key="UiWizardOpenRisk" xml:space="preserve">Copying an open database is allowed. Changes during archiving can corrupt the backup. ZIP verification cannot confirm database integrity. Close the database for all users before backing up.</system:String>
     <system:String x:Key="UiHistoryCounts">Showing {0} of {1}. Times are local. Export includes filtered records.</system:String>
+    <system:String x:Key="UiRecoveryCrossStorage" xml:space="preserve">Reading from other storage locations is allowed.</system:String>
+    <system:String x:Key="UiRecoveryTarget" xml:space="preserve">Destination folder</system:String>
+    <system:String x:Key="UiRecoveryTypedPassword" xml:space="preserve">The entered password will be used.</system:String>
+    <system:String x:Key="UiRecoverySkipped" xml:space="preserve">&#10;Skipped during backup: {0}. Earlier versions may be restored.&#10;</system:String>
+    <system:String x:Key="UiRecoveryFirstPaths" xml:space="preserve">&#10;Showing the first 100 paths.</system:String>
+    <system:String x:Key="UiRecoveryReadFailure" xml:space="preserve">&#10;Could not read contents: </system:String>
+    <system:String x:Key="UiRecoverySelectedItems" xml:space="preserve">Files and folders selected: {0}.</system:String>
+    <system:String x:Key="UiRecoveryEntire" xml:space="preserve">The entire backup will be restored.</system:String>
 </ResourceDictionary>

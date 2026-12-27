@@ -56,11 +56,12 @@ internal static partial class DesktopSmoke
             RequireRecovery(!opened && !Directory.EnumerateFileSystemEntries(target).Any(),
                 "Отмена подтверждения открыла восстановление или создала файлы.");
 
-            window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
+            window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(async () =>
             {
                 opened = true;
                 dialog.PickFolderOverride = picker => { picker.FolderName = target; return true; };
                 ((Button)dialog.FindName("PickFolderButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitUntil(() => !dialog.CheckingVolume, "Restore volume check did not complete.");
                 var apply = (Button)dialog.FindName("ReviewButton");
                 RequireRecovery(apply.IsEnabled, "Диалог не принял папку восстановления для прежнего хранилища.");
                 dialog.UpdateLayout();

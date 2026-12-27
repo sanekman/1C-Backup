@@ -716,4 +716,12 @@
     <system:String x:Key="UiWizardChain" xml:space="preserve">В каталоге найдены все архивы цепочки ({0}). При восстановлении программа проверит каждый архив.</system:String>
     <system:String x:Key="UiWizardOpenRisk" xml:space="preserve">Разрешено копирование открытой базы. Если 1С изменяет данные во время архивации, копия может оказаться повреждённой. Проверка ZIP не проверяет целостность базы. Для надёжной копии закройте базу у всех пользователей.</system:String>
     <system:String x:Key="UiHistoryCounts">Показано: {0} из {1}. Время — на этом компьютере. Экспорт включает выбранные фильтром записи.</system:String>
+    <system:String x:Key="UiRecoveryCrossStorage" xml:space="preserve">Разрешено чтение из других хранилищ задания.</system:String>
+    <system:String x:Key="UiRecoveryTarget" xml:space="preserve">Папка назначения</system:String>
+    <system:String x:Key="UiRecoveryTypedPassword" xml:space="preserve">Будет использован введённый пароль.</system:String>
+    <system:String x:Key="UiRecoverySkipped" xml:space="preserve">&#10;Пропущено при копировании: {0}. Возможны прежние версии.&#10;</system:String>
+    <system:String x:Key="UiRecoveryFirstPaths" xml:space="preserve">&#10;Показаны первые 100 путей.</system:String>
+    <system:String x:Key="UiRecoveryReadFailure" xml:space="preserve">&#10;Не удалось прочитать содержимое: </system:String>
+    <system:String x:Key="UiRecoverySelectedItems" xml:space="preserve">Выбрано файлов и папок: {0}.</system:String>
+    <system:String x:Key="UiRecoveryEntire" xml:space="preserve">Будет восстановлена вся копия.</system:String>
 </ResourceDictionary>

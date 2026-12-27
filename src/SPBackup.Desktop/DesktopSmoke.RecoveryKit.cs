@@ -85,13 +85,14 @@ internal static partial class DesktopSmoke
             copies.SelectedItem = copies.Items.OfType<BackupCopyRow>().Single(item => item.Record.Id == point.Id);
             var target = Folder("selected-restore");
             var selectionApplied = false;
-            window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(() =>
+            window.CopyRestoreDialogOpened = dialog => dialog.Dispatcher.BeginInvoke(async () =>
             {
                 var consent = (CheckBox)dialog.FindName("AllowOtherDestinations");
                 var restore = (Button)dialog.FindName("ReviewButton");
                 var choose = (Button)dialog.FindName("ChooseFilesButton");
                 dialog.PickFolderOverride = picker => { picker.FolderName = target; return true; };
                 ((Button)dialog.FindName("PickFolderButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitUntil(() => !dialog.CheckingVolume, "Restore volume check did not complete.");
                 RequireRecovery(consent.IsVisible && consent.IsChecked != true && !restore.IsEnabled && !choose.IsEnabled,
                     "Разделённую цепочку можно прочитать без согласия на дополнительные хранилища.");
                 screenshot("files-split-consent-compact", dialog);

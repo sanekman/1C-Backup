@@ -22,6 +22,7 @@ public partial class RestoreCopyWindow : Window
     private RestoreSpace? estimatedSpace, measuredSpace;
     private bool multipleStages;
     private bool checkingVolume;
+    internal bool CheckingVolume => checkingVolume;
     internal BackupCopyRow? RequestedPoint { get; private set; }
 
     internal void SetPlan(BackupCopyRow selected, IEnumerable<BackupCopyRow> choices,
@@ -74,7 +75,9 @@ public partial class RestoreCopyWindow : Window
             }
             required = contents.Where(item => !item.IsDirectory && Included(item.Path)).Sum(item => item.Length);
         }
-        static string Amount(long? size) => size is long value ? BackupDiskSpace.Format(value) : DesktopLanguage.Text("UiWizardUnknown");
+        static string Amount(long? size) => size is long value ? DesktopLanguage.Preference == "en"
+            ? value >= 1L << 30 ? $"{value / (double)(1L << 30):N2} GiB ({value:N0} bytes)" : $"{value / (double)(1L << 20):N2} MiB ({value:N0} bytes)"
+            : BackupDiskSpace.Format(value) : DesktopLanguage.Text("UiWizardUnknown");
         SpaceSummary.Text = DesktopLanguage.Text("UiWizardOutputSize") + Amount(required)
             + (ParentDirectory is null ? "" : DesktopLanguage.Text("UiWizardSpaceFree") + Amount(outputFree))
             + (temporaryBytes == 0 ? "" : string.Format(DesktopLanguage.Text("UiWizardTempSpace"), Amount(temporaryBytes), Amount(temporaryFree)));
@@ -172,9 +175,9 @@ public partial class RestoreCopyWindow : Window
         var lines = new List<string>
         {
             CopyName.Text, CopySource.Text, "", ChainStatus.Text, SpaceSummary.Text, ArchivePaths.Text, Inspection.Text,
-            UseOtherDestinations ? "Разрешено чтение из других хранилищ задания." : "",
-            "", "Папка назначения", ParentDirectory, FolderHint.Text, "",
-            AlternatePassword.IsExpanded ? "Будет использован введённый пароль." : PasswordHint.Text
+            UseOtherDestinations ? DesktopLanguage.Text("UiRecoveryCrossStorage") : "",
+            "", DesktopLanguage.Text("UiRecoveryTarget"), ParentDirectory, FolderHint.Text, "",
+            AlternatePassword.IsExpanded ? DesktopLanguage.Text("UiRecoveryTypedPassword") : PasswordHint.Text
         };
         if (FileSelection.Visibility == Visibility.Visible)
         {
@@ -224,8 +227,8 @@ public partial class RestoreCopyWindow : Window
             measuredSpace = report.Space;
             var skipped = report.SkippedPaths;
             Inspection.Text = (sender == CalculateSpace ? DesktopLanguage.Text("UiWizardVerified") : DesktopLanguage.Text("UiWizardIndexRead"))
-                + (skipped.Count == 0 ? "" : $"\nПропущено при копировании: {skipped.Count}. Возможны прежние версии.\n"
-                    + string.Join("\n", skipped.Take(100)) + (skipped.Count > 100 ? "\nПоказаны первые 100 путей." : ""));
+                + (skipped.Count == 0 ? "" : string.Format(DesktopLanguage.Text("UiRecoverySkipped"), skipped.Count)
+                    + string.Join("\n", skipped.Take(100)) + (skipped.Count > 100 ? DesktopLanguage.Text("UiRecoveryFirstPaths") : ""));
             Inspection.Visibility = Visibility.Visible;
             if (sender == CalculateSpace) { RefreshSelection(); return; }
             var dialog = new RestoreSelectionWindow(items, SelectedPaths) { Owner = this };
@@ -239,7 +242,7 @@ public partial class RestoreCopyWindow : Window
             Inspection.Visibility = Visibility.Collapsed;
             Inspection.Text = "";
             if (!cancellation.IsCancellationRequested)
-                SelectionStatus.Text = SelectionLabel() + "\nНе удалось прочитать содержимое: " + error.Message;
+                SelectionStatus.Text = SelectionLabel() + DesktopLanguage.Text("UiRecoveryReadFailure") + error.Message;
         }
         finally
         {
@@ -271,7 +274,7 @@ public partial class RestoreCopyWindow : Window
     }
 
     private string SelectionLabel() => SelectedPaths is { } paths
-        ? $"Выбрано файлов и папок: {paths.Count}." : "Будет восстановлена вся копия.";
+        ? string.Format(DesktopLanguage.Text("UiRecoverySelectedItems"), paths.Count) : DesktopLanguage.Text("UiRecoveryEntire");
 
     private void RefreshSelection()
     {
