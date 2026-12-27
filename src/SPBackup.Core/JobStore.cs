@@ -53,7 +53,9 @@ public sealed class JobStore(string path, bool useLocalTime = false, BackupEngin
     }
     private static async Task<IReadOnlyList<BackupJob>?> ReadProtectedAsync(string file, CancellationToken token, bool snapshot = false)
     {
-        await using var stream = await AtomicProfileFile.OpenReadAsync(file, token);
+        // The pending marker exists only during publication or recovery. Its absence
+        // is ordinary. We check it again after reading both durable job files.
+        await using var stream = await AtomicProfileFile.OpenReadAsync(file, token, retryMissing: !snapshot);
         if (stream is null) return null;
         var value = await JsonSerializer.DeserializeAsync<ProtectedDocument>(stream, ProtectedOptions, token)
             ?? throw new InvalidDataException("Файл защищённых заданий содержит null.");

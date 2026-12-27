@@ -6,6 +6,11 @@ from tools.ci_checks import plan
 
 
 class ChecksTests(unittest.TestCase):
+    def test_smb_restore_fixture_needs_no_installer(self):
+        selected = plan(["tests/distribution/verify_smb_restore.ps1"])
+        self.assertIn("storage", selected)
+        self.assertNotIn("installer", selected)
+
     def test_managed_service_fixture(self):
         self.assertEqual({"service": "true"}, plan(["tests/WindowsAgentServiceSmoke/ManagedDatabases.cs"]))
 

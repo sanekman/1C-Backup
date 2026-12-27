@@ -41,6 +41,8 @@ def checks_for(path):
         return {"gateway", "full"}
     if path.startswith("tests/shared/") or path == "tools/windows_signing.py":
         return {"full", "server", "installer"}
+    if path == "tests/distribution/verify_smb_restore.ps1":
+        return {"storage"}
     # These published-installer probes run independently of the build.
     if path in {"tests/distribution/retention_upgrade.ps1", "tests/distribution/recent_agent_versions.py"}:
         return set()

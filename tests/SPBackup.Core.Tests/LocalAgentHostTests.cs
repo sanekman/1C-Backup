@@ -501,10 +501,15 @@ public sealed class LocalAgentHostTests : IDisposable
     }
     private sealed class DeniedThenBlockingExecutor(Guid deniedId) : IBackupExecutor
     {
+        public TaskCompletionSource Denied { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource NextStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public async Task<string> CreateAsync(BackupJob job, string work, CancellationToken token)
         {
-            if (job.Id == deniedId) throw new UnauthorizedAccessException("fixture access denied");
+            if (job.Id == deniedId)
+            {
+                Denied.TrySetResult();
+                throw new UnauthorizedAccessException("fixture access denied");
+            }
             NextStarted.TrySetResult();
             await Task.Delay(Timeout.Infinite, token);
             throw new InvalidOperationException("Unreachable");
@@ -532,6 +537,8 @@ public sealed class LocalAgentHostTests : IDisposable
             pollInterval: TimeSpan.FromMilliseconds(50), cancellationToken: shutdown.Token);
         try
         {
+            // Measure continuation after the denial separately from agent initialization.
+            await executor.Denied.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await executor.NextStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var state = await WaitForState(new LocalAgentControlStore(directory), s => s.Warning?.Contains("fixture access denied") == true);
             Assert.Equal(LocalAgentPhase.Running, state.Phase);

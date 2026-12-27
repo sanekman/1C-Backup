@@ -3,7 +3,7 @@ namespace SPBackup.Core;
 /// <summary>Publishes a complete profile snapshot; the caller owns writer synchronization.</summary>
 internal static class AtomicProfileFile
 {
-    public static async Task<FileStream?> OpenReadAsync(string path, CancellationToken token)
+    public static async Task<FileStream?> OpenReadAsync(string path, CancellationToken token, bool retryMissing = true)
     {
         // File.Exists also returns false for transient access failures. Opening
         // directly avoids reporting a published configuration/history as empty.
@@ -14,7 +14,7 @@ internal static class AtomicProfileFile
             token.ThrowIfCancellationRequested();
             try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
             catch (Exception error) when (OperatingSystem.IsWindows() && attempt < 5
-                && (error is FileNotFoundException or UnauthorizedAccessException
+                && (retryMissing && error is FileNotFoundException || error is UnauthorizedAccessException
                     || error is IOException && (error.HResult & 0xffff) is 32 or 33))
             { await Task.Delay(Math.Min(10 << attempt, 100), token); }
             catch (FileNotFoundException) { return null; }
