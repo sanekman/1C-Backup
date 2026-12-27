@@ -1,4 +1,6 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
@@ -6,6 +8,31 @@ namespace SPBackup.Desktop;
 
 internal static partial class DesktopSmoke
 {
+    private static async Task VerifyEditLockThemeAsync(MainWindow window, string output, string theme)
+    {
+        void Click(string name)
+        {
+            window.UpdateLayout();
+            if (window.FindName(name) is not Button { IsEnabled: true, IsVisible: true } button)
+                throw new InvalidOperationException($"Button unavailable: {name}");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+        }
+
+        Click("AgentNavigation");
+        Click("GeneralSettingsButton");
+        window.ThemePicker.SelectedValue = theme;
+        if (DesktopTheme.Preference.ToString() != theme)
+            throw new InvalidOperationException($"Theme unavailable: {theme}");
+        await VerifyEditLockAsync(window, Click, (name, target) =>
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(CaptureWindow(target ?? window)));
+            using var file = File.Create(Path.Combine(output, $"{theme.ToLowerInvariant()}-{name}.png"));
+            encoder.Save(file);
+        });
+    }
+
     private static async Task VerifyEditLockAsync(MainWindow window, Action<string> click,
         Action<string, FrameworkElement?> screenshot)
     {

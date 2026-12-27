@@ -6,24 +6,38 @@ permissions:
 jobs:
   dpi:
     runs-on: windows-2022
-    timeout-minutes: 15
+    name: Edit lock / ${{ matrix.theme }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        theme: [Light, Dark]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.402
       - run: dotnet build src/SPBackup.Desktop -m:1 -nr:false
-      - name: Verify WPF window DPI and run desktop smoke
+      - name: Verify edit lock and report the result
         shell: pwsh
+        env:
+          SPBACKUP_TEST_EDIT_LOCK: ${{ matrix.theme }}
         run: |
           New-Item -ItemType Directory -Force artifacts/ui | Out-Null
           $process = Start-Process dotnet -ArgumentList @('src/SPBackup.Desktop/bin/Debug/net10.0-windows/SPBackup.Desktop.dll', '--smoke-ui', 'artifacts/ui') -PassThru
-          if (!$process.WaitForExit(240000)) { $process.Kill(); throw 'WPF test timed out.' }
-          if ($process.ExitCode -ne 0) { Get-Content artifacts/ui/smoke-result.json; throw 'WPF test failed.' }
+          if (!$process.WaitForExit(90000)) { $process.Kill(); throw "Edit lock timed out ($env:SPBACKUP_TEST_EDIT_LOCK)." }
+          $result = Get-Content artifacts/ui/smoke-result.json -Raw | ConvertFrom-Json
+          $result.details | Add-Content $env:GITHUB_STEP_SUMMARY
+          $result.details | Write-Output
+          if (!$result.success) {
+            $message = ($result.details -split "
+")[0].Trim()
+            Write-Output "::error::${env:SPBACKUP_TEST_EDIT_LOCK}: $message"
+            throw "Edit lock failed."
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-edit-lock
+          name: windows-edit-lock-${{ matrix.theme }}
           path: |
             artifacts/ui/
-

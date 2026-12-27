@@ -48,6 +48,12 @@ internal static partial class DesktopSmoke
         {
             await WaitUntil(() => Application.Current.MainWindow is MainWindow { SmokeReady: true }, "Окно не завершило загрузку.");
             var window = (MainWindow)Application.Current.MainWindow;
+            if (Environment.GetEnvironmentVariable("SPBACKUP_TEST_EDIT_LOCK") is string theme && (theme is "Dark" or "Light"))
+            {
+                await VerifyEditLockThemeAsync(window, output, theme);
+                Finish(output, true, $"{theme}: lock, blocked click, wrong password, unlock and relock passed. Windows animations enabled: {SystemParameters.ClientAreaAnimation}.");
+                return;
+            }
             if (Environment.GetEnvironmentVariable("SPBACKUP_TEST_NOTIFICATIONS") == "1")
             {
                 await VerifyNotificationWindowAsync(window, output);
