@@ -30,8 +30,7 @@ jobs:
           $result.details | Add-Content $env:GITHUB_STEP_SUMMARY
           $result.details | Write-Output
           if (!$result.success) {
-            $message = ($result.details -split "
-")[0].Trim()
+            $message = ($result.details -split [Environment]::NewLine)[0].Trim()
             Write-Output "::error::${env:SPBACKUP_TEST_EDIT_LOCK}: $message"
             throw "Edit lock failed."
           }
