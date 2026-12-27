@@ -492,7 +492,7 @@ public partial class MainWindow : Window
         UpdateOneCControls();
         Storage.SelectedValue = job.StorageKind;
         FtpHost.Text = job.Ftp?.Host ?? ""; FtpPort.Text = (job.Ftp?.Port ?? 21).ToString();
-        FtpTls.IsChecked = job.Ftp?.UseTls ?? true;
+        (job.Ftp?.UseTls == false ? PlainFtp : FtpTls).IsChecked = true;
         ftpAccess = job.Ftp; ftpAccessEdited = false; UpdateFtpAccessStatus();
         networkShareSettings = job.NetworkShare;
         networkAccessEdited = false;

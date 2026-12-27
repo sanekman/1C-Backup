@@ -128,7 +128,9 @@
     <system:String x:Key="UiEnableAnArchivePasswordInTheMain">В основном задании нужно включить пароль архива. Папка копий задаётся в контейнере.</system:String>
     <system:String x:Key="UiFtpServerOmitFtp">FTP-сервер (без ftp://)</system:String>
     <system:String x:Key="UiPort">Порт</system:String>
-    <system:String x:Key="UiSecureFtpsConnection">Защищённое соединение FTPS</system:String>
+    <system:String x:Key="UiSecureFtpsConnection">FTPS с проверкой сертификата</system:String>
+    <system:String x:Key="UiPlainFtp">FTP без сертификата</system:String>
+    <system:String x:Key="UiPlainFtpWarning">FTP передаёт логин, пароль и данные без шифрования. Используйте только в доверенной сети.</system:String>
     <system:String x:Key="UiSetFtpCredentials">Задать доступ FTP…</system:String>
     <system:String x:Key="UiAddStorage">Добавить хранилище</system:String>
     <system:String x:Key="UiNotificationsLabel">Оповещения</system:String>

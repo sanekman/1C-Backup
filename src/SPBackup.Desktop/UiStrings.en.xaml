@@ -128,7 +128,9 @@
     <system:String x:Key="UiEnableAnArchivePasswordInTheMain">Enable an archive password in the main job. Set the backup folder in the container.</system:String>
     <system:String x:Key="UiFtpServerOmitFtp">FTP server (omit ftp://)</system:String>
     <system:String x:Key="UiPort">Port</system:String>
-    <system:String x:Key="UiSecureFtpsConnection">Secure FTPS connection</system:String>
+    <system:String x:Key="UiSecureFtpsConnection">FTPS with certificate verification</system:String>
+    <system:String x:Key="UiPlainFtp">FTP without a certificate</system:String>
+    <system:String x:Key="UiPlainFtpWarning">FTP sends credentials and data without encryption. Use it only on a trusted network.</system:String>
     <system:String x:Key="UiSetFtpCredentials">Set FTP credentials…</system:String>
     <system:String x:Key="UiAddStorage">Add storage</system:String>
     <system:String x:Key="UiNotificationsLabel">Notifications</system:String>

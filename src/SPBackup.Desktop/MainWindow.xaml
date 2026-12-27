@@ -634,7 +634,19 @@
    <StackPanel x:Name="FtpPanel" Visibility="Collapsed">
     <TextBlock Text="{DynamicResource UiFtpServerOmitFtp}" /><TextBox x:Name="FtpHost" TextChanged="FtpAddress_Changed" Margin="0,4,0,10" />
     <TextBlock Text="{DynamicResource UiPort}" /><TextBox x:Name="FtpPort" Text="21" TextChanged="FtpAddress_Changed" Margin="0,4,0,10" />
-    <CheckBox x:Name="FtpTls" Content="{DynamicResource UiSecureFtpsConnection}" IsChecked="True" Checked="FtpAddress_Changed" Unchecked="FtpAddress_Changed" Margin="0,0,0,10" />
+    <RadioButton x:Name="FtpTls" GroupName="FtpMode" Content="{DynamicResource UiSecureFtpsConnection}" IsChecked="True"
+                 Foreground="{DynamicResource TextBrush}" Checked="FtpAddress_Changed" Unchecked="FtpAddress_Changed" Margin="0,0,0,6" />
+    <RadioButton x:Name="PlainFtp" GroupName="FtpMode" Content="{DynamicResource UiPlainFtp}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+    <TextBlock Text="{DynamicResource UiPlainFtpWarning}" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{DynamicResource WarningBrush}">
+     <TextBlock.Style>
+      <Style TargetType="TextBlock">
+       <Setter Property="Visibility" Value="Collapsed"/>
+       <Style.Triggers>
+        <DataTrigger Binding="{Binding IsChecked, ElementName=PlainFtp}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+       </Style.Triggers>
+      </Style>
+     </TextBlock.Style>
+    </TextBlock>
     <Button x:Name="FtpCredentialsButton" Content="{DynamicResource UiSetFtpCredentials}" HorizontalAlignment="Left" Padding="12,6" Click="FtpCredentials_Click" IsEnabled="False" Margin="0,0,0,6" ToolTipService.ShowOnDisabled="True" />
     <TextBlock x:Name="FtpAccessStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
    </StackPanel>

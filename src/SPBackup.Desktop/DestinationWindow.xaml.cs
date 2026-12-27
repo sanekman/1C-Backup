@@ -39,7 +39,7 @@ public partial class DestinationWindow : Window
         KeepLast.Text = initial?.KeepLast?.ToString() ?? "";
         FtpHost.Text = initial?.Ftp?.Host ?? "";
         FtpPort.Text = (initial?.Ftp?.Port ?? 21).ToString();
-        FtpTls.IsChecked = initial?.Ftp?.UseTls ?? true;
+        (initial?.Ftp?.UseTls == false ? PlainFtp : FtpTls).IsChecked = true;
         Storage.SelectedValue = initial?.StorageKind ?? StorageKind.LocalDirectory;
         NetworkUseCredentials.IsChecked = initial?.NetworkShare is not null; UpdateNetworkStatus();
         UpdateFtpAccessStatus();
