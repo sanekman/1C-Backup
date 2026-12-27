@@ -50,8 +50,8 @@ internal static partial class DesktopSmoke
             var window = (MainWindow)Application.Current.MainWindow;
             if (Environment.GetEnvironmentVariable("SPBACKUP_TEST_EDIT_LOCK") is string theme && (theme is "Dark" or "Light"))
             {
-                await VerifyEditLockThemeAsync(window, output, theme);
-                Finish(output, true, $"{theme}: lock, blocked click, wrong password, unlock and relock passed. Windows animations enabled: {SystemParameters.ClientAreaAnimation}.");
+                await VerifyEditLockThemeAsync(window, output, editLockTheme);
+                Finish(output, true, $"{editLockTheme}: lock, blocked click, wrong password, unlock and relock passed. Windows animations enabled: {SystemParameters.ClientAreaAnimation}.");
                 return;
             }
             if (Environment.GetEnvironmentVariable("SPBACKUP_TEST_NOTIFICATIONS") == "1")
