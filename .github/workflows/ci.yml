@@ -574,7 +574,7 @@ jobs:
           path: artifacts/installed-ui/
           retention-days: 14
       - name: Attach verified installer to a draft release
-        if: inputs.scope == 'packaging' && github.ref == 'refs/heads/checks/windows-lock-borderless-installer'
+        if: github.ref == 'refs/heads/checks/windows-lock-borderless-installer'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
