@@ -18,8 +18,8 @@ class BetaPolicyTests(unittest.TestCase):
         publish, = [s for s in steps if "python tools/publish_windows_update.py" in s]
         self.assertEqual("if: " + public, publish.splitlines()[0])
         upgrade, = [s for s in steps if "name: Check closed beta upgrade" in s]
-        self.assertIn("if: " + closed, upgrade)
-        self.assertIn("$env:EXPECTED_VERSION = $env:GITHUB_REF_NAME.Substring(1)", upgrade)
+        self.assertIn(f"if: inputs.closed_beta_candidate || ({closed})", upgrade)
+        self.assertIn("$env:EXPECTED_VERSION = (Get-Content artifacts/distribution-version.txt).Trim()", upgrade)
         self.assertIn("else { '0.2.0-beta.1' }", upgrade)
         script = Path("tests/distribution/retention_upgrade.ps1").read_text(encoding="utf-8")
         self.assertLess(script.index('Get-FileHash -LiteralPath $installer'), script.index('Start-Process -FilePath $installer'))

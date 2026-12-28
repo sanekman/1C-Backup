@@ -26,6 +26,10 @@ on:
         type: choice
         default: full
         options: [full, management, recovery, performance, packaging, published-installer, installed-schedule, installed-outage, installed-access, installed-recovery, installed-unc, installed-sql, recent-upgrade, dpi-check, notifications]
+      closed_beta_candidate:
+        description: 'Build beta.2 on Windows and check upgrade from alpha.52 without creating a release'
+        type: boolean
+        default: false
       published_version:
         description: 'For published-installer: current agent version without v'
         required: false
@@ -489,6 +493,8 @@ jobs:
     permissions:
       contents: write
       actions: read
+    env:
+      Version: ${{ inputs.closed_beta_candidate && '0.2.0-beta.2' || '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Validate reused source and UI verification
@@ -537,7 +543,7 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $PWD ('artifacts/SP-Backup-' + (Get-Content artifacts/distribution-version.txt).Trim() + '-windows-x64.zip')))
           try {
-            $expectedVersion = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { '0.1.0-dev' }
+            $expectedVersion = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } elseif ($env:Version) { $env:Version } else { '0.1.0-dev' }
             foreach ($project in @('SPBackup.Desktop', 'SPBackup.Agent', 'SPBackup.Core')) {
               $entry = $zip.GetEntry("SP-Backup/$project.dll")
               $path = Join-Path $PWD "artifacts/$project.version-check.dll"
@@ -549,20 +555,20 @@ jobs:
           } finally { $zip.Dispose() }
       - run: python tools/build_windows_installer.py
       - name: Verify a clean profile before testing the closed beta installer
-        if: github.ref_type == 'tag' && contains(github.ref_name, '-beta.')
+        if: inputs.closed_beta_candidate || (github.ref_type == 'tag' && contains(github.ref_name, '-beta.'))
         shell: pwsh
         run: |
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'OneCBackup')) { throw 'Expected an unused test profile.' }
       - run: python tests/distribution/installer_smoke.py
       - name: Check closed beta upgrade
-        if: github.ref_type == 'tag' && contains(github.ref_name, '-beta.')
+        if: inputs.closed_beta_candidate || (github.ref_type == 'tag' && contains(github.ref_name, '-beta.'))
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           SPBACKUP_CANDIDATE_DIR: artifacts
         run: |
-          $env:EXPECTED_VERSION = $env:GITHUB_REF_NAME.Substring(1)
-          $env:PREVIOUS_VERSION = if ($env:EXPECTED_VERSION -eq '0.2.0-beta.1') { '0.2.0-alpha.52' } else { '0.2.0-beta.1' }
+          $env:EXPECTED_VERSION = (Get-Content artifacts/distribution-version.txt).Trim()
+          $env:PREVIOUS_VERSION = if ($env:Version -eq '0.2.0-beta.2' -or $env:EXPECTED_VERSION -eq '0.2.0-beta.1') { '0.2.0-alpha.52' } else { '0.2.0-beta.1' }
           $profile = Join-Path $env:LOCALAPPDATA 'OneCBackup'
           if (Test-Path $profile) {
             Move-Item -LiteralPath $profile -Destination (Join-Path $env:RUNNER_TEMP 'installer-smoke-profile')
@@ -579,6 +585,7 @@ jobs:
             artifacts/SP-Backup-*-windows-x64-setup.exe
             artifacts/SP-Backup-*-windows-x64-setup.exe.sha256
             artifacts/installer-result.json
+            artifacts/retention-upgrade/result.json
             artifacts/update-manifest.json
           retention-days: 14
       - if: always()

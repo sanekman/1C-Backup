@@ -52,7 +52,7 @@ try {
     New-Item -ItemType Directory -Force $profile | Out-Null
     $jobPath = Join-Path $profile 'jobs.json'
     @(@{Id=$jobId; Name='ServerPro fixture'; Kind='OneCFile'; Source=$source; OneCMethod='FileArchive'; Enabled=$true;
-        ScheduleKind='Manual'; DestinationDirectory=$local; KeepLast=2;
+        ScheduleKind='Daily'; DailyAt='04:35:00'; DestinationDirectory=$local; KeepLast=2;
         AdditionalDestinations=@(@{StorageKind='NetworkShare'; DestinationDirectory=$unc; KeepLast=2})}) |
         ConvertTo-Json -Depth 8 -AsArray | Set-Content -LiteralPath $jobPath
     $null = New-TestBackup 'first legacy backup'
@@ -103,7 +103,7 @@ try {
     }
     Assert-Condition ((Get-Content -LiteralPath $marker) -eq 'must survive retention') 'An unregistered file changed.'
     @{ success=$true; baseline=$env:PREVIOUS_VERSION; installed=$env:EXPECTED_VERSION; removed=2; retainedLegacy=2;
-        destinations=@('local','SMB'); verifiedRestores=2; historyPreserved=$true; warnings=0 } |
+        destinations=@('local','SMB'); verifiedRestores=2; historyPreserved=$true; schedulePreserved=$true; warnings=0 } |
         ConvertTo-Json | Set-Content (Join-Path $out 'result.json')
 }
 catch {
