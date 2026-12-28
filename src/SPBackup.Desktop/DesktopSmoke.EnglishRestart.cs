@@ -54,7 +54,9 @@ internal static partial class DesktopSmoke
 
                 async Task CheckStorageAsync(string expected)
                 {
-                    Click("CheckStorageButton");
+                    var command = Control<MenuItem>("CheckStorageButton");
+                    if (!command.IsEnabled) throw new InvalidOperationException("Storage check is unavailable.");
+                    command.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                     var result = Control<Expander>("StorageCheckResults");
                     await WaitUntil(() => window.SmokeReady &&
                         result.Header.ToString()!.StartsWith(expected, StringComparison.Ordinal),
