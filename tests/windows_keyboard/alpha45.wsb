@@ -1,0 +1,14 @@
+<Configuration>
+  <Networking>Disable</Networking>
+  <ClipboardRedirection>Disable</ClipboardRedirection>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\Program Files\1C-Backup</HostFolder>
+      <SandboxFolder>C:\SPBackup</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell.exe -NoProfile -Command "if ((Get-Content -Raw C:\SPBackup\VERSION.txt).Trim() -eq '0.2.0-alpha.45') { Start-Process C:\SPBackup\SPBackup.Desktop.exe -WorkingDirectory C:\SPBackup } else { throw 'Expected SP Backup alpha.45' }"</Command>
+  </LogonCommand>
+</Configuration>

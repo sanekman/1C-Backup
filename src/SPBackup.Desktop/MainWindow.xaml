@@ -1,0 +1,1279 @@
+<Window x:Class="SPBackup.Desktop.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:core="clr-namespace:SPBackup.Core;assembly=SPBackup.Core"
+ xmlns:local="clr-namespace:SPBackup.Desktop"
+ SizeChanged="AutomationWindow_SizeChanged" PreviewKeyDown="Window_PreviewKeyDown" Title="SP Backup" Width="1100" Height="620" MinWidth="900" MinHeight="520"
+ Icon="Assets/sp-backup.ico" WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}">
+ <Window.Resources>
+  <local:EditPermission x:Key="EditPermission" />
+  <Style x:Key="JobMenuCommand" TargetType="MenuItem">
+   <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+   <Setter Property="Background" Value="Transparent" />
+   <Setter Property="BorderBrush" Value="Transparent" />
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="MenuItem">
+      <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="10,6">
+       <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+      </Border>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+   <Style.Triggers>
+    <Trigger Property="IsHighlighted" Value="True">
+     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+     <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+    </Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource LinkBrush}" /></Trigger>
+    <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="JobDropdown" TargetType="MenuItem">
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="MenuItem">
+      <Grid>
+       <Border x:Name="HeaderSurface" Padding="{TemplateBinding Padding}" Background="Transparent"
+               BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
+        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+       </Border>
+       <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+              IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}" AllowsTransparency="True" Focusable="False">
+        <Border x:Name="DropdownSurface" PreviewMouseDown="ProtectedControl_MouseDown" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="3" Padding="3" MinWidth="{TemplateBinding ActualWidth}">
+         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+         </ScrollViewer>
+        </Border>
+       </Popup>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsHighlighted" Value="True">
+        <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource HoverBrush}" />
+       </Trigger>
+       <Trigger Property="IsSubmenuOpen" Value="True">
+        <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource SelectionBrush}" />
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="HeaderSurface" Property="BorderBrush" Value="{DynamicResource LinkBrush}" />
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+   <Style.Resources>
+    <Style TargetType="Separator">
+     <Setter Property="Template">
+      <Setter.Value>
+       <ControlTemplate TargetType="Separator">
+        <Border Height="1" Background="{DynamicResource LineBrush}" Margin="4,3" />
+       </ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Style>
+   </Style.Resources>
+  </Style>
+  <local:LocalTimeConverter x:Key="LocalTimeConverter" />
+  <local:JobRunOverviewConverter x:Key="JobRunOverviewConverter" />
+  <local:JobNextRunConverter x:Key="JobNextRunConverter" />
+  <local:RunDeliveryConverter x:Key="RunDeliveryConverter" />
+  <local:RunResultToneConverter x:Key="RunResultToneConverter" />
+  <DataTemplate x:Key="DatabaseKindLabel">
+   <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+    <TextBlock.Style><Style TargetType="TextBlock">
+     <Setter Property="Text" Value="{Binding}" />
+     <Style.Triggers>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.OneCFile}"><Setter Property="Text" Value="{DynamicResource UiWizardOneC}" /></DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.SqlServer}"><Setter Property="Text" Value="MS SQL" /></DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.PostgreSql}"><Setter Property="Text" Value="PostgreSQL" /></DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.FilesAndFolders}"><Setter Property="Text" Value="{DynamicResource UiWizardFiles}" /></DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.WebDav}"><Setter Property="Text" Value="{DynamicResource UiWizardWebDav}" /></DataTrigger>
+     </Style.Triggers>
+    </Style></TextBlock.Style>
+   </TextBlock>
+  </DataTemplate>
+  <Style x:Key="ConnectionStatusText" TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap" />
+   <Style.Triggers>
+    <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+     <Setter Property="Visibility" Value="Collapsed" />
+    </DataTrigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="NavigationButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent" />
+   <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+   <Setter Property="BorderBrush" Value="Transparent" />
+   <Setter Property="Margin" Value="0,0,2,0" />
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Item" CornerRadius="2" Background="{TemplateBinding Background}"
+              BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="9,7">
+       <DockPanel>
+        <Path Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"
+              Data="{Binding CommandParameter, RelativeSource={RelativeSource TemplatedParent}}" Stroke="{TemplateBinding Foreground}"
+              StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        <TextBlock x:Name="Label" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" TextWrapping="Wrap" />
+       </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+       <Trigger Property="Tag" Value="Active">
+        <Setter TargetName="Item" Property="Background" Value="{DynamicResource SelectionBrush}" />
+        <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+        <Setter Property="AutomationProperties.ItemStatus" Value="{DynamicResource UiSelectedState}" />
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource LinkBrush}" /></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource SelectionBrush}" /></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Item" Property="Opacity" Value="0.6" /></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="OverviewTable" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+   <Setter Property="EnableRowVirtualization" Value="True" />
+   <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+   <Setter Property="RowHeight" Value="30" />
+   <Setter Property="ColumnHeaderHeight" Value="30" />
+  </Style>
+  <Style x:Key="ConsoleTab" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Margin" Value="0,0,4,0" />
+   <Setter Property="Background" Value="Transparent" />
+   <Setter Property="BorderBrush" Value="Transparent" />
+   <Setter Property="Padding" Value="8,4" />
+   <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Trigger>
+    <Trigger Property="Tag" Value="Active">
+     <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+     <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+     <Setter Property="AutomationProperties.ItemStatus" Value="{DynamicResource UiSelectedState}" />
+    </Trigger>
+   </Style.Triggers>
+  </Style>
+ </Window.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,3">
+   <DockPanel>
+    <Button x:Name="EditLockButton" DockPanel.Dock="Right" Width="34" Height="30" Padding="2" HorizontalContentAlignment="Center"
+            Margin="4,0,0,0" FocusVisualStyle="{x:Null}" Click="EditLock_Click" AutomationProperties.AutomationId="EditLock">
+     <Button.Template>
+      <ControlTemplate TargetType="Button">
+       <Border x:Name="LockSurface" Background="Transparent" CornerRadius="3" Padding="{TemplateBinding Padding}">
+        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+         <Setter TargetName="LockSurface" Property="Background" Value="{DynamicResource HoverBrush}" />
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+         <Setter TargetName="LockSurface" Property="Background" Value="{DynamicResource SelectionBrush}" />
+        </Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate>
+     </Button.Template>
+     <Grid x:Name="EditLockIcon" Width="20" Height="20" RenderTransformOrigin="0.5,0.5">
+      <Grid.RenderTransform>
+       <TransformGroup>
+        <ScaleTransform x:Name="EditLockScale" />
+        <RotateTransform x:Name="EditLockTilt" />
+       </TransformGroup>
+      </Grid.RenderTransform>
+      <Path x:Name="EditLockShackle" Data="M6,10 V7 A4,4 0 0 1 14,7 V10"
+            StrokeThickness="1.8" StrokeEndLineCap="Round">
+       <Path.RenderTransform><RotateTransform x:Name="EditShackleRotation" CenterX="6" CenterY="10" /></Path.RenderTransform>
+      </Path>
+      <Path x:Name="EditLockBody" Data="M4,10 H16 V18 H4 Z M10,13 V15" StrokeThickness="1.8"
+            StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+     </Grid>
+    </Button>
+    <TextBlock x:Name="AppVersion" DockPanel.Dock="Right" VerticalAlignment="Center" MaxWidth="112" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" Margin="4,0"/>
+    <WrapPanel>
+     <Button x:Name="JobsNavigation" Content="{DynamicResource UiJobs}" Tag="Active" Style="{StaticResource NavigationButton}" Click="JobsNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,3 L3,5 6,1 M8,3 H15 M1,10 L3,12 6,8 M8,10 H15" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="CopiesNavigation" Content="{DynamicResource UiCopies}" Style="{StaticResource NavigationButton}" Click="CopiesNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,4 L8,1 15,4 8,7 Z M1,8 L8,11 15,8 M1,12 L8,15 15,12" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="HistoryNavigation" Content="{DynamicResource UiHistory}" Style="{StaticResource NavigationButton}" Click="HistoryNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,2 V6 H5 M1,6 A7,7 0 1 1 2,12 M8,4 V8 L11,10" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="ExternalMonitoringButton" Content="{DynamicResource UiSqlMonitoring}" Style="{StaticResource NavigationButton}" Click="ExternalMonitoring_Click" IsEnabled="False" ToolTip="{DynamicResource UiConfigureSourcesAndCheckExternalSqlBackups}">
+      <Button.CommandParameter><PathGeometry Figures="M1,4 C1,0 15,0 15,4 C15,8 1,8 1,4 V12 C1,16 15,16 15,12 V4 M1,8 C1,12 15,12 15,8" /></Button.CommandParameter>
+     </Button>
+     <Button x:Name="AgentNavigation" Content="{DynamicResource UiSettings}" Style="{StaticResource NavigationButton}" Click="AgentNavigation_Click">
+      <Button.CommandParameter><PathGeometry Figures="M1,4 H4 M8,4 H15 M1,12 H8 M12,12 H15 M4,4 A2,2 0 1 0 8,4 A2,2 0 1 0 4,4 M8,12 A2,2 0 1 0 12,12 A2,2 0 1 0 8,12" /></Button.CommandParameter>
+     </Button>
+    </WrapPanel>
+   </DockPanel>
+  </Border>
+  <Grid Margin="6,4">
+   <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+   <StackPanel Visibility="Collapsed">
+    <TextBlock x:Name="PageTitle" Text="{DynamicResource UiJobs}" FontSize="24" FontWeight="SemiBold" />
+    <TextBlock x:Name="PageDescription" Text="{DynamicResource UiJobsDescription}" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+   </StackPanel>
+   <Border Grid.Row="1" Style="{StaticResource Card}" Padding="9,4" Margin="0,0,0,4">
+    <DockPanel>
+     <StackPanel x:Name="AutomationActions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+      <Button x:Name="StartBackgroundButton" Content="{DynamicResource UiEnableAutomatic}" Foreground="{DynamicResource LinkBrush}" Command="{StaticResource EditPermission}" Click="StartBackground_Click" IsEnabled="False" ToolTip="{DynamicResource UiRunSavedJobsOnScheduleEvenAfter}" />
+      <Button x:Name="StopBackgroundButton" Content="{DynamicResource UiStopAutomaticBackups}" Command="{StaticResource EditPermission}" Click="StopBackground_Click" IsEnabled="False" Visibility="Collapsed" />
+     </StackPanel>
+     <StackPanel><TextBlock x:Name="AutomationHeading" Text="{DynamicResource UiAutomaticBackup}" FontWeight="SemiBold" /><TextBlock x:Name="BackgroundStatus" AutomationProperties.LiveSetting="Polite" Text="{DynamicResource UiCheckingStatus}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+      <TextBlock x:Name="NextAutomaticRun" Text="" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" />
+     </StackPanel>
+    </DockPanel>
+   </Border>
+   <Grid x:Name="JobsView" Grid.Row="2" SizeChanged="JobsView_SizeChanged">
+    <Border x:Name="JobListCard" Style="{StaticResource Card}">
+     <DockPanel>
+      <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,5">
+       <StackPanel Orientation="Horizontal">
+         <Button x:Name="JobScheduleButton" VerticalAlignment="Center" Visibility="Collapsed" Command="{StaticResource EditPermission}" Click="ToggleJobSchedule_Click" IsEnabled="False" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
+         <Button x:Name="NewJobButton" VerticalAlignment="Center" Content="{DynamicResource UiNewJob}" Foreground="{DynamicResource LinkBrush}" Command="{StaticResource EditPermission}" Click="New_Click" IsEnabled="False" />
+         <Button x:Name="NewTaskOptionsButton" VerticalAlignment="Center" Content="▾" Command="{StaticResource EditPermission}" Click="NewTaskOptions_Click" IsEnabled="False" Margin="2,0,0,0" Padding="8,6" ToolTip="{DynamicResource UiCreateAJobOrLoadSettingsFrom}" AutomationProperties.Name="{DynamicResource UiJobCreationAndImportOptions}">
+          <Button.ContextMenu><ContextMenu Placement="Bottom" ItemContainerStyle="{StaticResource JobMenuCommand}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+           <ContextMenu.Template>
+            <ControlTemplate TargetType="ContextMenu">
+             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="3" CornerRadius="3">
+              <ItemsPresenter />
+             </Border>
+            </ControlTemplate>
+           </ContextMenu.Template>
+           <MenuItem x:Name="NewBackupTaskMenuItem" Header="{DynamicResource UiBackup}" Command="{StaticResource EditPermission}" Click="New_Click" />
+           <MenuItem x:Name="NewObservationTaskButton" Header="{DynamicResource UiSqlMonitoringLabel}" Command="{StaticResource EditPermission}" Click="NewObservationTask_Click" IsEnabled="False" />
+           <MenuItem x:Name="ImportJobSettingsMenuItem" Header="{DynamicResource UiLoadSettingsFromFile}" Command="{StaticResource EditPermission}" Click="ImportJobSettings_Click" IsEnabled="False" />
+          </ContextMenu></Button.ContextMenu>
+         </Button>
+       </StackPanel>
+      </Border>
+      <WrapPanel DockPanel.Dock="Top" x:Name="JobActions" SizeChanged="JobActions_SizeChanged" Margin="6,4,0,0">
+        <Button x:Name="RunButton" Margin="0,0,8,6" Content="{DynamicResource UiBackUpNow}" Style="{StaticResource PrimaryButton}" IsEnabled="False" Command="{StaticResource EditPermission}" Click="Run_Click" />
+        <Button x:Name="ManagedAccessButton" Content="{DynamicResource UiConfigureAccess}" Command="{StaticResource EditPermission}" Click="ManagedAccess_Click" Visibility="Collapsed" IsEnabled="False" Margin="0,0,8,6" ToolTipService.ShowOnDisabled="True" />
+        <Button x:Name="EditJobButton" Content="{DynamicResource UiEdit}" Command="{StaticResource EditPermission}" Click="EditJob_Click" IsEnabled="False" Margin="0,0,8,6" />
+        <Button x:Name="CancelRunButton" Content="{DynamicResource UiStopCurrentJob}" Margin="0,0,8,6" IsEnabled="False" Command="{StaticResource EditPermission}" Click="CancelRun_Click" />
+        <Button x:Name="ShowLatestCopyButton" Content="{DynamicResource UiOpenBackup}" Margin="0,0,8,6" IsEnabled="False" Click="ShowLatestCopy_Click" ToolTip="{DynamicResource UiOpenTheLatestBackupForTheSelected}" />
+        <Button x:Name="ShowLatestRunButton" Content="{DynamicResource UiDetailsLabel}" Margin="0,0,8,6" IsEnabled="False" Click="ShowLatestRun_Click" ToolTip="{DynamicResource UiOpenTheLatestRunIncludingErrorsAnd}" />
+        <Menu Margin="0,0,8,6" IsMainMenu="False" Background="Transparent" Foreground="{DynamicResource TextBrush}">
+         <MenuItem x:Name="CheckMenu" Style="{StaticResource JobDropdown}" Header="{DynamicResource UiCheck}" Padding="9,6" AutomationProperties.Name="{DynamicResource UiCheckJob}">
+          <MenuItem x:Name="CheckSourceButton" Style="{StaticResource JobMenuCommand}" Header="{DynamicResource UiCheckSource}" IsEnabled="False" Command="{StaticResource EditPermission}" Click="CheckSource_Click" ToolTipService.ShowOnDisabled="True" />
+          <MenuItem x:Name="CheckStorageButton" Style="{StaticResource JobMenuCommand}" Header="{DynamicResource UiCheckStorageLocations}" IsEnabled="False" Command="{StaticResource EditPermission}" Click="CheckStorage_Click" ToolTipService.ShowOnDisabled="True" ToolTip="{DynamicResource UiTestTheTemporaryFolderAndFileWrites}" />
+          <MenuItem x:Name="CheckLatestCopiesButton" Style="{StaticResource JobMenuCommand}" Header="{DynamicResource UiCheckLatestBackups}" IsEnabled="False" Command="{StaticResource EditPermission}" Click="CheckLatestCopies_Click" ToolTipService.ShowOnDisabled="True" />
+         </MenuItem>
+        </Menu>
+        <Button x:Name="CancelStorageCheckButton" Content="{DynamicResource UiCancelCheck}" Margin="0,0,8,6" Visibility="Collapsed" Command="{StaticResource EditPermission}" Click="CancelCopyVerification_Click" />
+        <Menu Margin="0,0,0,6" IsMainMenu="False" Background="Transparent" Foreground="{DynamicResource TextBrush}">
+         <MenuItem x:Name="MoreJobMenu" Style="{StaticResource JobDropdown}" Header="{DynamicResource UiMore}" Padding="8,6">
+          <MenuItem x:Name="FirstRunGuideMenuItem" Style="{StaticResource JobMenuCommand}" Header="{DynamicResource UiFirstRun}" Click="FirstRunGuide_Click" />
+          <MenuItem x:Name="DuplicateJobButton" Style="{StaticResource JobMenuCommand}" Header="{DynamicResource UiCreateFromSelectedJob}" Command="{StaticResource EditPermission}" Click="DuplicateJob_Click" IsEnabled="False" />
+           <MenuItem x:Name="ExportJobSettingsMenuItem" Style="{StaticResource JobMenuCommand}" Header="{DynamicResource UiSaveSelectedJobSettings}" Command="{StaticResource EditPermission}" Click="ExportJobSettings_Click" IsEnabled="False" />
+          <Separator />
+          <MenuItem x:Name="DeleteButton" Style="{StaticResource JobMenuCommand}" Header="{DynamicResource UiDeleteJobLabel}" Command="{StaticResource EditPermission}" Click="Delete_Click" IsEnabled="False" />
+         </MenuItem>
+        </Menu>
+       </WrapPanel>
+      <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+       <Grid x:Name="JobActionsContainer">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Background="{DynamicResource PanelBrush}" LastChildFill="False">
+         <Button x:Name="FoldPane" DockPanel.Dock="Right" Style="{StaticResource ConsoleTab}" Content="{DynamicResource UiCollapse}" Click="FoldPane_Click" />
+         <Button x:Name="LogTab" Style="{StaticResource ConsoleTab}" Tag="Active" Content="{DynamicResource UiEventLog}" Click="Pane_Click" />
+         <Button x:Name="PropertiesTab" Style="{StaticResource ConsoleTab}" Content="{DynamicResource UiJobProperties}" Click="Pane_Click" />
+         <Button x:Name="StorageTab" Style="{StaticResource ConsoleTab}" Content="{DynamicResource UiStorageLocations}" Click="Pane_Click" />
+        </DockPanel>
+        <DataGrid x:Name="RecentEvents" Grid.Row="1" Height="118" AutoGenerateColumns="False" IsReadOnly="True"
+                  RowHeight="27" ColumnHeaderHeight="28" CanUserAddRows="False" SelectionMode="Single" MouseDoubleClick="RecentEvents_DoubleClick" PreviewKeyDown="RecentEvents_KeyDown"
+                  AutomationProperties.Name="{DynamicResource UiEventLogPressEnterOrDoubleClick}">
+         <DataGrid.RowStyle>
+          <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+           <Setter Property="ToolTip" Value="{Binding FullMessage}"/>
+          </Style>
+         </DataGrid.RowStyle>
+         <DataGrid.Columns>
+          <DataGridTextColumn Header="{Binding [UiTime], Source={StaticResource ColumnLabels}}" Binding="{Binding Time}" Width="125"/>
+          <DataGridTextColumn Header="{Binding [UiJob], Source={StaticResource ColumnLabels}}" Binding="{Binding Run.JobName}" Width="180"/>
+          <DataGridTextColumn Header="{Binding [UiResult], Source={StaticResource ColumnLabels}}" Binding="{Binding Run.StatusDescription}" Width="158">
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock" BasedOn="{StaticResource StatusLabel}">
+        <Setter Property="Tag" Value="{Binding Run, Converter={StaticResource RunResultToneConverter}}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding Run.StatusDescription}" />
+       </Style>
+      </DataGridTextColumn.ElementStyle>
+     </DataGridTextColumn>
+          <DataGridTextColumn Header="{Binding [UiMessage], Source={StaticResource ColumnLabels}}" Binding="{Binding Message}" Width="*">
+           <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock">
+             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+             <Setter Property="ToolTip" Value="{Binding FullMessage}"/>
+             <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+             <Style.Triggers>
+              <DataTrigger Binding="{Binding Run.OpenDatabaseNote}" Value="True">
+               <Setter Property="Foreground" Value="{DynamicResource CommentBrush}"/>
+               <Setter Property="HorizontalAlignment" Value="Left"/>
+               <Setter Property="Padding" Value="5,1"/>
+               <Setter Property="Background" Value="{DynamicResource CommentSurfaceBrush}"/>
+              </DataTrigger>
+             </Style.Triggers>
+            </Style>
+           </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
+         </DataGrid.Columns>
+        </DataGrid>
+        <ScrollViewer x:Name="StorageOverview" IsVisibleChanged="AvailabilityPane_Changed" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{DynamicResource UiStorageLocationsForTheSelectedJob}">
+         <StackPanel Margin="8,0">
+          <DockPanel>
+           <Button x:Name="DeliveryDetailsButton" DockPanel.Dock="Right" Content="{DynamicResource UiFullPathsAndMessages}"
+                   Click="DeliveryDetails_Click" Padding="8,3" Visibility="Collapsed" />
+           <TextBlock x:Name="StorageResult" Style="{StaticResource StatusLabel}" FontWeight="Bold"
+                      Margin="0,2" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </DockPanel>
+          <TextBox x:Name="DeliveryDetails" IsReadOnly="True" TextWrapping="Wrap" Visibility="Collapsed"
+                   AutomationProperties.Name="{DynamicResource UiFullPathsAndMessagesForTheLatest}" Margin="0,4" />
+          <ItemsControl x:Name="StorageDeliveries" AutomationProperties.Name="{DynamicResource UiLatestRunByDestination}">
+           <ItemsControl.ItemTemplate><DataTemplate>
+            <Grid MinHeight="21">
+             <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="160"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+             <TextBlock x:Name="DeliveryDestination" Text="{Binding DestinationLabel}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTipService.ShowDuration="30000">
+              <TextBlock.ToolTip>
+               <TextBlock Text="{Binding Destination}" TextWrapping="Wrap" MaxWidth="480" />
+              </TextBlock.ToolTip>
+             </TextBlock>
+             <TextBlock x:Name="DeliveryState" Grid.Column="1" Text="{Binding Result}" Tag="{Binding Tone}" Style="{StaticResource StatusLabel}" VerticalAlignment="Center"/>
+             <TextBlock Grid.Column="2" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+              <TextBlock.ToolTip><ToolTip MaxWidth="520"><TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/></ToolTip></TextBlock.ToolTip>
+             </TextBlock>
+            </Grid>
+           </DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel x:Name="CapacityPanel" Visibility="Collapsed" Margin="0,6,0,0">
+           <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{DynamicResource UiRefreshEstimate}" Click="RefreshCapacity_Click" Padding="8,3" />
+            <TextBlock Text="{DynamicResource UiFreeSpace}" VerticalAlignment="Center" FontWeight="SemiBold" />
+           </DockPanel>
+           <TextBlock x:Name="CapacityText" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <TextBox x:Name="StorageSettings" TextWrapping="Wrap" IsReadOnly="True" BorderThickness="0"
+                   AutomationProperties.Name="{DynamicResource UiCurrentStorageLocations}" Margin="0,4,0,0" />
+         </StackPanel>
+        </ScrollViewer>
+       <ScrollViewer Grid.Row="1" Margin="8,3" Visibility="Collapsed" x:Name="JobActionsScroll" IsVisibleChanged="AvailabilityPane_Changed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+       <DockPanel Margin="0,4,0,0">
+        <Button DockPanel.Dock="Right" x:Name="VerifiedPointButton" Content="{DynamicResource UiOpenRestorePoint}" Click="OpenVerifiedPoint_Click" Visibility="Collapsed" Margin="8,0,0,0"
+                ToolTip="{DynamicResource UiTestRecoveryInAdditionToCheckingSize}" />
+        <TextBlock x:Name="AvailabilityText" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" />
+       </DockPanel>
+       <TextBlock x:Name="SelectedJobSummary" Text="{DynamicResource UiSelectAJobToCreateABackup}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
+       <Expander x:Name="SelectedSchedulePanel" Header="{DynamicResource UiSelectedJobSchedule}" Visibility="Collapsed" Margin="0,4,0,0" Expanded="SelectedSchedule_Expanded" Collapsed="JobDetailsExpansion_Changed">
+        <StackPanel><TextBox x:Name="SelectedScheduleDetails" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" BorderThickness="0" AutomationProperties.Name="{DynamicResource UiUpcomingRunsAndAgentStatus}" />
+         <Button x:Name="EditSelectedScheduleButton" Content="{DynamicResource UiEditJobSettings}" Command="{StaticResource EditPermission}" Click="EditSelectedSchedule_Click" HorizontalAlignment="Left" IsEnabled="False" />
+        </StackPanel>
+       </Expander>
+       <Expander x:Name="ManualQueuePanel" Expanded="JobDetailsExpansion_Changed" Collapsed="JobDetailsExpansion_Changed" Header="{DynamicResource UiManualRuns}" Visibility="Collapsed" Margin="0,4,0,0">
+        <TextBox x:Name="ManualQueueDetails" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="100" VerticalScrollBarVisibility="Auto" BorderThickness="0" AutomationProperties.Name="{DynamicResource UiAcceptedManualRunsAndPendingResults}" />
+       </Expander>
+       <Expander x:Name="StorageCheckResults" MaxHeight="{Binding ViewportHeight, ElementName=JobActionsScroll}" Header="{DynamicResource UiStorageCheck}" Visibility="Collapsed" Margin="0,6,0,0" Expanded="StorageCheckResults_Expanded" Collapsed="JobDetailsExpansion_Changed">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+         <TextBlock x:Name="ReadinessReportState" TextWrapping="Wrap" Margin="6,4" />
+         <TextBox x:Name="StorageCheckDetails" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" BorderThickness="0" Padding="6" />
+         <WrapPanel Margin="6,4">
+          <Button x:Name="RetryReadinessReportButton" Content="{DynamicResource UiCheckAgain}" Command="{StaticResource EditPermission}" Click="RetryReadinessReport_Click" Margin="0,0,8,4" IsEnabled="False" ToolTipService.ShowOnDisabled="True" />
+          <Button x:Name="EditReadinessJobButton" Content="{DynamicResource UiEditJob}" Command="{StaticResource EditPermission}" Click="EditReadinessJob_Click" Margin="0,0,8,4" IsEnabled="False" />
+          <Button x:Name="CopyReadinessReportButton" Content="{DynamicResource UiCopyReport}" Click="CopyReadinessReport_Click" Margin="0,0,8,4" IsEnabled="False" />
+          <Button x:Name="SaveReadinessReportButton" Content="{DynamicResource UiSaveReport}" Command="{StaticResource EditPermission}" Click="SaveReadinessReport_Click" Margin="0,0,8,4" IsEnabled="False" />
+          <Button x:Name="ClearReadinessReportButton" Content="{DynamicResource UiHideAndClear}" Click="ClearReadinessReport_Click" Margin="0,0,0,4" IsEnabled="False" />
+         </WrapPanel>
+         <TextBlock x:Name="ReadinessReportActionStatus" TextWrapping="Wrap" Margin="6,0,6,4" />
+        </StackPanel></ScrollViewer>
+       </Expander>
+      </StackPanel></ScrollViewer></Grid></Border>
+      <Grid>
+       <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+       <DockPanel x:Name="JobSearchPanel" Margin="10,3,10,5">
+        <TextBlock Text="{DynamicResource UiJobs}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" ToolTip="{Binding Text, ElementName=JobsSummary}"/>
+        <TextBlock x:Name="JobsSummary" Visibility="Collapsed"/>
+        <Button x:Name="AllJobs" Content="{DynamicResource UiAll}" Tag="Active" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <Button x:Name="ProblemJobs" Content="{DynamicResource UiErrors}" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <Button x:Name="ScheduledJobs" Content="{DynamicResource UiScheduled}" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <Button x:Name="ManualJobs" Content="{DynamicResource UiManual}" Style="{StaticResource ConsoleTab}" Click="JobFilter_Click"/>
+        <TextBlock Text="{DynamicResource UiSearch}" Foreground="{DynamicResource MutedBrush}" Margin="14,0,8,0" VerticalAlignment="Center" />
+        <TextBox x:Name="JobSearch" TextChanged="JobSearch_TextChanged" ToolTip="{DynamicResource UiSearchByJobNameOrSource}" AutomationProperties.Name="{DynamicResource UiSearchByJobNameOrSource}" />
+       </DockPanel>
+  <DataGrid Grid.Row="1" x:Name="Jobs" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+   SelectionChanged="Jobs_SelectionChanged" MouseDoubleClick="Jobs_DoubleClick" CanUserAddRows="False">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="{Binding [UiName], Source={StaticResource ColumnLabels}}" Binding="{Binding Name}" Width="*" MinWidth="128">
+     <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis" /><Setter Property="ToolTip" Value="{Binding Name}" /></Style></DataGridTextColumn.ElementStyle>
+    </DataGridTextColumn>
+    <DataGridTemplateColumn Header="{Binding [UiType], Source={StaticResource ColumnLabels}}" Width="106">
+     <DataGridTemplateColumn.CellTemplate><DataTemplate>
+      <ContentControl Content="{Binding Kind}" ContentTemplate="{StaticResource DatabaseKindLabel}" />
+     </DataTemplate></DataGridTemplateColumn.CellTemplate>
+    </DataGridTemplateColumn>
+    <DataGridTemplateColumn Header="{Binding [UiNextRunColumn], Source={StaticResource ColumnLabels}}" Width="102">
+     <DataGridTemplateColumn.CellTemplate><DataTemplate>
+      <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+       <TextBlock.Text><MultiBinding Converter="{StaticResource JobNextRunConverter}">
+        <Binding /><Binding Path="JobScheduleTime" RelativeSource="{RelativeSource AncestorType={x:Type local:MainWindow}}" />
+       </MultiBinding></TextBlock.Text>
+      </TextBlock>
+     </DataTemplate></DataGridTemplateColumn.CellTemplate>
+    </DataGridTemplateColumn>
+    <DataGridTemplateColumn Header="{Binding [UiLatestBackup], Source={StaticResource ColumnLabels}}" Width="126">
+     <DataGridTemplateColumn.CellTemplate><DataTemplate>
+      <ContentControl>
+       <ContentControl.Content><MultiBinding Converter="{StaticResource JobRunOverviewConverter}" ConverterParameter="copy">
+        <Binding /><Binding Path="LatestJobRuns" RelativeSource="{RelativeSource AncestorType={x:Type local:MainWindow}}" />
+       </MultiBinding></ContentControl.Content>
+       <ContentControl.ContentTemplate><DataTemplate>
+        <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis">
+         <TextBlock.ToolTip><ToolTip MaxWidth="520"><TextBlock Text="{Binding Help}" TextWrapping="Wrap" /></ToolTip></TextBlock.ToolTip>
+        </TextBlock>
+       </DataTemplate></ContentControl.ContentTemplate>
+      </ContentControl>
+     </DataTemplate></DataGridTemplateColumn.CellTemplate>
+    </DataGridTemplateColumn>
+    <DataGridTemplateColumn Header="{Binding [UiLastRun], Source={StaticResource ColumnLabels}}" Width="148">
+     <DataGridTemplateColumn.CellTemplate><DataTemplate>
+      <ContentControl>
+       <ContentControl.Content><MultiBinding Converter="{StaticResource JobRunOverviewConverter}">
+        <Binding /><Binding Path="LatestJobRuns" RelativeSource="{RelativeSource AncestorType={x:Type local:MainWindow}}" />
+       </MultiBinding></ContentControl.Content>
+       <ContentControl.ContentTemplate><DataTemplate>
+        <TextBlock Text="{Binding Label}" Tag="{Binding Tone}" Style="{StaticResource StatusLabel}" FontSize="12" TextTrimming="CharacterEllipsis">
+         <TextBlock.ToolTip><ToolTip MaxWidth="520"><TextBlock Text="{Binding Help}" TextWrapping="Wrap" /></ToolTip></TextBlock.ToolTip>
+        </TextBlock>
+       </DataTemplate></ContentControl.ContentTemplate>
+      </ContentControl>
+     </DataTemplate></DataGridTemplateColumn.CellTemplate>
+    </DataGridTemplateColumn>
+   </DataGrid.Columns>
+  </DataGrid>
+
+       <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}">
+        <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+         <DataTrigger Binding="{Binding Items.Count, ElementName=Jobs}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+        </Style.Triggers></Style></Border.Style>
+        <ScrollViewer x:Name="FirstJobGuideScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12">
+         <TextBlock x:Name="JobsEmptyTitle" Text="{DynamicResource UiAddYourFirstJob}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" />
+         <Button x:Name="FirstJobButton" Content="{DynamicResource UiCreateYourFirstJob}" Command="{StaticResource EditPermission}" Click="New_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,16,0,0" />
+         <Button x:Name="FirstCopyGuideButton" Content="{DynamicResource UiFirstBackupGuide}" Click="OpenFirstCopyGuide_Click" HorizontalAlignment="Center" Margin="0,8,0,0" />
+         <TextBlock x:Name="JobsEmptyHint" Text="{DynamicResource UiChooseADatabaseStorageAndScheduleYour}" Foreground="{DynamicResource MutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" />
+        </StackPanel>
+        </ScrollViewer>
+       </Border>
+      </Grid>
+     </DockPanel>
+    </Border>
+    <Border x:Name="EditorCard" Style="{StaticResource Card}" Visibility="Collapsed">
+     <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+      <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="18,12">
+       <StackPanel><TextBlock x:Name="EditorTitle" Text="{DynamicResource UiNewJobPlain}" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock x:Name="WizardProgress" TextWrapping="Wrap" Text="{DynamicResource Ui1Source2Storage3Schedule4}" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
+       </StackPanel>
+      </Border>
+      <ScrollViewer x:Name="EditorScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+       <StackPanel x:Name="JobEditor" Margin="20,16" MaxWidth="700">
+        <TextBlock x:Name="WizardHeading" Text="{DynamicResource UiWhatWouldYouLikeToBackUp}" FontSize="20" FontWeight="SemiBold" />
+        <TextBlock x:Name="WizardHint" Text="{DynamicResource UiChooseADatabaseAndABackupMethod}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,16" />
+        <StackPanel x:Name="BaseStep">
+    <TextBlock x:Name="FileArchiveHint" Visibility="Collapsed" Text="{DynamicResource UiTheDatabaseFileWillBeSavedIn}"
+     TextWrapping="Wrap" Margin="0,0,0,12" Background="{DynamicResource WarningSurfaceBrush}" Foreground="{DynamicResource WarningBrush}" Padding="8" />
+<Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="{DynamicResource UiJobName}" /><TextBox x:Name="JobName" ToolTip="{DynamicResource UiChooseARecognizableNameEnterTheDatabase}" Margin="0,4,0,10" /></StackPanel>
+    <StackPanel Grid.Column="2"><TextBlock Text="{DynamicResource UiBackupSource}" /><ComboBox x:Name="Kind" Margin="0,4,0,10" ItemTemplate="{StaticResource DatabaseKindLabel}" SelectionChanged="Kind_Changed" /></StackPanel>
+   </Grid>
+   <StackPanel x:Name="OneCBasePickerPanel" Margin="0,0,0,8">
+    <TextBlock Text="{DynamicResource Ui1cDatabase}" />
+    <DockPanel Margin="0,4,0,4">
+     <Button DockPanel.Dock="Right" Content="{DynamicResource UiRefresh}" Click="RefreshOneCBases_Click" Margin="6,0,0,0" Padding="8,5" />
+     <ComboBox x:Name="OneCBasePicker" DisplayMemberPath="Name" ToolTip="{Binding SelectedItem.Directory, RelativeSource={RelativeSource Self}}" SelectionChanged="OneCBase_Changed">
+      <ComboBox.ItemContainerStyle><Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}"><Setter Property="ToolTip" Value="{Binding Directory}" /></Style></ComboBox.ItemContainerStyle>
+     </ComboBox>
+    </DockPanel>
+    <TextBlock x:Name="OneCBaseListStatus" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+   </StackPanel>
+   <TextBlock x:Name="SourceLabel" Text="{DynamicResource Ui1cDatabaseFolder}" TextWrapping="Wrap" /><DockPanel Margin="0,4,0,10">
+    <Button x:Name="SourceFileBrowseButton" DockPanel.Dock="Right" Content="{DynamicResource UiFile}" Tag="SourceFile" Click="BrowsePath_Click" Margin="6,0,0,0" Padding="10,6" Visibility="Collapsed" />
+    <Button x:Name="SourceBrowseButton" DockPanel.Dock="Right" Content="{DynamicResource UiChoose}" Tag="Source" Click="BrowsePath_Click" Margin="6,0,0,0" Padding="10,6" ToolTip="{DynamicResource UiChoosePath}" />
+    <Button DockPanel.Dock="Right" x:Name="WebDavCredentialsButton" Content="{DynamicResource UiUsernameAndPassword}" Click="WebDavCredentials_Click" Padding="10,5" Margin="6,0,0,0" Visibility="Collapsed" />
+    <TextBox x:Name="Source" TextChanged="OneCSource_Changed" />
+   </DockPanel>
+   <StackPanel x:Name="WebDavPanel" Visibility="Collapsed">
+    <TextBlock x:Name="WebDavCredentialStatus" Text="{DynamicResource UiConnectionNotConfigured}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6" />
+
+   </StackPanel>
+   <StackPanel x:Name="FileBackupPanel" Visibility="Collapsed">
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+    <StackPanel><TextBlock Text="{DynamicResource UiBackupMethod}" />
+    <ComboBox x:Name="FileBackupModePicker" SelectedValuePath="Tag" SelectedIndex="0" SelectionChanged="FileBackupMode_Changed" Margin="0,4,0,8">
+     <ComboBoxItem Content="{DynamicResource UiFullAllFiles}" Tag="{x:Static core:FileBackupMode.Full}" />
+     <ComboBoxItem Content="{DynamicResource UiIncrementalChangesOnly}" Tag="{x:Static core:FileBackupMode.Incremental}" />
+    </ComboBox></StackPanel>
+    <StackPanel x:Name="FullBackupDayOptions" Grid.Column="1" Width="190" Margin="12,0,0,0" Visibility="Collapsed">
+     <TextBlock Text="{DynamicResource UiFullBackupFrequency}" />
+     <ComboBox x:Name="FullBackupDayPicker" SelectedValuePath="Key" DisplayMemberPath="Value" SelectionChanged="FileBackupMode_Changed" Margin="0,4,0,8" />
+    </StackPanel>
+    <StackPanel x:Name="FileIncrementalOptions" Grid.Column="2" Width="145" Margin="12,0,0,0" Visibility="Collapsed">
+     <TextBlock Text="{DynamicResource UiArchivesPerChain}" />
+     <TextBox x:Name="FullBackupEvery" Text="7" Margin="0,4,0,8" ToolTip="{DynamicResource UiAppliesToCountBasedRotationIncludesThe}" />
+    </StackPanel></Grid>
+    <TextBlock x:Name="FileSourceConsistencyHint" Text="{DynamicResource UiCloseProgramsThatModifyTheseFilesBefore}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,6" />
+    <Expander Header="{DynamicResource UiHowBackupsWork}" Margin="0,0,0,8">
+     <TextBlock Text="{DynamicResource UiTheAgentCreatesAFullBackupOn}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,6,0,0" />
+    </Expander>
+   </StackPanel>
+    <Expander x:Name="WebDavOptionsPanel" Visibility="Collapsed" Header="{DynamicResource UiConnectionAndTimeout}" Margin="0,0,0,6"><StackPanel>
+     <TextBlock Text="{DynamicResource UiEnterTheFinalWebdavFolderUrlE}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,6" />
+     <TextBlock Text="{DynamicResource UiBackupTimeoutInMinutes}" /><TextBox x:Name="WebDavTimeout" Text="120" Width="100" HorizontalAlignment="Left" Margin="0,4,0,6" />
+    </StackPanel></Expander>
+   <StackPanel x:Name="OneCMethodPanel">
+    <TextBlock Text="{DynamicResource Ui1cBackupMethod}" />
+    <ComboBox x:Name="OneCMethodPicker" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="OneCMethod_Changed" Margin="0,4,0,10" />
+    <StackPanel x:Name="OneCFileAccessPanel" Visibility="Collapsed">
+     <CheckBox x:Name="AllowOpenOneCDatabase" Content="{DynamicResource UiAllowBackupOfAnOpenDatabase}" Checked="OpenOneCDatabase_Changed" Unchecked="OpenOneCDatabase_Changed" Margin="0,0,0,6" />
+     <Border x:Name="OpenOneCDatabaseWarning" Visibility="Collapsed" Background="{DynamicResource WarningSurfaceBrush}" CornerRadius="5" Padding="10" Margin="0,0,0,10">
+      <TextBlock x:Name="OpenOneCDatabaseWarningText" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="12" />
+     </Border>
+    </StackPanel>
+   </StackPanel>
+   <StackPanel x:Name="OneCPanel">
+    <Button x:Name="OneCCredentialsButton" Content="{DynamicResource Ui1cCredentials}" Click="OneCCredentials_Click" HorizontalAlignment="Left" Margin="0,0,0,6" />
+    <TextBlock x:Name="OneCCredentialStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
+    <CheckBox x:Name="AutoOneCPlatform" Content="{DynamicResource UiSelectInstalledPlatformAutomatically}" IsChecked="True" Checked="AutoOneCPlatform_Changed" Unchecked="AutoOneCPlatform_Changed" Margin="0,0,0,6" />
+    <StackPanel x:Name="AutoOneCPlatformPanel">
+     <TextBlock Text="{DynamicResource UiVersionFromDatabasePropertiesBlankForLatest}" />
+     <TextBox x:Name="OneCPlatformVersion" TextChanged="OneCPlatformVersion_Changed" Margin="0,4,0,4" ToolTip="{DynamicResource Ui83SelectsTheLatest83}" />
+    </StackPanel>
+    <StackPanel x:Name="ManualOneCPlatformPanel">
+    <TextBlock Text="{DynamicResource Ui1cExecutable1cv8Exe}" /><DockPanel Margin="0,4,0,10">
+    <Button DockPanel.Dock="Right" Content="…" Tag="OneCExecutable" Click="BrowsePath_Click" Margin="6,0,0,0" Padding="10,6" ToolTip="{DynamicResource UiChoosePath}" />
+    <TextBox x:Name="OneCExecutable" TextChanged="OneCPlatformVersion_Changed" />
+   </DockPanel>
+    </StackPanel>
+    <TextBlock x:Name="OneCPlatformStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,6" />
+    <Expander Header="{DynamicResource UiAdvancedTimeoutSettings}" Margin="0,0,0,10"><StackPanel><TextBlock Text="{DynamicResource UiExportTimeoutInMinutes}" /><TextBox x:Name="OneCTimeout" Text="120" Margin="0,4,0,10" /></StackPanel></Expander>
+    <TextBlock Text="{DynamicResource UiForDtExportCloseTheDatabaseAnd}"
+     TextWrapping="Wrap" Margin="0,0,0,10" />
+   </StackPanel>
+   <StackPanel x:Name="SqlBackupPanel" Visibility="Collapsed">
+    <TextBlock Text="{DynamicResource UiMsSqlConnection}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,10" />
+    <TextBlock Text="{DynamicResource UiServerAddressOrInstanceName}" /><TextBox x:Name="SqlBackupServer" TextChanged="SqlServer_Changed" Margin="0,4,0,10" />
+    <Expander Header="{DynamicResource UiHowDoISpecifyTheServerAnd}" Margin="0,0,0,12"><StackPanel Margin="12,8,0,0">
+     <TextBlock Text="{DynamicResource UiUseTheSameAddressAsInSql}" TextWrapping="Wrap" />
+     <TextBlock Text="{DynamicResource UiSqlServerDefaultInstanceOnAnotherComputer}" TextWrapping="Wrap" Margin="0,8,0,8" />
+     <TextBlock Text="{DynamicResource UiOmitHttpsEnterTheExactDatabaseName}" TextWrapping="Wrap" />
+    </StackPanel></Expander>
+    <TextBlock Text="{DynamicResource UiServerAuthentication}" />
+    <ComboBox x:Name="SqlAuthenticationPicker" SelectedValuePath="Tag" SelectedIndex="0" SelectionChanged="SqlAuthentication_Changed" Margin="0,4,0,10">
+     <ComboBoxItem Content="{DynamicResource UiWindowsAccount}" Tag="{x:Static core:SqlServerAuthentication.Windows}" />
+     <ComboBoxItem Content="{DynamicResource UiMsSqlCredentials}" Tag="{x:Static core:SqlServerAuthentication.SqlServer}" />
+    </ComboBox>
+    <TextBlock x:Name="SqlAuthenticationHelp" Text="{DynamicResource UiWindowsUsesTheAccountRunningTheAgent}" TextWrapping="Wrap" Margin="0,0,0,12" />
+    <StackPanel x:Name="SqlCredentialsPanel" Visibility="Collapsed" Margin="0,0,0,10">
+     <Button x:Name="SqlCredentialsButton" Content="{DynamicResource UiSetMsSqlCredentials}" Click="SqlCredentials_Click" HorizontalAlignment="Left" />
+     <TextBlock x:Name="SqlCredentialStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
+    </StackPanel>
+    <Expander Header="{DynamicResource UiCertificateAndConnectionSecurity}" Margin="0,0,0,12"><StackPanel Margin="12,8,0,0">
+     <TextBlock Text="{DynamicResource UiTheDefaultConnectionUsesEncryptionAndChecks}" TextWrapping="Wrap" Margin="0,0,0,8" />
+    <CheckBox x:Name="SqlTrustServerCertificate" Content="{DynamicResource UiSkipMsSqlCertificateVerification}" Click="SqlTrustServerCertificate_Click" Margin="0,0,0,10" />
+    <CheckBox x:Name="SqlAllowUnencrypted" Content="{DynamicResource UiAllowUnencryptedConnections}" Click="SqlAllowUnencrypted_Click" Margin="0,0,0,10" />
+    </StackPanel></Expander>
+    <TextBlock Text="{DynamicResource UiWhereMsSqlWritesTheOriginalBak}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,10" />
+    <TextBlock Text="{DynamicResource UiBothPathsMustPointToTheSame}" TextWrapping="Wrap" Margin="0,0,0,12" />
+    <TextBlock Text="{DynamicResource UiPathOnTheSqlHostEG}" TextWrapping="Wrap" /><TextBox x:Name="SqlServerDirectory" Margin="0,4,0,10" />
+    <TextBlock Text="{DynamicResource UiSameFolderFromTheAgentEG}" TextWrapping="Wrap" /><DockPanel Margin="0,4,0,10">
+    <Button DockPanel.Dock="Right" Content="…" Tag="SqlAgentDirectory" Click="BrowsePath_Click" Margin="6,0,0,0" Padding="10,6" ToolTip="{DynamicResource UiChoosePath}" />
+    <TextBox x:Name="SqlAgentDirectory" />
+   </DockPanel>
+    <Expander Header="{DynamicResource UiAdvancedTimeoutSettings}" Margin="0,0,0,10"><StackPanel><TextBlock Text="{DynamicResource UiTimeoutInMinutes}" /><TextBox x:Name="SqlBackupTimeout" Text="120" Margin="0,4,0,10" /></StackPanel></Expander>
+    <Expander Header="{DynamicResource UiExampleFolderAndPermissions}" Margin="0,0,0,12"><StackPanel Margin="12,8,0,0">
+     <TextBlock Text="{DynamicResource UiOnOneComputerEnterDSqlbackupsIn}" TextWrapping="Wrap" Margin="0,0,0,8" />
+     <TextBlock Text="{DynamicResource UiOnSeparateHostsShareDSqlbackupsOn}" TextWrapping="Wrap" Margin="0,0,0,8" />
+     <TextBlock Text="{DynamicResource UiTheSqlServiceNeedsWriteAccessThe}" TextWrapping="Wrap" />
+    </StackPanel></Expander>
+   </StackPanel>
+   <StackPanel x:Name="PostgresBackupPanel" Visibility="Collapsed">
+    <TextBlock Text="{DynamicResource UiPostgresqlConnection}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,10" />
+    <TextBlock Text="{DynamicResource UiEnterAHostNameOrIpSuch}" TextWrapping="Wrap" Margin="0,0,0,10" />
+    <TextBlock Text="{DynamicResource UiPostgresqlServer}" /><TextBox x:Name="PgHost" Text="localhost" TextChanged="PgConnection_Changed" Margin="0,4,0,10" />
+    <TextBlock Text="{DynamicResource UiPort}" /><TextBox x:Name="PgPort" Text="5432" TextChanged="PgConnection_Changed" Margin="0,4,0,10" />
+    <TextBlock Text="{DynamicResource UiUser}" /><TextBox x:Name="PgUsername" Text="postgres" TextChanged="PgConnection_Changed" Margin="0,4,0,10" />
+    <TextBlock Text="{DynamicResource UiAuthentication}" />
+    <ComboBox x:Name="PgAuthenticationPicker" SelectedIndex="1" SelectionChanged="PgAuthentication_Changed" Margin="0,4,0,10">
+     <ComboBoxItem Content="{DynamicResource UiPasswordSavedInTheApp}" />
+     <ComboBoxItem Content="{DynamicResource UiPostgresqlSettingsOnThisComputer}" />
+    </ComboBox>
+    <StackPanel x:Name="PgCredentialsPanel" Visibility="Collapsed" Margin="0,0,0,10">
+     <Button x:Name="PgCredentialsButton" Content="{DynamicResource UiSetPostgresqlPassword}" Click="PgCredentials_Click" HorizontalAlignment="Left" />
+     <TextBlock x:Name="PgCredentialStatus" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
+    </StackPanel>
+    <TextBlock x:Name="PgExternalAuthenticationHint" Text="{DynamicResource UiUsesPgpassConfCertificatesOrWindowsLogin}"
+     TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
+    <TextBlock Text="{DynamicResource UiEnableASecureConnectionBelowForEncryption}"
+     TextWrapping="Wrap" Margin="0,0,0,10" />
+    <Expander Header="{DynamicResource UiSecurePostgresqlConnection}" Margin="0,0,0,10"><StackPanel>
+     <CheckBox x:Name="PgTlsRequired" Content="{DynamicResource UiVerifyCertificateAndHostNameTls}" />
+     <TextBlock Text="{DynamicResource UiPemRootCertificateOnTheAgentHost}" TextWrapping="Wrap" Margin="0,6,0,6" />
+     <DockPanel><Button DockPanel.Dock="Right" Content="{DynamicResource UiChooseCertificate}" Click="BrowsePostgreSqlCertificate_Click" Margin="6,0,0,0" />
+     <TextBox x:Name="PgTlsRootCertificate" ToolTip="{DynamicResource UiFullPathToThePublicRootCertificate}" /></DockPanel>
+    </StackPanel></Expander>
+    <Button x:Name="FindPostgreSqlToolsButton" Content="{DynamicResource UiFindPostgresqlOnThisComputer}" Click="FindPostgreSqlTools_Click" HorizontalAlignment="Left" Margin="0,0,0,6" />
+    <ComboBox x:Name="PostgreSqlToolsPicker" DisplayMemberPath="Label" SelectionChanged="PostgreSqlTools_Changed" Visibility="Collapsed" Margin="0,0,0,6" />
+    <TextBlock x:Name="PostgreSqlToolsStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
+    <Expander x:Name="PostgreSqlManualTools" Header="{DynamicResource UiChooseUtilitiesManuallyOrViewPaths}" Margin="0,0,0,10"><StackPanel>
+    <TextBlock Text="{DynamicResource UiFullPathToPgDump}" /><DockPanel Margin="0,4,0,10">
+    <Button DockPanel.Dock="Right" Content="…" Tag="PgDumpPath" Click="BrowsePath_Click" Margin="6,0,0,0" Padding="10,6" ToolTip="{DynamicResource UiChoosePath}" />
+    <TextBox x:Name="PgDumpPath" />
+   </DockPanel>
+    <TextBlock Text="{DynamicResource UiFullPathToPgRestore}" /><DockPanel Margin="0,4,0,10">
+    <Button DockPanel.Dock="Right" Content="…" Tag="PgRestorePath" Click="BrowsePath_Click" Margin="6,0,0,0" Padding="10,6" ToolTip="{DynamicResource UiChoosePath}" />
+    <TextBox x:Name="PgRestorePath" />
+   </DockPanel>
+    </StackPanel></Expander>
+    <Expander Header="{DynamicResource UiAdvancedTimeoutSettings}" Margin="0,0,0,10"><StackPanel><TextBlock Text="{DynamicResource UiTimeoutInMinutes}" /><TextBox x:Name="PgTimeout" Text="120" Margin="0,4,0,10" /></StackPanel></Expander>
+    <TextBlock Text="{DynamicResource UiTheAgentChecksThePostgresqlDumpCatalog}"
+     TextWrapping="Wrap" Margin="0,0,0,10" />
+   </StackPanel>
+</StackPanel>
+        <StackPanel x:Name="StorageStep" Visibility="Collapsed">   <TextBlock Text="{DynamicResource UiStorage}" /><ComboBox x:Name="Storage" Margin="0,4,0,10" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="Storage_SelectionChanged" />
+   <TextBlock x:Name="StorageDestinationLabel" Text="{DynamicResource UiBackupDirectory}" /><DockPanel x:Name="StorageDestinationPanel" Margin="0,4,0,10">
+    <Button x:Name="DestinationBrowseButton" DockPanel.Dock="Right" Content="{DynamicResource UiChoose}" Tag="Destination" Click="BrowsePath_Click" Margin="6,0,0,0" Padding="10,6" ToolTip="{DynamicResource UiChoosePath}" />
+    <TextBox x:Name="Destination" TextChanged="NetworkDestination_Changed" />
+   </DockPanel>
+   <TextBlock Text="{DynamicResource UiStoreBackupsOnASeparateDiskOr}" TextWrapping="Wrap" Margin="0,0,0,10" />
+   <StackPanel x:Name="NetworkSharePanel" Visibility="Collapsed" Margin="0,0,0,10">
+    <TextBlock Text="{DynamicResource UiEnterAFullNetworkPathSuchAs}" TextWrapping="Wrap" Margin="0,0,0,8" />
+    <CheckBox x:Name="NetworkUseCredentials" Content="{DynamicResource UiUseSeparateNasCredentialsForTheBackup}" Checked="NetworkMode_Changed" Unchecked="NetworkMode_Changed" />
+    <Button x:Name="NetworkCredentialsButton" Content="{DynamicResource UiSetBackupFolderCredentials}" Click="NetworkCredentials_Click" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="Collapsed" ToolTipService.ShowOnDisabled="True" />
+    <TextBlock x:Name="NetworkCredentialStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
+   </StackPanel>
+   <StackPanel x:Name="GoogleDrivePanel" Visibility="Collapsed" Margin="0,4,0,10">
+    <Button x:Name="GoogleDriveConnectButton" Content="{DynamicResource UiConnectGoogleDrive}" Click="GoogleDriveConnect_Click" HorizontalAlignment="Left"/>
+    <TextBlock x:Name="GoogleDriveStatus" Text="{DynamicResource UiNoAccountConnected}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0"/>
+   </StackPanel>
+   <StackPanel x:Name="RemoteGatewayPanel" Visibility="Collapsed" Margin="0,4,0,10">
+    <TextBlock Text="{DynamicResource UiStorageGatewayProxmoxContainer}" FontWeight="SemiBold" />
+    <TextBlock x:Name="RemoteGatewayStatus" TextWrapping="Wrap" Margin="0,4,0,6" />
+    <Button Content="{DynamicResource UiImportConnection}" Click="RemoteGatewayImport_Click" HorizontalAlignment="Left" />
+    <TextBlock Text="{DynamicResource UiBackupsUseASecureConnectionAndPassword}" TextWrapping="Wrap" Margin="0,6,0,0" />
+   </StackPanel>
+   <StackPanel x:Name="FtpPanel" Visibility="Collapsed">
+    <TextBlock Text="{DynamicResource UiFtpServerOmitFtp}" /><TextBox x:Name="FtpHost" TextChanged="FtpAddress_Changed" Margin="0,4,0,10" />
+    <TextBlock Text="{DynamicResource UiPort}" /><TextBox x:Name="FtpPort" Text="21" TextChanged="FtpAddress_Changed" Margin="0,4,0,10" />
+    <RadioButton x:Name="FtpTls" GroupName="FtpMode" Content="{DynamicResource UiSecureFtpsConnection}" IsChecked="True"
+                 Foreground="{DynamicResource TextBrush}" Checked="FtpAddress_Changed" Unchecked="FtpAddress_Changed" Margin="0,0,0,6" />
+    <RadioButton x:Name="PlainFtp" GroupName="FtpMode" Content="{DynamicResource UiPlainFtp}" Foreground="{DynamicResource TextBrush}" Margin="0,0,0,8" />
+    <TextBlock Text="{DynamicResource UiPlainFtpWarning}" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{DynamicResource WarningBrush}">
+     <TextBlock.Style>
+      <Style TargetType="TextBlock">
+       <Setter Property="Visibility" Value="Collapsed"/>
+       <Style.Triggers>
+        <DataTrigger Binding="{Binding IsChecked, ElementName=PlainFtp}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+       </Style.Triggers>
+      </Style>
+     </TextBlock.Style>
+    </TextBlock>
+    <Button x:Name="FtpCredentialsButton" Content="{DynamicResource UiSetFtpCredentials}" HorizontalAlignment="Left" Padding="12,6" Click="FtpCredentials_Click" IsEnabled="False" Margin="0,0,0,6" ToolTipService.ShowOnDisabled="True" />
+    <TextBlock x:Name="FtpAccessStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
+   </StackPanel>
+   <WrapPanel Margin="0,6,0,0">
+    <Button x:Name="CheckDraftStorageButton" Content="{DynamicResource UiCheckDraft}" Click="CheckDraftStorage_Click" Margin="0,0,8,4"/>
+    <TextBlock Text="{DynamicResource UiDraftContext}" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+   </WrapPanel>
+   <Expander x:Name="AdditionalStorageOptions" Header="{DynamicResource UiCopyToAdditionalStorage0}" Margin="0,8,0,0"><StackPanel Margin="0,8,0,0">
+    <TextBlock Text="{DynamicResource UiTheSameFileGoesToUpTo}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" />
+    <ListBox x:Name="AdditionalStorageList" Background="{DynamicResource SurfaceBrush}"
+             Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}" MaxHeight="120" Margin="0,0,0,8" SelectionChanged="AdditionalStorage_Changed"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" TextSearch.TextPath="Description">
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,2" />
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+    <WrapPanel><Button x:Name="AddStorageButton" Content="{DynamicResource UiAddStorageLabel}" Click="AddStorage_Click" /><Button x:Name="EditStorageButton" Content="{DynamicResource UiEdit}" Click="EditStorage_Click" IsEnabled="False" Margin="8,0,0,0" /><Button x:Name="RemoveStorageButton" Content="{DynamicResource UiRemove}" Click="RemoveStorage_Click" IsEnabled="False" Margin="8,0,0,0" /></WrapPanel>
+    <TextBlock Text="{DynamicResource UiSaveTheJobToApplyChangesRemoving}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
+   </StackPanel></Expander>
+   <TextBlock Text="{DynamicResource UiTemporaryFolderForCreatingBackups}" Margin="0,12,0,0" />
+   <DockPanel Margin="0,4,0,6">
+    <Button Content="{DynamicResource UiChoose}" Tag="TemporaryFolder" Click="BrowsePath_Click" DockPanel.Dock="Right" Margin="6,0,0,0" Padding="10,6" />
+    <TextBox x:Name="TemporaryFolder" ToolTip="{DynamicResource UiLeaveBlankToUseTheDefaultWorking}" />
+   </DockPanel>
+   <TextBlock Text="{DynamicResource UiSelectADiskForExportsZipArchives}"
+    TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,4" />
+   <TextBlock x:Name="SqlTemporaryHint" Text="{DynamicResource UiTheAgentCreatesTheZipInIts}"
+    Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,4" />
+<Expander x:Name="ArchiveOptions" Header="{DynamicResource UiCompressionAndPassword}" Margin="0,8,0,0"><StackPanel Margin="0,10,0,0">   <CheckBox x:Name="ArchiveCopies" Content="{DynamicResource UiCreateZipArchives}" Margin="0,0,0,8" />
+   <CheckBox x:Name="EncryptArchive" Content="{DynamicResource UiEncryptZipWithAPasswordAes256}" Margin="0,0,0,8" Checked="Encryption_Changed" Unchecked="Encryption_Changed" />
+   <Button x:Name="ArchivePasswordButton" Content="{DynamicResource UiSetNewArchivePassword}" HorizontalAlignment="Left" Padding="12,6" Click="ArchivePassword_Click" Margin="0,0,0,6" />
+   <TextBlock x:Name="ArchivePasswordStatus" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" />
+</StackPanel></Expander></StackPanel>
+        <StackPanel x:Name="ScheduleStep" Visibility="Collapsed">   <TextBlock Text="{DynamicResource UiSchedule}" /><ComboBox x:Name="Schedule" Margin="0,4,0,10" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="Schedule_Changed" />
+   <WrapPanel x:Name="DaysPanel" Visibility="Collapsed" Margin="0,0,0,10">
+    <CheckBox x:Name="Mon" Content="{DynamicResource UiMon}" Margin="0,0,10,4" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+    <CheckBox x:Name="Tue" Content="{DynamicResource UiTue}" Margin="0,0,10,4" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+    <CheckBox x:Name="Wed" Content="{DynamicResource UiWed}" Margin="0,0,10,4" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+    <CheckBox x:Name="Thu" Content="{DynamicResource UiThu}" Margin="0,0,10,4" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+    <CheckBox x:Name="Fri" Content="{DynamicResource UiFri}" Margin="0,0,10,4" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+    <CheckBox x:Name="Sat" Content="{DynamicResource UiSat}" Margin="0,0,10,4" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+    <CheckBox x:Name="Sun" Content="{DynamicResource UiSun}" Margin="0,0,10,4" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+   </WrapPanel>
+   <StackPanel x:Name="StartupSchedulePanel" Visibility="Collapsed" Margin="0,0,0,10">
+    <Button x:Name="EnableStartupForSchedule" Content="{DynamicResource UiStartAgentAutomatically}" HorizontalAlignment="Left" Click="EnableStartupForSchedule_Click" />
+    <TextBlock x:Name="StartupScheduleStatus" Text="{DynamicResource UiStartsWhenTheCurrentUserSignsIn}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0" />
+   </StackPanel>
+   <StackPanel x:Name="TimePanel">
+    <TextBlock Text="{DynamicResource UiStartTimesLocalTime}" /><TextBox x:Name="DailyAt" Text="23:00" Margin="0,4,0,4" TextChanged="Schedule_Changed" />
+    <TextBlock Text="{DynamicResource UiMultipleTimesAreAllowedEG09}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" FontSize="12" />
+    <Expander x:Name="CatchUpOptions" Header="{DynamicResource UiMissedRuns}" Margin="0,0,0,10">
+     <StackPanel Margin="0,6,0,0">
+      <CheckBox x:Name="CatchUpMissedRun" Checked="Schedule_Changed" Unchecked="Schedule_Changed">
+       <TextBlock Text="{DynamicResource UiRunOneMissedBackupWhenTheAgent}" TextWrapping="Wrap" />
+      </CheckBox>
+      <WrapPanel Margin="0,6,0,0">
+       <TextBlock Text="{DynamicResource UiMaximumDelayInMinutes}" VerticalAlignment="Center" />
+       <TextBox x:Name="CatchUpMinutes" Text="60" Width="70" Margin="8,0,0,0" TextChanged="Schedule_Changed"
+                AutomationProperties.Name="{DynamicResource UiAllowedDelayInMinutes}" />
+      </WrapPanel>
+     </StackPanel>
+    </Expander>
+   </StackPanel>
+   <StackPanel x:Name="SchedulePreviewPanel">
+   <TextBlock x:Name="NextRun" TextWrapping="Wrap" Margin="0,0,0,10" />
+   <TextBlock x:Name="SchedulePreviewHint" Text="{DynamicResource UiScheduledRunsRequireTheComputerToBe}"
+    Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,10" />
+   </StackPanel>
+   <TextBlock Text="{DynamicResource UiSuccessfulBackupsToKeepInPrimaryStorage}" /><TextBox x:Name="KeepLast" Text="7" Margin="0,4,0,4" />
+   <TextBlock Text="{DynamicResource UiAdditionalStorageUsesThisLimitUnlessOverridden}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,10" />
+   <CheckBox x:Name="Enabled" Content="{DynamicResource UiRunOnSchedule}" IsChecked="True" Margin="0,0,0,12" Checked="Schedule_Changed" Unchecked="Schedule_Changed" />
+
+<TextBlock Text="{DynamicResource UiOldBackupsAreRemovedAfterANew}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,8" />
+</StackPanel>
+        <StackPanel x:Name="ReviewStep" Visibility="Collapsed">
+         <Border Background="{DynamicResource PanelBrush}" Padding="10,8">
+          <StackPanel>
+           <TextBlock x:Name="ReviewJobName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+           <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="100" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <TextBlock Text="{DynamicResource UiSource}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,3" />
+            <TextBlock x:Name="ReviewDatabase" Grid.Column="1" TextTrimming="CharacterEllipsis" Margin="0,0,0,3" />
+            <TextBlock Text="{DynamicResource UiFormat}" Grid.Row="1" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,3" />
+            <TextBlock x:Name="ReviewFormat" Grid.Row="1" Grid.Column="1" TextTrimming="CharacterEllipsis" Margin="0,0,0,3" />
+            <TextBlock Text="{DynamicResource UiStorageLocations}" Grid.Row="2" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,3" />
+            <TextBlock x:Name="ReviewStorages" Grid.Row="2" Grid.Column="1" TextTrimming="CharacterEllipsis" Margin="0,0,0,3" />
+            <TextBlock Text="{DynamicResource UiSchedule}" Grid.Row="3" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,3" />
+            <TextBlock x:Name="ReviewSchedule" Grid.Row="3" Grid.Column="1" TextTrimming="CharacterEllipsis" Margin="0,0,0,3" />
+            <TextBlock Text="{DynamicResource UiTempFolder}" Grid.Row="4" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock x:Name="ReviewTemporary" Grid.Row="4" Grid.Column="1" TextTrimming="CharacterEllipsis" />
+           </Grid>
+          </StackPanel>
+         </Border>
+         <Expander x:Name="ReviewTechnicalDetails" Header="{DynamicResource UiFullPathsAndSettings}" Margin="0,6,0,0">
+          <TextBox x:Name="WizardSummary" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="{DynamicResource PanelBrush}" Padding="10" />
+         </Expander>
+         <TextBlock Text="{DynamicResource UiAfterSavingCheckTheSourceAndStorage}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
+        </StackPanel>
+       </StackPanel>
+      </ScrollViewer>
+      <Border Grid.Row="2" Padding="12,10" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+       <StackPanel>
+        <TextBlock x:Name="WizardError" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed" />
+        <DockPanel>
+         <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+          <Button x:Name="CancelEditorButton" Content="{DynamicResource UiCancel}" Click="CancelEditor_Click" />
+          <Button x:Name="WizardHelpButton" Content="{DynamicResource UiHelpForThisStep}" Click="OpenWizardHelp_Click" Margin="8,0,0,0" />
+         </StackPanel>
+         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="PreviousStepButton" Content="{DynamicResource UiBack}" Click="PreviousStep_Click" Margin="0,0,8,0" />
+          <Button x:Name="NextStepButton" Content="{DynamicResource UiNext}" Style="{StaticResource PrimaryButton}" Click="NextStep_Click" />
+          <Button x:Name="SaveButton" Content="{DynamicResource UiSave}" Style="{StaticResource PrimaryButton}" Click="Save_Click" Visibility="Collapsed" />
+         </StackPanel>
+        </DockPanel>
+       </StackPanel>
+      </Border>
+     </Grid>
+    </Border>
+   </Grid>
+   <Border x:Name="HistoryView" Grid.Row="2" Style="{StaticResource Card}" Visibility="Collapsed" SizeChanged="HistoryView_SizeChanged">
+   <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+     <StackPanel>
+      <DockPanel>
+       <Button x:Name="RefreshHistoryButton" DockPanel.Dock="Right" Content="{DynamicResource UiRefresh}" Click="RefreshHistory_Click" IsEnabled="False" Margin="8,0,0,0" />
+       <ComboBox x:Name="HistoryPeriod" DockPanel.Dock="Right" Width="132" Margin="8,0,0,0" SelectedIndex="0"
+                 SelectionChanged="HistoryFilter_Changed" AutomationProperties.Name="{DynamicResource UiRunDateRange}">
+        <ComboBoxItem Content="{DynamicResource UiAllTime}" Tag="0" />
+        <ComboBoxItem Content="{DynamicResource UiToday}" Tag="1" />
+        <ComboBoxItem Content="{DynamicResource UiLast7Days}" Tag="7" />
+        <ComboBoxItem Content="{DynamicResource UiLast30Days}" Tag="30" />
+       </ComboBox>
+       <ComboBox AutomationProperties.Name="{DynamicResource UiRunResult}" x:Name="HistoryStatusFilter" DockPanel.Dock="Right" Width="160" SelectionChanged="HistoryFilter_Changed" Margin="8,0,0,0" SelectedIndex="0">
+        <ComboBoxItem Content="{DynamicResource UiAllResults}" Tag="all" />
+        <ComboBoxItem Content="{DynamicResource UiNeedsAttention}" Tag="problems" />
+        <ComboBoxItem Content="{DynamicResource UiSuccessful}" Tag="succeeded" />
+        <ComboBoxItem Content="{DynamicResource UiRunning}" Tag="running" />
+       </ComboBox>
+       <TextBlock DockPanel.Dock="Left" Text="{DynamicResource UiSearch}" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+       <TextBox x:Name="HistorySearch" TextChanged="HistorySearch_Changed" ToolTip="{DynamicResource UiSearchByJobPathOrError}" AutomationProperties.Name="{DynamicResource UiSearchHistory}" />
+      </DockPanel>
+      <DockPanel Margin="0,6,0,0">
+       <Button DockPanel.Dock="Right" x:Name="DeliveryQueueButton" Content="{DynamicResource UiDeliveryQueue}" Click="DeliveryQueue_Click" Padding="10,4" Margin="8,0,0,0"/>
+       <TextBlock x:Name="HistorySummary" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
+     </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Padding="8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+     <StackPanel>
+      <DockPanel Margin="0,0,0,8">
+       <Button x:Name="ExportHistoryButton" DockPanel.Dock="Right" Content="{DynamicResource UiExportJson}" Command="{StaticResource EditPermission}" Click="ExportHistory_Click" IsEnabled="False" Margin="8,0,0,0" ToolTip="{DynamicResource UiExportAllRecordsMatchingCurrentFilters}" />
+       <Button x:Name="OpenRunDirectoryButton" DockPanel.Dock="Right" Content="{DynamicResource UiWorkingFolder}" Click="OpenRunDirectory_Click" IsEnabled="False" Padding="10,5" />
+       <Button x:Name="OpenHistoryCopyButton" DockPanel.Dock="Right" Content="{DynamicResource UiOpenSavedBackup}" Click="OpenHistoryCopy_Click" Visibility="Collapsed" Margin="0,0,8,0" />
+       <Button x:Name="OpenHistoryJobButton" DockPanel.Dock="Right" Content="{DynamicResource UiGoToJob}" Click="OpenHistoryJob_Click" IsEnabled="False" Padding="10,5" Margin="0,0,8,0" ToolTipService.ShowOnDisabled="True" />
+       <TextBlock Text="{DynamicResource UiSelectedRunDetails}" FontWeight="SemiBold" VerticalAlignment="Center" />
+      </DockPanel>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" x:Name="RetryDeliveryButton" Content="{DynamicResource UiRetryDelivery}" Visibility="Collapsed" IsEnabled="False"
+               ToolTipService.ShowOnDisabled="True" VerticalAlignment="Top" Margin="8,0,0,6" Command="{StaticResource EditPermission}" Click="RetryDelivery_Click" />
+       <TextBlock x:Name="RunNextStep" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,8" Visibility="Collapsed" />
+      </DockPanel>
+      <TextBox x:Name="RunDetails" Text="{DynamicResource UiSelectARunInTheTable}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Height="120" VerticalScrollBarVisibility="Auto" />
+     </StackPanel>
+    </Border>
+   <DataGrid x:Name="RunHistory" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="RunHistory_SelectionChanged">
+    <DataGrid.Columns>
+     <DataGridTextColumn Header="{Binding [UiStarted], Source={StaticResource ColumnLabels}}" Binding="{Binding StartedUtc, Converter={StaticResource LocalTimeConverter}, ConverterParameter=Seconds}" Width="145" />
+     <DataGridTextColumn Header="{Binding [UiJob], Source={StaticResource ColumnLabels}}" Binding="{Binding JobName}" Width="170">
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding JobName}" />
+       </Style>
+      </DataGridTextColumn.ElementStyle>
+     </DataGridTextColumn>
+     <DataGridTextColumn Header="{Binding [UiResult], Source={StaticResource ColumnLabels}}" Binding="{Binding StatusDescription}" Width="115">
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock" BasedOn="{StaticResource StatusLabel}">
+        <Setter Property="Tag" Value="{Binding ., Converter={StaticResource RunResultToneConverter}}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding StatusDescription}" />
+       </Style>
+      </DataGridTextColumn.ElementStyle>
+     </DataGridTextColumn>
+     <DataGridTextColumn Header="{Binding [UiDelivery], Source={StaticResource ColumnLabels}}" Binding="{Binding Converter={StaticResource RunDeliveryConverter}}" Width="*" MinWidth="140">
+      <DataGridTextColumn.ElementStyle>
+       <Style TargetType="TextBlock">
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTipService.ShowDuration" Value="30000" />
+        <Setter Property="ToolTip">
+         <Setter.Value>
+          <ToolTip>
+           <TextBlock MaxWidth="480" TextWrapping="Wrap" Text="{Binding PlacementTarget.Text, RelativeSource={RelativeSource AncestorType=ToolTip}}" />
+          </ToolTip>
+         </Setter.Value>
+        </Setter>
+       </Style>
+      </DataGridTextColumn.ElementStyle>
+     </DataGridTextColumn>
+     <DataGridTextColumn Header="{Binding [UiWorkingDirectory], Source={StaticResource ColumnLabels}}" Binding="{Binding WorkDirectory}" Visibility="Collapsed" />
+    </DataGrid.Columns>
+   </DataGrid>
+   </DockPanel>
+   </Border>
+   <Border x:Name="CopiesView" Grid.Row="2" Style="{StaticResource Card}" Visibility="Collapsed" SizeChanged="CopiesView_SizeChanged">
+    <DockPanel>
+     <Border x:Name="CopyRail" DockPanel.Dock="Left" Width="212" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource LineBrush}" Background="{DynamicResource PanelBrush}">
+      <DockPanel Margin="6">
+       <Button DockPanel.Dock="Top" Content="{DynamicResource UiAllJobs}" Click="JobsNavigation_Click" Margin="0,0,0,6" />
+       <ListBox x:Name="CopyBrowser" Background="Transparent" BorderThickness="0" DisplayMemberPath="Label"
+                Foreground="{DynamicResource TextBrush}" SelectionChanged="CopyBrowser_Changed" AutomationProperties.Name="{DynamicResource UiBackupsByJob}"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+        <ListBox.GroupStyle><GroupStyle>
+         <GroupStyle.HeaderTemplate><DataTemplate>
+          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,12,0,4"/>
+         </DataTemplate></GroupStyle.HeaderTemplate>
+        </GroupStyle></ListBox.GroupStyle>
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+         <Setter Property="Padding" Value="6,6"/><Setter Property="ToolTip" Value="{Binding Label}"/>
+         <Setter Property="TextBlock.TextWrapping" Value="Wrap"/>
+        </Style></ListBox.ItemContainerStyle>
+       </ListBox>
+      </DockPanel>
+     </Border>
+     <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+      <StackPanel><DockPanel>
+       <Button x:Name="RefreshCopiesButton" Content="{DynamicResource UiRefresh}" DockPanel.Dock="Right" Click="RefreshCopies_Click" IsEnabled="False" />
+       <Button x:Name="RecoveryKitsButton" Content="{DynamicResource UiRecoveryKits}" DockPanel.Dock="Right" Command="{StaticResource EditPermission}" Click="RecoveryKits_Click" IsEnabled="False" Margin="0,0,8,0" />
+       <TextBlock x:Name="CopiesSummary" Text="{DynamicResource UiLoadingList}" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,12,0" />
+      </DockPanel>
+      <Grid Margin="0,6,0,0">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="125" /><ColumnDefinition Width="130" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+       <StackPanel Margin="0,0,8,0"><TextBlock Text="{DynamicResource UiJob}" Foreground="{DynamicResource MutedBrush}" /><ComboBox x:Name="CopyJobFilter" DisplayMemberPath="Label" SelectedValuePath="Id" SelectionChanged="CopyFilter_Changed" AutomationProperties.Name="{DynamicResource UiFilterBackupsByJob}" /></StackPanel>
+       <StackPanel Grid.Column="1" Margin="0,0,8,0"><TextBlock Text="{DynamicResource UiStorage}" Foreground="{DynamicResource MutedBrush}" /><ComboBox x:Name="CopyStorageFilter" SelectedIndex="0" SelectionChanged="CopyFilter_Changed" AutomationProperties.Name="{DynamicResource UiFilterByStorageType}">
+        <ComboBoxItem Content="{DynamicResource UiAllLocations}" Tag="" /><ComboBoxItem Content="{DynamicResource UiLocalDisk}" Tag="local" /><ComboBoxItem Content="{DynamicResource UiNetworkShare}" Tag="network" /><ComboBoxItem Content="FTP / FTPS" Tag="ftp" /><ComboBoxItem Content="Google Drive" Tag="google" />
+       </ComboBox></StackPanel>
+       <StackPanel Grid.Column="2" Margin="0,0,8,0"><TextBlock Text="{DynamicResource UiBackupDate}" Foreground="{DynamicResource MutedBrush}" />
+        <ComboBox x:Name="CopyDateFilter" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="CopyFilter_Changed"
+         AutomationProperties.Name="{DynamicResource UiBackupCreationDateInLocalTime}" />
+       </StackPanel>
+       <StackPanel Grid.Column="3" Margin="0,0,8,0"><TextBlock Text="{DynamicResource UiNameOrPath}" Foreground="{DynamicResource MutedBrush}" /><TextBox x:Name="CopySearch" TextChanged="CopyFilter_Changed" AutomationProperties.Name="{DynamicResource UiSearchByJobNameOrPath}" /></StackPanel>
+       <Button Grid.Column="4" x:Name="ResetCopyFiltersButton" Content="{DynamicResource UiReset}" VerticalAlignment="Bottom" Click="ResetCopyFilters_Click" ToolTip="{DynamicResource UiShowBackupsForAllJobsAndDestinations}" />
+      </Grid></StackPanel>
+     </Border>
+     <Border DockPanel.Dock="Bottom" Padding="8" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+      <StackPanel>
+       <WrapPanel>
+        <Button x:Name="VerifyCopyButton" Content="{DynamicResource UiVerifyIntegrity}" Command="{StaticResource EditPermission}" Click="VerifyCopy_Click" IsEnabled="False" Margin="0,0,8,8" />
+        <Button x:Name="ExtractOneCButton" Content="{DynamicResource UiExtract1cv81cd}" Command="{StaticResource EditPermission}" Click="ExtractOneC_Click" Style="{StaticResource PrimaryButton}" IsEnabled="False" Visibility="Collapsed" Margin="0,0,8,8" ToolTip="{DynamicResource UiExtractTheDatabaseFromAVerifiedZip}" />
+        <Button x:Name="RestoreFilesButton" Content="{DynamicResource UiRestoreFiles}" Command="{StaticResource EditPermission}" Click="RestoreFiles_Click" Style="{StaticResource PrimaryButton}" IsEnabled="False" Visibility="Collapsed" Margin="0,0,8,8" ToolTipService.ShowOnDisabled="True" />
+        <Button x:Name="ExportCopyButton" Content="{DynamicResource UiSaveBackup}" Command="{StaticResource EditPermission}" Click="ExportCopy_Click" IsEnabled="False" Margin="0,0,8,8" ToolTipService.ShowOnDisabled="True" />
+        <Button x:Name="CancelCopyVerificationButton" Content="{DynamicResource UiCancelOperation}" Command="{StaticResource EditPermission}" Click="CancelCopyVerification_Click" IsEnabled="False" Margin="0,0,8,8" />
+        <Button x:Name="ConfirmEmptySourceCleanupButton" Content="{DynamicResource UiCleanUpOldBackups}" Command="{StaticResource EditPermission}" Click="ConfirmEmptySourceCleanup_Click" Visibility="Collapsed" Margin="0,0,8,8" />
+        <Button x:Name="OpenCopyDirectoryButton" Content="{DynamicResource UiOpenFolder}" Click="OpenCopyDirectory_Click" IsEnabled="False" Margin="0,0,0,8" />
+       </WrapPanel>
+       <Border x:Name="CopyExportProgressPanel" Visibility="Collapsed" Background="{DynamicResource InfoSurfaceBrush}" Padding="8,5" Margin="0,0,0,6">
+        <StackPanel><TextBlock x:Name="CopyExportProgressLabel" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="12" />
+         <ProgressBar x:Name="CopyExportProgressBar" Minimum="0" Maximum="1" Height="4" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource UiBackupExportProgress}" />
+        </StackPanel>
+       </Border>
+       <TextBlock x:Name="SelectedCopyPath" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4" />
+       <TextBlock x:Name="CopyRestoreReadiness" Visibility="Collapsed" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,4" />
+       <TextBlock x:Name="CopyVerificationStatus" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></TextBlock.Style>
+       </TextBlock>
+       <Expander x:Name="CopyDetailsPanel" Header="{DynamicResource UiBackupAndVerificationDetails}" Margin="0,4,0,0">
+        <ScrollViewer x:Name="CopyDetailsScroll" MaxHeight="150" VerticalScrollBarVisibility="Auto"><StackPanel Margin="4,6,4,0">
+       <TextBlock Text="{Binding Text, ElementName=CopyVerificationStatus}" TextWrapping="Wrap" />
+       <TextBox x:Name="CopyDetails" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Disabled" BorderThickness="0" Padding="0" Background="Transparent" Margin="0,6,0,0" />
+       <TextBlock Text="{DynamicResource UiThisListShowsSuccessfulBackupsVerificationResults}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0" />
+        </StackPanel></ScrollViewer>
+       </Expander>
+      </StackPanel>
+     </Border>
+     <DataGrid x:Name="Copies" Style="{StaticResource OverviewTable}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionChanged="Copies_SelectionChanged">
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="{Binding [UiCreated], Source={StaticResource ColumnLabels}}" Binding="{Binding CompletedUtc, Converter={StaticResource LocalTimeConverter}, ConverterParameter=Seconds}" Width="140" />
+       <DataGridTemplateColumn Header="{Binding [UiJob], Source={StaticResource ColumnLabels}}" Width="*" MinWidth="125" SortMemberPath="JobName">
+        <DataGridTemplateColumn.CellTemplate>
+         <DataTemplate>
+          <TextBlock Text="{Binding JobName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0">
+           <TextBlock.ToolTip>
+            <TextBlock Text="{Binding JobName}" TextWrapping="Wrap" MaxWidth="480" />
+           </TextBlock.ToolTip>
+          </TextBlock>
+         </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+       </DataGridTemplateColumn>
+       <DataGridTemplateColumn Header="{Binding [UiStorage], Source={StaticResource ColumnLabels}}" Width="110" SortMemberPath="StorageCategory">
+        <DataGridTemplateColumn.CellTemplate>
+         <DataTemplate>
+          <TextBlock Text="{Binding CompactStorage}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0" ToolTipService.ShowDuration="30000">
+           <TextBlock.ToolTip>
+            <TextBlock Text="{Binding StorageHelp}" TextWrapping="Wrap" MaxWidth="480" />
+           </TextBlock.ToolTip>
+          </TextBlock>
+         </DataTemplate>
+        </DataGridTemplateColumn.CellTemplate>
+       </DataGridTemplateColumn>
+       <DataGridTextColumn Header="{Binding [UiProtection], Source={StaticResource ColumnLabels}}" Binding="{Binding EncryptionDescription}" Width="100" />
+       <DataGridTemplateColumn Header="{Binding [UiLastCheck], Source={StaticResource ColumnLabels}}" Width="150"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding CheckSummary}" Tag="{Binding CheckTone}" Style="{StaticResource StatusLabel}" ToolTip="{Binding CheckHelp}" FontSize="12" VerticalAlignment="Center" Margin="4,0" /></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+      </DataGrid.Columns>
+     </DataGrid>
+    </DockPanel>
+   </Border>
+   <Grid x:Name="AgentView" Grid.Row="2" MaxWidth="900" Visibility="Collapsed">
+    <Grid.Resources>
+     <Style x:Key="SettingsCard" TargetType="Border" BasedOn="{StaticResource Card}">
+      <Setter Property="Padding" Value="16,12" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+     </Style>
+     <Style x:Key="SettingsHeading" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+     </Style>
+    </Grid.Resources>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <WrapPanel Margin="0,0,0,4" AutomationProperties.Name="{DynamicResource UiSettingsSections}">
+     <WrapPanel.Resources>
+      <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+       <Setter Property="MinHeight" Value="32" />
+       <Setter Property="Padding" Value="10,6" />
+       <Setter Property="Margin" Value="0,0,8,8" />
+       <Setter Property="Background" Value="Transparent" />
+       <Setter Property="BorderBrush" Value="Transparent" />
+       <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        </Trigger>
+        <Trigger Property="Tag" Value="Active">
+         <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+         <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
+         <Setter Property="FontWeight" Value="SemiBold" />
+         <Setter Property="AutomationProperties.ItemStatus" Value="{DynamicResource UiSelectedState}" />
+        </Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+         <Setter Property="BorderBrush" Value="{DynamicResource LinkBrush}" />
+        </Trigger>
+       </Style.Triggers>
+      </Style>
+     </WrapPanel.Resources>
+     <Button x:Name="GeneralSettingsButton" Content="{DynamicResource UiGeneral}" CommandParameter="general" Tag="Active" Click="SettingsSection_Click" />
+     <Button x:Name="BackgroundSettingsButton" Content="{DynamicResource UiBackground}" CommandParameter="background" Click="SettingsSection_Click" />
+     <Button x:Name="UpdatesSettingsButton" Content="{DynamicResource UiUpdates}" CommandParameter="updates" Click="SettingsSection_Click" />
+     <Button x:Name="ConnectionsSettingsButton" Content="{DynamicResource UiConnections}" CommandParameter="connections" Click="SettingsSection_Click" />
+     <Button x:Name="HelpSettingsButton" Content="{DynamicResource UiHelp}" CommandParameter="help" Click="SettingsSection_Click" Margin="0,0,0,8" />
+    </WrapPanel>
+    <ScrollViewer x:Name="SettingsContentScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <Grid TextBlock.FontSize="14">
+       <StackPanel x:Name="GeneralSettingsSection">
+        <Border Style="{StaticResource SettingsCard}">
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="*" />
+           <ColumnDefinition Width="220" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+           <TextBlock Text="{DynamicResource UiLanguage}" Style="{StaticResource SettingsHeading}" />
+           <TextBlock Text="{DynamicResource UiLanguageHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+          <ComboBox x:Name="LanguagePicker" Grid.Column="1" VerticalAlignment="Center" SelectedValuePath="Tag" SelectionChanged="Language_Changed" AutomationProperties.Name="{DynamicResource UiLanguage}">
+           <ComboBoxItem Content="Русский" Tag="ru" />
+           <ComboBoxItem Content="English" Tag="en" />
+          </ComboBox>
+         </Grid>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <Grid>
+          <Grid.ColumnDefinitions>
+           <ColumnDefinition Width="*" />
+           <ColumnDefinition Width="220" />
+          </Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+           <TextBlock Text="{DynamicResource UiTheme}" Style="{StaticResource SettingsHeading}" />
+           <TextBlock Text="{DynamicResource UiThemeHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+          <ComboBox x:Name="ThemePicker" Grid.Column="1" VerticalAlignment="Center" SelectedValuePath="Tag" SelectionChanged="Theme_Changed" AutomationProperties.Name="{DynamicResource UiTheme}">
+           <ComboBoxItem Content="{DynamicResource UiThemeSystem}" Tag="System" />
+           <ComboBoxItem Content="{DynamicResource UiThemeLight}" Tag="Light" />
+           <ComboBoxItem Content="{DynamicResource UiThemeDark}" Tag="Dark" />
+          </ComboBox>
+         </Grid>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiEditTitle}" Style="{StaticResource SettingsHeading}"/>
+          <TextBlock x:Name="EditLockStatus" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+          <WrapPanel Margin="0,8,0,0">
+           <Button x:Name="ManageEditPassword" Click="ManageEditPassword_Click" Margin="0,0,8,0"/>
+           <Button x:Name="RemoveEditPassword" Content="{DynamicResource UiEditRemove}" Click="RemoveEditPassword_Click"/>
+          </WrapPanel>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+       <StackPanel x:Name="BackgroundSettingsSection" Visibility="Collapsed">
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiServiceHeading}" Style="{StaticResource SettingsHeading}" />
+          <TextBlock x:Name="ServiceStatus" Text="{DynamicResource UiServiceChecking}" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <WrapPanel Margin="0,0,0,4">
+           <Button x:Name="StartServiceButton" Content="{DynamicResource UiStartService}" IsEnabled="False" Click="StartService_Click" Margin="0,0,8,6" />
+           <Button x:Name="StopServiceButton" Content="{DynamicResource UiStopService}" IsEnabled="False" Click="StopService_Click" Margin="0,0,0,6" />
+          </WrapPanel>
+          <Expander x:Name="ServiceSetupPanel" Header="{DynamicResource UiServiceSettings}" Margin="0,0,0,0"><StackPanel Margin="0,8,0,0">
+           <TextBlock Text="{DynamicResource UiWindowsUser}" />
+           <ComboBox x:Name="ServiceAccount" IsEditable="True" IsTextSearchEnabled="False" Margin="0,6,0,10" AutomationProperties.Name="{DynamicResource UiChooseOrEnterAWindowsServiceAccount}" />
+           <TextBlock Text="{DynamicResource UiWindowsPassword}" />
+           <PasswordBox x:Name="ServicePassword" MaxLength="512" Margin="0,6,0,12" AutomationProperties.Name="{DynamicResource UiWindowsServiceAccountPassword}" />
+           <Button x:Name="InstallServiceButton" Content="{DynamicResource UiInstallService}" IsEnabled="False" HorizontalAlignment="Left" Click="InstallService_Click" />
+           <Button x:Name="RemoveServiceButton" Content="{DynamicResource UiRemoveService}" IsEnabled="False" Click="RemoveService_Click" HorizontalAlignment="Left" Margin="0,8,0,0" />
+           <Expander Header="{DynamicResource UiAccountAndAccessRequirements}" Margin="0,8,0,0"><StackPanel Margin="0,8,0,0">
+            <TextBlock Text="{DynamicResource UiEnterYourWindowsPasswordInsteadOfA}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock x:Name="ServiceAccountHint" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
+            <TextBlock Text="{DynamicResource UiReinstallTheServiceAfterAPasswordChange}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource MutedBrush}" />
+           </StackPanel></Expander>
+          </StackPanel></Expander>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiOtherStartup}" Style="{StaticResource SettingsHeading}" />
+          <Expander x:Name="StartupSettingsPanel" Header="{DynamicResource UiStartup}"><StackPanel Margin="0,8,0,0">
+           <CheckBox x:Name="AgentStartup" Content="{DynamicResource UiStartAtSignIn}" Margin="0,0,0,8" />
+           <Button x:Name="SaveStartupButton" Content="{DynamicResource UiSaveStartup}" HorizontalAlignment="Left" Click="SaveStartup_Click" IsEnabled="False" />
+           <TextBlock x:Name="StartupStatus" Text="{DynamicResource UiAppliesAtTheNextWindowsSignIn}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource MutedBrush}" />
+          </StackPanel></Expander>
+          <Expander Header="{DynamicResource UiBackUpOnlyWhileTheWindowIs}" Margin="0,8,0,0"><StackPanel Margin="0,10,0,0">
+           <TextBlock Text="{DynamicResource UiThisModeReplacesTheBackgroundAgentAnd}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+           <WrapPanel Margin="0,10,0,0"><Button x:Name="StartScheduleButton" Content="{DynamicResource UiStartInWindow}" Click="StartSchedule_Click" IsEnabled="False" /><Button x:Name="StopScheduleButton" Content="{DynamicResource UiStop}" Margin="8,0,0,0" Click="StopSchedule_Click" IsEnabled="False" /></WrapPanel>
+           <TextBlock x:Name="SchedulerStatus" Text="{DynamicResource UiInWindowSchedulingIsOff}" TextWrapping="Wrap" Margin="0,8,0,0" />
+          </StackPanel></Expander>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+       <StackPanel x:Name="UpdatesSettingsSection" Visibility="Collapsed">
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock x:Name="InstalledVersion" Style="{StaticResource SettingsHeading}" />
+          <TextBlock x:Name="UpdateStatus" Text="{DynamicResource UiUpdatesHaveNotBeenCheckedYet}" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <WrapPanel><Button x:Name="CheckUpdatesButton" IsEnabled="False" Style="{StaticResource PrimaryButton}" Content="{DynamicResource UiUpdateCheck}" Click="CheckUpdates_Click" Margin="0,0,8,8" />
+           <Button x:Name="InstallUpdateButton" Content="{DynamicResource UiUpdateInstall}" Click="InstallUpdate_Click" IsEnabled="False" Margin="0,0,8,8" />
+           <Button x:Name="UpdateReleaseButton" Content="{DynamicResource UiWhatsNew}" Click="OpenUpdateRelease_Click" IsEnabled="False" Margin="0,0,8,8" />
+           <Button x:Name="CancelUpdateButton" Content="{DynamicResource UiCancelAction}" Click="CancelUpdate_Click" Visibility="Collapsed" Margin="0,0,0,8" /></WrapPanel>
+          <ProgressBar x:Name="UpdateProgress" Height="8" Minimum="0" Maximum="100" Visibility="Collapsed" Margin="0,4,0,8" />
+          <TextBlock x:Name="UpdateResultStatus" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,10" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiAutomaticUpdate}" Style="{StaticResource SettingsHeading}" />
+          <CheckBox x:Name="AutomaticUpdateChecks" Content="{DynamicResource UiAutomaticUpdateChecks}" IsChecked="True" Click="UpdatePreference_Click" Margin="0,10,0,10" />
+          <CheckBox x:Name="UpdateOnExit" Content="{DynamicResource UiInstallUpdatesOnFullExit}" Click="UpdatePreference_Click" Margin="0,0,0,12" />
+          <Expander Header="{DynamicResource UiPrereleasesAndGithubAccess}"><StackPanel Margin="0,10,0,0">
+           <CheckBox x:Name="IncludePreviewUpdates" Content="{DynamicResource UiIncludePreview}" IsChecked="True" Click="UpdatePreference_Click" Margin="0,0,0,12" />
+           <TextBlock Text="{DynamicResource UiUpdatesRetainJobsAndBackupsTheAgent}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" />
+           <Expander x:Name="UpdateAccessPanel" Header="{DynamicResource UiPrivateGithubAccess}" IsEnabled="False"><StackPanel Margin="0,8,0,0">
+            <TextBlock Text="{DynamicResource UiForPrivateRepositoriesOnlyUseAGithub}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+            <Button Content="{DynamicResource UiCreateGithubToken}" Click="CreateUpdateToken_Click" HorizontalAlignment="Left" Margin="0,10,0,10" />
+            <PasswordBox x:Name="GitHubUpdateToken" Margin="0,0,0,10" MaxLength="1024" AutomationProperties.Name="{DynamicResource UiGithubTokenForUpdates}" />
+            <WrapPanel><Button Content="{DynamicResource UiSaveToken}" Click="SaveUpdateToken_Click" Margin="0,0,8,6" /><Button Content="{DynamicResource UiRemoveToken}" Click="DeleteUpdateToken_Click" Margin="0,0,0,6" /></WrapPanel>
+            <TextBlock x:Name="UpdateTokenStatus" Text="{DynamicResource UiNoTokenSaved}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" />
+           </StackPanel></Expander>
+          </StackPanel></Expander>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+       <StackPanel x:Name="ConnectionsSettingsSection" Visibility="Collapsed">
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiServer}" Style="{StaticResource SettingsHeading}" />
+          <TextBox x:Name="ServerAddress" IsReadOnly="True" Text="{DynamicResource UiCheckingConnection}" Margin="0,0,0,8" AutomationProperties.Name="{DynamicResource UiManagementServerAddress}" />
+          <TextBlock x:Name="ServerConnectionLastSuccess" Style="{StaticResource ConnectionStatusText}" Margin="0,0,0,4" />
+          <WrapPanel Margin="0,0,0,6">
+           <Button x:Name="CheckServerConnectionButton" Content="{DynamicResource UiServerCheck}" Style="{StaticResource PrimaryButton}" IsEnabled="False" Visibility="Collapsed" Click="CheckServerConnection_Click" Margin="0,0,8,4" />
+           <Button x:Name="ConnectServerMonitoringButton" Content="{DynamicResource UiServerConnect}" Click="ConnectServerMonitoring_Click" Margin="0,0,8,4" />
+           <Button x:Name="DisconnectServerMonitoringButton" Content="{DynamicResource UiDisconnect}" IsEnabled="False" Visibility="Collapsed" Click="DisconnectServerMonitoring_Click" Margin="0,0,0,4" />
+          </WrapPanel>
+          <TextBlock x:Name="ServerConnectionCheckStatus" Style="{StaticResource ConnectionStatusText}" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="ServerMonitoringStatus" Style="{StaticResource ConnectionStatusText}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,10" />
+          <Button x:Name="RecoveryKitExportButton" Content="{DynamicResource UiAllowBackupDownloadsThroughTheServer}" Click="RecoveryKitExport_Click"
+              HorizontalAlignment="Left" Margin="0,0,0,12" Visibility="Collapsed" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiJobSource}" Style="{StaticResource SettingsHeading}" />
+          <ComboBox x:Name="AgentModePicker" MaxWidth="360" HorizontalAlignment="Left" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="AgentMode_Changed" Margin="0,0,0,8" AutomationProperties.Name="{DynamicResource UiJobSource}" />
+          <StackPanel x:Name="ServerPanel" Visibility="Collapsed">
+           <TextBlock Text="{DynamicResource UiAnAdministratorEditsServerJobsAfterApplying}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6" />
+          </StackPanel>
+           <Expander Header="{DynamicResource UiConnectionIntervalAndAgentId}" Margin="0,6,0,12"><StackPanel Margin="0,10,0,0">
+            <TextBlock x:Name="AgentIdentity" TextWrapping="Wrap" Margin="0,0,0,10" />
+            <TextBlock Text="{DynamicResource UiIntervalInSecondsLabel}" /><TextBox x:Name="SyncInterval" AutomationProperties.Name="{DynamicResource UiServerConnectionIntervalInSeconds}" Text="60" Width="120" HorizontalAlignment="Left" Margin="0,6,0,10" />
+            <TextBlock Text="{DynamicResource UiChooseApplyModeToSaveTheInterval}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" />
+           </StackPanel></Expander>
+          <Button x:Name="SaveAgentSettingsButton" Content="{DynamicResource UiApplyMode}" HorizontalAlignment="Left" Click="SaveAgentSettings_Click" IsEnabled="False" />
+          <TextBlock Text="{DynamicResource UiStopAutomaticBackupsBeforeSwitchingModesLocal}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiNotifications}" Style="{StaticResource SettingsHeading}" />
+          <Button x:Name="NotificationSettingsButton" Content="{DynamicResource UiNotificationSettings}" Click="Notifications_Click" HorizontalAlignment="Left"/>
+          <TextBlock x:Name="NotificationsStatus" Style="{StaticResource ConnectionStatusText}" Margin="0,6,0,0"/>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+           <Expander Header="{DynamicResource UiPublicHubForStorageGateways}"><StackPanel Margin="0,10,0,0">
+            <TextBlock Text="{DynamicResource UiRequiresAPublicHttpsAddressCertificateAnd}" TextWrapping="Wrap" />
+            <WrapPanel Margin="0,10,0,0"><Button Content="{DynamicResource UiImportHubJson}" Click="HubImport_Click"/><Button Content="{DynamicResource UiDisableHub}" Margin="8,0,0,0" Click="HubDisable_Click"/></WrapPanel>
+            <Button Content="{DynamicResource UiGatewayConnectionGuide}" Click="StorageBridgeHelp_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+            <TextBlock x:Name="HubStatus" Text="{DynamicResource UiTheHubIsOffByDefault}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+           </StackPanel></Expander>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+       <StackPanel x:Name="HelpSettingsSection" Visibility="Collapsed">
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <Button x:Name="OpenUserGuideButton" Content="{DynamicResource UiUserGuide}" Click="OpenUserGuide_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8" />
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiDiagnostics}" Style="{StaticResource SettingsHeading}" />
+          <WrapPanel>
+            <Button x:Name="ExportDiagnosticsButton" Content="{DynamicResource UiSaveDiagnostics}" Command="{StaticResource EditPermission}" Click="ExportDiagnostics_Click" Margin="0,0,8,8" />
+           <Button x:Name="OpenLogsButton" Content="{DynamicResource UiOpenLogs}" Click="OpenLogs_Click" Margin="0,0,0,8" /></WrapPanel>
+          <TextBlock x:Name="DiagnosticsStatus" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <Expander Header="{DynamicResource UiReportContents}" Margin="0"><TextBlock Text="{DynamicResource UiTheReportIncludesAppVersionSystemDetails}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" /></Expander>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <TextBlock Text="{DynamicResource UiAbout}" Style="{StaticResource SettingsHeading}" />
+          <WrapPanel><Button x:Name="CopyBuildInfoButton" Content="{DynamicResource UiCopyVersionForSupport}" Click="CopyBuildInfo_Click" Margin="0,0,0,8" /></WrapPanel>
+          <TextBlock x:Name="BuildInfoStatus" TextWrapping="Wrap" Margin="0,0,0,8" />
+          <Expander Header="{DynamicResource UiVersionAndBuildDetails}" Margin="0,0,0,14"><TextBox x:Name="BuildInfo" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0" Margin="0,10,0,0" AutomationProperties.Name="{DynamicResource UiVersionAndBuildDetails}" /></Expander>
+         </StackPanel>
+        </Border>
+        <Border Style="{StaticResource SettingsCard}">
+         <StackPanel>
+          <Expander Header="{DynamicResource UiExitApplication}"><StackPanel>
+          <TextBlock Text="{DynamicResource UiExitingCompletelyStopsAutomaticBackupsAndCancels}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+           <Button x:Name="ExitFullyButton" Content="{DynamicResource UiExitCompletely}" Command="{StaticResource EditPermission}" Click="ExitFully_Click" HorizontalAlignment="Left" Margin="0,10,0,0" /></StackPanel></Expander>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+      </Grid>
+    </ScrollViewer>
+   </Grid>
+   <StackPanel Grid.Row="3">
+       <Border x:Name="BackupProgressPanel" Visibility="Collapsed" Padding="8,6" Margin="0,3,0,0" Background="{DynamicResource InfoSurfaceBrush}">
+        <StackPanel>
+         <Thumb x:Name="DeliveryProgressResize" Height="10" Cursor="SizeNS" Focusable="True"
+                Visibility="{Binding Visibility, ElementName=DeliveryProgressScroll}"
+                DragDelta="DeliveryProgressResize_DragDelta" PreviewKeyDown="DeliveryProgressResize_KeyDown"
+                AutomationProperties.Name="{DynamicResource UiResizeTheStorageList}"
+                ToolTip="{DynamicResource UiDragUpOrDownOrUseThe}">
+          <Thumb.Template>
+           <ControlTemplate TargetType="Thumb">
+            <Grid Background="Transparent">
+             <Border x:Name="Grip" Width="44" Height="3" CornerRadius="1.5" Background="{DynamicResource MutedBrush}" />
+            </Grid>
+            <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource LinkBrush}" /></Trigger>
+             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource LinkBrush}" /></Trigger>
+             <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource LinkBrush}" /></Trigger>
+            </ControlTemplate.Triggers>
+           </ControlTemplate>
+          </Thumb.Template>
+         </Thumb>
+         <TextBlock x:Name="BackupProgressLabel" FontSize="12" TextWrapping="Wrap" />
+         <ProgressBar x:Name="BackupProgressBar" Minimum="0" Maximum="100" Height="6" Margin="0,4,0,0" AutomationProperties.Name="{DynamicResource UiCurrentBackupStageProgress}" />
+         <ScrollViewer x:Name="DeliveryProgressScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+         <ItemsControl x:Name="BackupDestinationProgressList">
+          <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,6,0,0">
+           <TextBlock Text="{Binding Label}" FontSize="12" TextWrapping="Wrap" />
+           <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding Indeterminate}" Maximum="100" Height="4" Margin="0,3,0,0" AutomationProperties.Name="{DynamicResource UiStorageDeliveryProgress}" />
+          </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+         </ItemsControl>
+         </ScrollViewer>
+        </StackPanel>
+       </Border>
+       <ProgressBar x:Name="JobProgress" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,3,0,0" AutomationProperties.Name="{DynamicResource UiCreatingBackup}" />
+   <Border Background="{DynamicResource StatusSurfaceBrush}" CornerRadius="6" Padding="8,4" Margin="0,4,0,0">
+    <ScrollViewer MaxHeight="64" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><TextBlock x:Name="Status" Text="{DynamicResource UiLoadingSettings}" TextWrapping="Wrap" Foreground="{DynamicResource StatusTextBrush}" /></ScrollViewer>
+   </Border>
+   </StackPanel>
+  </Grid>
+ </DockPanel>
+</Window>

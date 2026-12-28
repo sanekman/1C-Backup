@@ -1,0 +1,69 @@
+@inherits LayoutComponentBase
+@inject ServerOptions Settings
+@inject NavigationManager Navigation
+
+<a class="skip-content" href="@(new Uri(Navigation.Uri).PathAndQuery + "#workspace")">К содержимому</a>
+<header>
+    <AuthorizeView>
+        <Authorized>
+            <button class="quiet menu-toggle" type="button" data-menu-toggle hidden
+                    aria-controls="console-menu" aria-expanded="true">☰ Меню</button>
+        </Authorized>
+    </AuthorizeView>
+    <AuthorizeView Roles="@ServerAuthentication.Operator">
+        <Authorized><a class="brand" href="operator">@Settings.DisplayName</a></Authorized>
+        <NotAuthorized><a class="brand" href="./">@Settings.DisplayName</a></NotAuthorized>
+    </AuthorizeView>
+    <div class="header-actions">
+        <button type="button" class="quiet theme-toggle" data-theme-toggle hidden></button>
+        <AuthorizeView>
+            <Authorized>
+                <form action="session/logout" method="post"><AntiforgeryToken /><button class="quiet" type="submit">Выйти</button></form>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+</header>
+<div class="console-layout">
+    <AuthorizeView>
+        <Authorized Context="session">
+            <nav id="console-menu" aria-label="Основное меню">
+                @if (session.User.IsInRole(ServerAuthentication.Administrator))
+                {
+                    <h2>Мониторинг</h2>
+                    <a href="./" aria-current="@Current("agents")">Агенты</a>
+                    <a href="problems" aria-current="@Current("problems")">Проблемы</a>
+                    <a href="notifications-preview" aria-current="@Current("notifications-preview")">Оповещения</a>
+                    <h2>Управление</h2>
+                    <a href="connect" aria-current="@Current("connect")">Подключить агент</a>
+                    <a href="folders" aria-current="@Current("folders")">Папки агентов</a>
+                    <a href="recovery-downloads" aria-current="@Current("recovery-downloads")">Заявки на скачивание</a>
+                    <h2>Администрирование</h2>
+                    <a href="operators" aria-current="@Current("operators")">Операторы</a>
+                    <a href="settings" aria-current="@Current("settings")">Настройки сервера</a>
+                    <a href="settings-transfer" aria-current="@Current("settings-transfer")">Перенос настроек</a>
+                    <a href="audit" aria-current="@Current("audit")">Журнал действий</a>
+                }
+                else
+                {
+                    <a href="operator" aria-current="@Current("operator")">Задания</a>
+                }
+                <a href="account" aria-current="@Current("account")">Изменить пароль</a>
+            </nav>
+        </Authorized>
+    </AuthorizeView>
+    <main id="workspace" tabindex="-1">@Body</main>
+</div>
+<footer>Связь с агентом и результат резервного копирования — отдельные состояния. Время показано в поясе: @Clock.ZoneLabel. Смещение относительно UTC указано рядом с датой.
+    @if (Clock.LoadWarning) { <p class="error">Настройку часового пояса прочитать не удалось. Временно используется UTC; сохраните нужный пояс в настройках сервера.</p> }
+    <small>Сборка: @Build</small></footer>
+@code {
+    private string? Current(string section)
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#', '/')[0];
+        var active = path switch { "" => "agents", "system" => "settings", _ => path };
+        return active.Equals(section, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+    }
+
+    private static string Build => typeof(ServerHost).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "unknown";
+}

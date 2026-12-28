@@ -1,0 +1,13 @@
+name: Verify retention across the latest two Windows alphas
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/local-backup-agent']
+    paths: ['.github/workflows/windows-retention-upgrade.yml', 'tests/distribution/retention_upgrade.ps1', '.github/workflows/agent-upgrade.yml', 'tests/distribution/recent_agent_versions.py']
+
+permissions:
+  contents: read
+
+jobs:
+  retention-upgrade:
+    uses: ./.github/workflows/agent-upgrade.yml
