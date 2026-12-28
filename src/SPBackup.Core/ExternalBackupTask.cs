@@ -44,7 +44,7 @@ public sealed record ExternalBackupTask(ExternalBackupMonitor Monitor, ExternalB
     public DateTimeOffset? LatestFinishedUtc => Latest is null ? null : FinishedUtc(Latest);
     public string ResultDetails => ResultDescription + (FreshnessDetails.Length == 0 ? "" : "\n" + FreshnessDetails)
         + (Poll is null ? AgentText.Get("\nОпрос с текущими настройками ещё не выполнялся.") : AgentText.Get("\nПоследний опрос: ") + Poll.PolledUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss"))
-        + (Poll?.Error is { } error ? "\n" + Monitoring.MonitoredPollErrors.Describe(Poll.ErrorCode) + "\n" + error : "")
+        + (Poll?.Error is { } error ? "\n" + AgentText.Get(Monitoring.MonitoredPollErrors.Describe(Poll.ErrorCode)) + "\n" + error : "")
         + (Latest is null ? "" : "\n" + Latest.Observation.DatabaseName + " · " + Latest.Observation.FinishedAt.ToString("dd.MM.yyyy HH:mm:ss")
             + " · " + Latest.Observation.TimeZoneId + "\n" + Latest.Observation.EvidenceDescription)
         + (Latest?.Observation.Error == SqlServerBackupHistorySource.DamagedBackup ? "\n" + AgentText.Get(Latest.Observation.Error) : "")
