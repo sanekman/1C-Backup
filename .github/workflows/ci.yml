@@ -559,7 +559,10 @@ jobs:
         shell: pwsh
         run: |
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'OneCBackup')) { throw 'Expected an unused test profile.' }
-      - run: python tests/distribution/installer_smoke.py
+      - shell: pwsh
+        run: |
+          if ($env:Version) { $env:SPBACKUP_CANDIDATE_VERSION = $env:Version }
+          python tests/distribution/installer_smoke.py
       - name: Check closed beta upgrade
         if: inputs.closed_beta_candidate || (github.ref_type == 'tag' && contains(github.ref_name, '-beta.'))
         shell: pwsh
