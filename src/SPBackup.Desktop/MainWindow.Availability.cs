@@ -38,28 +38,28 @@ public partial class MainWindow
             {
                 CapacityPanel.Visibility = Visibility.Visible;
                 CapacityText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
-                CapacityText.Text = "Получение сведений о свободном месте…";
+                CapacityText.Text = DesktopLanguage.Text("UiCheckingFreeSpace");
             }
-            else AvailabilityText.Text = "Поиск проверенной копии…";
+            else AvailabilityText.Text = DesktopLanguage.Text("UiFindingAVerifiedBackup");
             // Do not start disk or network calls for every row crossed during keyboard navigation.
             await Task.Delay(250, token);
             if (!capacity)
             {
                 if (catalogUnavailable || copyCheckReadError is not null)
                 {
-                    AvailabilityText.Text = "Сведения о проверенных копиях недоступны. Обновите список резервных копий.";
+                    AvailabilityText.Text = DesktopLanguage.Text("UiVerificationDataUnavailableRefreshTheBackupList");
                     return;
                 }
                 var point = await Task.Run(() => BackupAvailability.LatestVerifiedAsync(job, points, checks, token), token);
                 token.ThrowIfCancellationRequested();
                 if (point is null)
                 {
-                    AvailabilityText.Text = points.Count == 0 ? "В каталоге нет копий этого задания."
-                        : "Нет проверенной точки без пропусков для текущего источника. Откройте «Резервные копии» и проверьте целостность.";
+                    AvailabilityText.Text = points.Count == 0 ? DesktopLanguage.Text("UiNoBackupsForThisJobInThe")
+                        : DesktopLanguage.Text("UiNoCompleteVerifiedRecoveryPointForThis");
                     return;
                 }
                 verifiedPoint = point;
-                AvailabilityText.Text = $"Последняя проверенная копия от {point.CompletedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss} · целостность проверена {checks[point.Id].CheckedUtc.ToLocalTime():dd.MM.yyyy HH:mm}.";
+                AvailabilityText.Text = string.Format(DesktopLanguage.Text("UiLatestVerifiedBackupFromIntegrityChecked"), point.CompletedUtc.ToLocalTime(), checks[point.Id].CheckedUtc.ToLocalTime());
                 VerifiedPointButton.Visibility = Visibility.Visible;
                 return;
             }
@@ -73,7 +73,7 @@ public partial class MainWindow
                 var prefix = $"№{i + 1} · ";
                 if (target.StorageKind is not (StorageKind.LocalDirectory or StorageKind.NetworkShare))
                 {
-                    lines.Add(prefix + "Квота этого хранилища не предоставляется.");
+                    lines.Add(prefix + DesktopLanguage.Text("UiStorageQuotaUnavailable"));
                     continue;
                 }
                 try
@@ -81,28 +81,28 @@ public partial class MainWindow
                     var forecast = await Task.Run(() => BackupAvailability.CapacityAsync(backupStorage, target, points, token), token)
                         .WaitAsync(TimeSpan.FromSeconds(10), token);
                     if (forecast.FreeBytes is not long free)
-                        lines.Add(prefix + "Свободное место неизвестно. Проверьте доступ к папке.");
+                        lines.Add(prefix + DesktopLanguage.Text("UiFreeSpaceUnknownCheckFolderAccess"));
                     else
                     {
                         var remaining = forecast.CopiesRemaining;
                         var low = remaining is < 2 || free == 0;
                         warning |= low;
-                        var culture = CultureInfo.GetCultureInfo("ru-RU");
+                        var culture = CultureInfo.GetCultureInfo(DesktopLanguage.Preference == "en" ? "en-US" : "ru-RU");
                         var available = (free / 1048576d).ToString("N1", culture);
                         var estimate = remaining is long count
-                            ? $"Примерное число новых копий — {count.ToString("N0", culture)}. Расчёт по среднему размеру (копий в выборке — {forecast.Samples})."
-                            : "Пока нет данных для прогноза.";
-                        lines.Add(prefix + (low ? "Мало места. " : "") + $"Свободно {available} МБ. " + estimate);
+                            ? string.Format(DesktopLanguage.Text("UiEstimatedCapacityMoreBackupsBasedOnThe"), count.ToString("N0", culture), forecast.Samples)
+                            : DesktopLanguage.Text("UiInsufficientDataForAnEstimate");
+                        lines.Add(prefix + (low ? (DesktopLanguage.Text("UiLowSpace") + " ") : "") + (string.Format(DesktopLanguage.Text("UiFreeSpaceMb"), available) + " ") + estimate);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
-                { lines.Add(prefix + "Не удалось получить объём. Проверьте путь и доступ к хранилищу."); }
+                { lines.Add(prefix + DesktopLanguage.Text("UiCouldNotDetermineCapacityCheckStoragePath")); }
                 token.ThrowIfCancellationRequested();
                 CapacityText.Text = string.Join(Environment.NewLine, lines);
             }
             token.ThrowIfCancellationRequested();
             CapacityText.Text = string.Join(Environment.NewLine, lines) +
-                "\nОценка для этого задания без очистки и других записей. Квота службы может отличаться.";
+                ("\n" + DesktopLanguage.Text("UiEstimateForThisJobExcludesCleanupAnd"));
             CapacityText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, warning ? "WarningBrush" : "MutedBrush");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -110,8 +110,8 @@ public partial class MainWindow
         {
             if (token.IsCancellationRequested) return;
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex);
-            if (capacity) CapacityText.Text = "Сведения о хранилищах недоступны.";
-            else AvailabilityText.Text = "Не удалось определить проверенную копию. Проверьте доступ к источнику.";
+            if (capacity) CapacityText.Text = DesktopLanguage.Text("UiStorageDetailsUnavailable");
+            else AvailabilityText.Text = DesktopLanguage.Text("UiCannotIdentifyAVerifiedBackupCheckSource");
         }
         finally { if (availabilityQuery == query) availabilityQuery = null; }
     }
@@ -121,12 +121,12 @@ public partial class MainWindow
         if (verifiedPoint is not { } point || copiesRefreshing || Jobs.SelectedItem is not BackupJob job) return;
         if (!await RefreshCopiesAsync() || !ReferenceEquals(Jobs.SelectedItem, job) || !JobActionsScroll.IsVisible) return;
         var row = copyRows.FirstOrDefault(r => r.Record == point && r.Verification?.Outcome == BackupVerificationOutcome.Verified);
-        if (row is null) { Status.Text = "Результат проверки изменился. Выберите копию заново."; return; }
+        if (row is null) { Status.Text = DesktopLanguage.Text("UiVerificationResultChangedSelectTheBackupAgain"); return; }
         ShowPage("copies");
         SelectCopiesForJob(job.Id);
         Copies.SelectedItem = row;
         Copies.ScrollIntoView(row);
-        CopyVerificationStatus.Text = "Выбрана проверенная копия. Для подтверждения восстановления извлеките данные в новую папку.";
+        CopyVerificationStatus.Text = DesktopLanguage.Text("UiVerifiedBackupSelectedExtractToANew");
     }
 
     private bool waitingForDelivery;
@@ -137,22 +137,22 @@ public partial class MainWindow
         if (!RetryDeliveryButton.IsEnabled || RunHistory.SelectedItem is not BackupRun run ||
             run.Destinations is not { } destinations || jobs.FirstOrDefault(j => j.Id == run.JobId) is not { } job) return;
         var missing = destinations.Where(d => d.Record is null).Select(d => d.Destination);
-        if (MessageBox.Show(this, $"Повторить доставку копии «{run.JobName}» от {run.StartedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}?\n" +
-            string.Join("\n", missing) + "\n\nБудет использован архив этого запуска. Для временного файла потребуется место на диске.",
-            "Повторная доставка", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes
+        if (MessageBox.Show(this, (string.Format(DesktopLanguage.Text("UiRetryDeliveryOfFrom"), run.JobName, run.StartedUtc.ToLocalTime()) + "\n") +
+            string.Join("\n", missing) + ("\n\n" + DesktopLanguage.Text("UiThisUsesTheOriginalArchiveAllowDisk")),
+            DesktopLanguage.Text("UiRetryDelivery2"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes
             || !RetryDeliveryButton.IsEnabled || !ReferenceEquals(RunHistory.SelectedItem, run)) return;
         using var cancellation = new CancellationTokenSource();
         copyVerification = cancellation;
         redelivering = true;
         UpdateRunControls();
-        Status.Text = "Повторная доставка и проверка архивов…";
+        Status.Text = DesktopLanguage.Text("UiRetryingDeliveryAndVerifyingArchives");
         try
         {
             if (CanSendDelivery)
             {
                 waitingForDelivery = true;
                 UpdateRunControls();
-                Status.Text = "Ожидание результата доставки от службы…";
+                Status.Text = DesktopLanguage.Text("UiWaitingForTheServiceToReportDelivery");
                 var requests = new LocalDeliveryQueue(DesktopPaths.DataDirectory, backgroundState!.SessionId);
                 Status.Text = await requests.SubmitAsync(run, job, cancellation.Token);
                 return;
@@ -162,31 +162,31 @@ public partial class MainWindow
             var token = cancellation.Token;
             var settings = await agentSettingsStore.LoadAsync(token);
             if (settings.Mode != agentSettings?.Mode)
-                throw new InvalidOperationException("Режим агента изменился. Обновите список заданий.");
+                throw new InvalidOperationException(DesktopLanguage.Text("UiAgentModeChangedRefreshJobs"));
             IBackupJobSource source = store;
             if (settings.Mode == AgentMode.Managed)
             {
                 var connection = await ServerMonitoringDispatcher.LoadSettingsAsync(DesktopPaths.DataDirectory)
-                    ?? throw new InvalidOperationException("Проверьте подключение к серверу.");
+                    ?? throw new InvalidOperationException(DesktopLanguage.Text("UiCheckTheServerConnection"));
                 var profile = new ManagedAgentProfile(DesktopPaths.DataDirectory, settings, connection);
                 source = new AgentExecutionJobSource(profile.CreateConfiguration(), settings, profile.Bindings);
             }
             var saved = (await source.LoadAsync(token)).SingleOrDefault(item => item.Id == job.Id);
             if (saved is null || JsonSerializer.Serialize(saved) != JsonSerializer.Serialize(job))
-                throw new InvalidOperationException("Настройки изменились. Обновите список заданий.");
+                throw new InvalidOperationException(DesktopLanguage.Text("UiSettingsChangedRefreshJobs"));
             var retry = new BackupRedelivery(backupStorage, EffectiveCatalog, history, new WindowsArchivePasswordStore());
             Status.Text = await Task.Run(() => retry.RetryAsync(run.RunId, saved, work, token), token);
         }
-        catch (OperationCanceledException) { Status.Text = waitingForDelivery ? "Ожидание завершено. Результат принятой команды появится в истории." : "Повтор остановлен. Уже подтверждённые копии сохранены."; }
+        catch (OperationCanceledException) { Status.Text = waitingForDelivery ? DesktopLanguage.Text("UiStoppedWaitingTheAcceptedCommandSResult") : DesktopLanguage.Text("UiRetryStoppedConfirmedBackupsRetained"); }
         catch (Exception ex)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex);
-            Status.Text = "Повторная доставка не завершена. " + ex.Message;
+            Status.Text = (DesktopLanguage.Text("UiDeliveryRetryIncomplete") + " ") + ex.Message;
         }
         finally
         {
             try { await RefreshHistoryAsync(); await RefreshCopiesAsync(); }
-            catch (Exception ex) { Status.Text = "Обновите историю и каталог. " + ex.Message; }
+            catch (Exception ex) { Status.Text = (DesktopLanguage.Text("UiRefreshHistoryAndCatalog") + " ") + ex.Message; }
             waitingForDelivery = false;
             redelivering = false;
             copyVerification = null;

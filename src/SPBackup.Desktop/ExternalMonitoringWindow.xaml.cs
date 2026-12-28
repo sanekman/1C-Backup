@@ -39,8 +39,8 @@ public partial class ExternalMonitoringWindow : Window
 
     private bool DraftChanged => ready && !Equals(savedDraft, MonitorDraft());
     private bool CanDiscardMonitor() => !DraftChanged || (ConfirmMonitorDiscard?.Invoke() ??
-        MessageBox.Show(this, "Отменить несохранённые изменения в задании наблюдения?",
-            "Наблюдение SQL", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
+        MessageBox.Show(this, DesktopLanguage.Text("UiDiscardUnsavedChangesToThisMonitoringJob"),
+            DesktopLanguage.Text("UiSqlMonitoringLabel"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes);
 
     private bool deliveryConnected;
     private readonly HashSet<Guid> sentReports = [];
@@ -64,21 +64,21 @@ public partial class ExternalMonitoringWindow : Window
         SourceSettings.IsEnabled = !readOnly;
         if (taskMode)
         {
-            Title = createNew ? "Новое задание наблюдения SQL" : "Задание наблюдения SQL";
+            Title = createNew ? DesktopLanguage.Text("UiNewSqlMonitoringJob") : DesktopLanguage.Text("UiSqlMonitoringJob");
             Sources.Visibility = NewMonitorButton.Visibility = Visibility.Collapsed;
-            SourceSettings.Header = "Настройки задания";
-            DatabaseLabel.Text = "Имя базы, за копиями которой наблюдать";
+            SourceSettings.Header = DesktopLanguage.Text("UiJobSettings");
+            DatabaseLabel.Text = DesktopLanguage.Text("UiDatabaseToMonitor");
         }
         SqlAuthentication.ItemsSource = new Dictionary<SqlServerAuthentication, string>
         {
-            [SqlServerAuthentication.Windows] = "Учётная запись Windows исполнителя",
-            [SqlServerAuthentication.SqlServer] = "Логин и пароль MS SQL"
+            [SqlServerAuthentication.Windows] = DesktopLanguage.Text("UiAgentWindowsAccount"),
+            [SqlServerAuthentication.SqlServer] = DesktopLanguage.Text("UiMsSqlCredentials")
         };
         SqlAuthentication.SelectedValue = SqlServerAuthentication.Windows;
         SourceKind.ItemsSource = new Dictionary<ExternalBackupSourceKind, string>
         {
-            [ExternalBackupSourceKind.SqlServerHistory] = "MS SQL: история msdb",
-            [ExternalBackupSourceKind.PostgreSqlReports] = "PostgreSQL: отчёты скрипта"
+            [ExternalBackupSourceKind.SqlServerHistory] = DesktopLanguage.Text("UiSqlServerMsdbHistory"),
+            [ExternalBackupSourceKind.PostgreSqlReports] = DesktopLanguage.Text("UiPostgresqlScriptReports")
         };
         SourceKind.SelectedValue = ExternalBackupSourceKind.SqlServerHistory;
         Editor.IsEnabled = false;
@@ -95,18 +95,18 @@ public partial class ExternalMonitoringWindow : Window
                 savedDraft = MonitorDraft();
                 ready = true; Editor.IsEnabled = true;
                 UpdateMonitorControls();
-                Status.Text = "Фоновый агент опрашивает включённые источники автоматически. Для ручной проверки остановите агент.";
+                Status.Text = DesktopLanguage.Text("UiTheBackgroundAgentPollsEnabledSourcesAutomatically");
                 timer.Start();
                 if (taskId is { } selectedTask) SelectTaskReports(selectedTask);
                 if (!readOnly && collect) Collect_Click(this, new RoutedEventArgs());
             }
-            catch (Exception ex) { Status.Text = "Не удалось прочитать настройки или историю: " + ex.Message; }
+            catch (Exception ex) { Status.Text = (DesktopLanguage.Text("UiCouldNotReadSettingsOrHistory") + " ") + ex.Message; }
         };
         Closing += (_, e) =>
         {
             if (!busy) { e.Cancel = !CanDiscardMonitor(); return; }
             e.Cancel = true; lifetime.Cancel();
-            Status.Text = "Останавливается проверка. Дождитесь завершения перед закрытием окна.";
+            Status.Text = DesktopLanguage.Text("UiStoppingCheckWaitUntilItFinishesBefore");
         };
         timer.Tick += async (_, _) => await RefreshSafelyAsync();
         Closed += (_, _) => { timer.Stop(); lifetime.Dispose(); };
@@ -126,7 +126,7 @@ public partial class ExternalMonitoringWindow : Window
             sentReports.Clear();
             declinedReports.Clear();
             deliveryConnected = true;
-            DeliveryStatus.Text = "Статус отправки недоступен. Локальная история загружена.";
+            DeliveryStatus.Text = DesktopLanguage.Text("UiDeliveryStatusUnavailableLocalHistoryLoaded");
         }
         var selectedPoll = (PollStatuses.SelectedItem as ExternalBackupPollResult)?.MonitorId;
         var sorting = Reports.ItemsSource is null ? [] : System.Windows.Data.CollectionViewSource
@@ -148,7 +148,7 @@ public partial class ExternalMonitoringWindow : Window
         refreshing = true;
         try { await RefreshAsync(); }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (Exception ex) { if (!preserveStatus) Status.Text = "Ошибка чтения истории: " + ex.Message; }
+        catch (Exception ex) { if (!preserveStatus) Status.Text = (DesktopLanguage.Text("UiCouldNotReadHistory") + " ") + ex.Message; }
         finally { refreshing = false; }
     }
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshSafelyAsync();
@@ -246,7 +246,7 @@ public partial class ExternalMonitoringWindow : Window
             var keepingAllDatabases = previous is not null && previous.Kind == monitor.Kind
                 && string.IsNullOrWhiteSpace(previous.DatabaseName);
             if (taskMode && string.IsNullOrWhiteSpace(monitor.DatabaseName) && !keepingAllDatabases)
-                throw new InvalidDataException("Укажите конкретную базу, за копиями которой нужно наблюдать.");
+                throw new InvalidDataException(DesktopLanguage.Text("UiSpecifyTheDatabaseWhoseBackupsYouWant"));
             var updated = monitors.Where(m => m.Id != monitor.Id).Append(monitor).ToList();
             if (monitor.SqlAuthentication == SqlServerAuthentication.SqlServer && monitor.SqlCredentialKey is { } key
                 && key != previous?.SqlCredentialKey)
@@ -259,11 +259,11 @@ public partial class ExternalMonitoringWindow : Window
             ApplyReportFilter();
             WorkspaceTabs.SelectedItem = HistoryTab;
             Status.Text = monitor.Kind == ExternalBackupSourceKind.SqlServerHistory
-                ? "Задание сохранено. Проверка сертификата MS SQL " + (monitor.TrustServerCertificate ? "выключена. " : "включена. ")
-                    + (monitor.AllowUnencryptedConnection ? "Шифрование по требованию сервера." : "Шифрование обязательно.")
-                : "Задание наблюдения сохранено. Проверка использует сохранённые настройки.";
+                ? (DesktopLanguage.Text("UiJobSavedSqlServerCertificateValidationIs") + " ") + (monitor.TrustServerCertificate ? (DesktopLanguage.Text("UiOff") + " ") : (DesktopLanguage.Text("UiOn") + " "))
+                    + (monitor.AllowUnencryptedConnection ? DesktopLanguage.Text("UiEncryptionDependsOnTheServer") : DesktopLanguage.Text("UiEncryptionRequired"))
+                : DesktopLanguage.Text("UiMonitoringJobSavedChecksUseTheSaved");
         }
-        catch (Exception ex) { Status.Text = "Не удалось сохранить: " + ex.Message; }
+        catch (Exception ex) { Status.Text = (DesktopLanguage.Text("UiCouldNotSave") + " ") + ex.Message; }
         finally { busy = false; Editor.IsEnabled = !lifetime.IsCancellationRequested; UpdateMonitorControls(); }
     }
 
@@ -276,19 +276,19 @@ public partial class ExternalMonitoringWindow : Window
                 || monitor.AllowUnencryptedConnection != (SqlAllowUnencrypted.IsChecked == true)))
         {
             WorkspaceTabs.SelectedItem = SourceSettings;
-            Status.Text = "Параметры сертификата или шифрования изменены. Нажмите «Сохранить задание», затем «Прочитать журнал копий».";
+            Status.Text = DesktopLanguage.Text("UiCertificateOrEncryptionSettingsChangedClickSave");
             SaveMonitorButton.Focus();
             return;
         }
         if (DraftChanged)
         {
             WorkspaceTabs.SelectedItem = SourceSettings;
-            Status.Text = "Сначала сохраните изменения в задании наблюдения. Опрос использует сохранённые параметры.";
+            Status.Text = DesktopLanguage.Text("UiSaveChangesToTheMonitoringJobFirst");
             SaveMonitorButton.Focus();
             return;
         }
         WorkspaceTabs.SelectedItem = HistoryTab;
-        busy = true; Editor.IsEnabled = false; Status.Text = "Чтение сведений о внешних копиях…";
+        busy = true; Editor.IsEnabled = false; Status.Text = DesktopLanguage.Text("UiReadingExternalBackupDetails");
         UpdateMonitorControls();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         collectionCancellation = cancellation; CancelCollectButton.IsEnabled = true; CancelCollectButton.Visibility = Visibility.Visible;
@@ -302,11 +302,11 @@ public partial class ExternalMonitoringWindow : Window
                     ? new SqlServerBackupHistorySource() : new PostgreSqlBackupReportSource();
                 var observations = await Task.Run(() => source.ReadAsync(monitor, cancellation.Token));
                 recordsRead = observations.Count;
-                Status.Text = $"Журнал прочитан · записей: {recordsRead}. Сохраняются наблюдения…";
+                Status.Text = string.Format(DesktopLanguage.Text("UiReadRecordsSavingObservations"), recordsRead);
                 var added = await outbox.ObserveAsync(settings, monitor, observations, cancellation.Token);
                 await pollingStatus.RecordAsync(new(monitor.Id, monitor.Name, DateTimeOffset.UtcNow, observations.Count, added)
                     { SourceFingerprint = ExternalBackupSourceIdentity.Fingerprint(monitor) }, cancellation.Token);
-                Status.Text = $"Журнал прочитан · записей: {observations.Count}, новых: {added}.";
+                Status.Text = string.Format(DesktopLanguage.Text("UiReadRecordsNew"), observations.Count, added);
                 await RefreshSafelyAsync(preserveStatus: true);
             }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -316,12 +316,12 @@ public partial class ExternalMonitoringWindow : Window
                 throw;
             }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { Status.Text = "Проверка отменена. Полученные ранее наблюдения сохранены."; }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { Status.Text = DesktopLanguage.Text("UiCheckCanceledPreviousObservationsRetained"); }
         catch (Exception ex)
         {
             Status.Text = recordsRead is { } count
-                ? $"Журнал прочитан · записей: {count}. Ошибка сохранения наблюдений. " + ex.Message
-                : "Ошибка чтения журнала. Прежняя история сохранена. " + ex.Message;
+                ? (string.Format(DesktopLanguage.Text("UiReadRecordsCouldNotSaveObservations"), count) + " ") + ex.Message
+                : (DesktopLanguage.Text("UiCouldNotReadTheLogPreviousHistory") + " ") + ex.Message;
         }
         finally
         {
@@ -335,12 +335,12 @@ public partial class ExternalMonitoringWindow : Window
     {
         if (readOnly) return;
         collectionCancellation?.Cancel(); CancelCollectButton.IsEnabled = false;
-        Status.Text = "Отменяется ручная проверка…";
+        Status.Text = DesktopLanguage.Text("UiCancelingManualCheck");
     }
 
     private void BrowseReports_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Каталог отчётов PostgreSQL" };
+        var dialog = new OpenFolderDialog { Title = DesktopLanguage.Text("UiPostgresqlReportFolder") };
         if (Directory.Exists(ReportDirectory.Text)) dialog.InitialDirectory = ReportDirectory.Text;
         if (dialog.ShowDialog(this) == true) ReportDirectory.Text = dialog.FolderName;
     }
@@ -350,8 +350,8 @@ public partial class ExternalMonitoringWindow : Window
         if (readOnly) return;
         if (!ready || busy || SelectedMonitor is not { } monitor) return;
         if (!CanDiscardMonitor()) return;
-        if (MessageBox.Show(this, $"Удалить источник «{monitor.Name}»? Сохранённые наблюдения и внешние файлы резервных копий останутся.",
-            "Удаление источника", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, string.Format(DesktopLanguage.Text("UiDeleteSourceSavedObservationsAndExternalBackups"), monitor.Name),
+            DesktopLanguage.Text("UiDeleteSource"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         busy = true; Editor.IsEnabled = false;
         UpdateMonitorControls();
         try
@@ -362,9 +362,9 @@ public partial class ExternalMonitoringWindow : Window
             ClearMonitorEditor();
             UpdateReportSourceChoices(); ApplyReportFilter();
             WorkspaceTabs.SelectedItem = monitors.Count == 0 ? SourceSettings : HistoryTab;
-            Status.Text = "Источник удалён. Уже начавшийся фоновый опрос может завершиться; новые опросы этого источника прекращаются.";
+            Status.Text = DesktopLanguage.Text("UiSourceDeletedAnyCurrentPollMayFinish");
         }
-        catch (Exception ex) { Status.Text = "Не удалось удалить источник: " + ex.Message; }
+        catch (Exception ex) { Status.Text = (DesktopLanguage.Text("UiCouldNotDeleteSource") + " ") + ex.Message; }
         finally { busy = false; Editor.IsEnabled = !lifetime.IsCancellationRequested; UpdateMonitorControls(); }
     }
 
@@ -390,28 +390,28 @@ public partial class ExternalMonitoringWindow : Window
             && DateTimeOffset.UtcNow - worker.UpdatedUtc < TimeSpan.FromSeconds(30);
         var sendError = activeWorker ? !string.IsNullOrEmpty(worker!.MonitoringError)
             : (Owner as MainWindow)?.MonitoringSendFailedInWindow == true;
-        DeliveryStatus.Text = connection is null ? "Отправка · сервер не подключён."
-            : current.Length == 0 ? "" : $"Отправка · подтверждено: {sent}, ожидают: {current.Length - sent - declined}, отклонено сервером: {declined}."
-            + (sendError ? " Последняя отправка завершилась ошибкой." : "");
+        DeliveryStatus.Text = connection is null ? DesktopLanguage.Text("UiDeliveryServerDisconnected")
+            : current.Length == 0 ? "" : string.Format(DesktopLanguage.Text("UiDeliveryConfirmedPendingRejected"), sent, current.Length - sent - declined, declined)
+            + (sendError ? (" " + DesktopLanguage.Text("UiLastDeliveryFailed")) : "");
     }
 
-    private string DeliveryOf(ExternalBackupReport report) => sentReports.Contains(report.ReportId) ? "Отправлено"
-        : declinedReports.Contains(report.ReportId) ? "Сервер отклонил отчёт. Агент повторит отправку."
-        : deliveryConnected ? "Ожидает отправки" : "Локальная история";
+    private string DeliveryOf(ExternalBackupReport report) => sentReports.Contains(report.ReportId) ? DesktopLanguage.Text("UiSent")
+        : declinedReports.Contains(report.ReportId) ? DesktopLanguage.Text("UiServerRejectedTheReportTheAgentWill")
+        : deliveryConnected ? DesktopLanguage.Text("UiPendingDelivery") : DesktopLanguage.Text("UiLocalHistory");
 
     private void Report_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (Reports.SelectedItem is not ExternalBackupReport report)
-        { ReportDetails.Text = "Выберите наблюдение в таблице."; return; }
+        { ReportDetails.Text = DesktopLanguage.Text("UiSelectAnObservationInTheTable"); return; }
         var observation = report.Observation;
-        ReportDetails.Text = $"Источник: {MonitorLabel(report.MonitorId)}\nБаза: {observation.DatabaseName}\nЭкземпляр: {observation.Instance}\nРезультат: {observation.OutcomeDescription}\n"
-            + $"Тип копии: {observation.BackupTypeDescription}\nНачало: {new ObservationLocalTimeConverter().Convert(observation, typeof(string), "Start", System.Globalization.CultureInfo.CurrentCulture)}\n"
-            + $"Окончание: {new ObservationLocalTimeConverter().Convert(observation, typeof(string), "Finish", System.Globalization.CultureInfo.CurrentCulture)}\n"
-            + $"Размер: {observation.SizeBytes?.ToString() ?? "не указан"} байт\nПути: {observation.LocationDescription}\n"
-            + $"Основание результата: {observation.EvidenceDescription}\nОтправка: {DeliveryOf(report)}\n"
-            + $"Получено агентом: {report.ObservedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}\n"
-            + (report.DeliveredUtc is null ? "" : $"Отправлено: {report.DeliveredUtc.Value.ToLocalTime():dd.MM.yyyy HH:mm:ss}\n")
-            + $"ID источника: {report.MonitorId}\nID наблюдения: {report.ReportId}\n" + (observation.Error is null ? "" : "Ошибка: " + observation.Error)
-            + "\nЗавершение команды не подтверждает наличие файла сейчас или возможность восстановления базы.";
+        ReportDetails.Text = (string.Format(DesktopLanguage.Text("UiSourceDatabaseInstanceResult"), MonitorLabel(report.MonitorId), observation.DatabaseName, observation.Instance, observation.OutcomeDescription) + "\n")
+            + (string.Format(DesktopLanguage.Text("UiBackupTypeStarted"), observation.BackupTypeDescription, new ObservationLocalTimeConverter().Convert(observation, typeof(string), "Start", System.Globalization.CultureInfo.CurrentCulture)) + "\n")
+            + (string.Format(DesktopLanguage.Text("UiFinished2"), new ObservationLocalTimeConverter().Convert(observation, typeof(string), "Finish", System.Globalization.CultureInfo.CurrentCulture)) + "\n")
+            + (string.Format(DesktopLanguage.Text("UiSizeBytesPaths"), observation.SizeBytes?.ToString() ?? DesktopLanguage.Text("UiUnspecified2"), observation.LocationDescription) + "\n")
+            + (string.Format(DesktopLanguage.Text("UiReasonDelivery"), observation.EvidenceDescription, DeliveryOf(report)) + "\n")
+            + (string.Format(DesktopLanguage.Text("UiReceivedByAgent"), report.ObservedUtc.ToLocalTime()) + "\n")
+            + (report.DeliveredUtc is null ? "" : (string.Format(DesktopLanguage.Text("UiSent2"), report.DeliveredUtc.Value.ToLocalTime()) + "\n"))
+            + (string.Format(DesktopLanguage.Text("UiSourceIdObservationId"), report.MonitorId, report.ReportId) + "\n") + (observation.Error is null ? "" : (DesktopLanguage.Text("UiError2") + " ") + observation.Error)
+            + ("\n" + DesktopLanguage.Text("UiCommandCompletionDoesNotGuaranteeTheFile"));
     }
 }

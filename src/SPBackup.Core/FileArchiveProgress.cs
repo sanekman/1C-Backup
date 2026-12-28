@@ -34,7 +34,7 @@ internal sealed class FileArchiveProgress(long total, BackupStage stage = Backup
             bytes += count; BackupProgressContext.Report(stage, completed + bytes, total);
         }
         if (!Convert.ToHexStringLower(hash.GetHashAndReset()).Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
-            throw new FileBackupSourceException("Содержимое файла изменилось во время копирования.");
+            throw new FileBackupSourceException(AgentText.Get("Содержимое файла изменилось во время копирования."));
     }
     internal void Advance(long length)
     {

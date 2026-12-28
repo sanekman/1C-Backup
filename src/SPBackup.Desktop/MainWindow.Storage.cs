@@ -19,7 +19,7 @@ public partial class MainWindow
     {
         if (!editorOpen || persisting) return;
         if (additionalDestinations.Count >= 7)
-        { RejectWizard("Можно указать не более 8 хранилищ, включая основное.", 1, AddStorageButton); return; }
+        { RejectWizard(DesktopLanguage.Text("UiUpTo8StorageLocationsIncludingPrimary"), 1, AddStorageButton); return; }
         var dialog = new DestinationWindow(ftpCredentials) { Owner = this };
         if (dialog.ShowDialog() == true && dialog.Result is not null)
         { additionalDestinations.Add(dialog.Result); AdditionalStorageList.SelectedItem = dialog.Result;

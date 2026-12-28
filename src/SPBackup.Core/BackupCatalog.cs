@@ -72,7 +72,7 @@ public sealed class BackupCatalog(string path)
         BackupRecord? replaceMissing = null)
     {
         if (job.Validate().Count != 0 || record.JobId != job.Id || record.StorageIdentity != StorageAddress.Identity(job))
-            throw new ArgumentException("Некорректное задание или принадлежность копии.", nameof(job));
+            throw new ArgumentException(AgentText.Get("Некорректное задание или принадлежность копии."), nameof(job));
         StorageAddress.ValidateLocation(job, record.Backup);
         await gate.WaitAsync(cancellationToken);
         try
@@ -82,7 +82,7 @@ public sealed class BackupCatalog(string path)
                 ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             if (records.Contains(record)) return record;
             if (records.Any(r => string.Equals(r.Backup.Location, record.Backup.Location, comparison)))
-                throw new InvalidDataException("Копия с этим расположением уже зарегистрирована.");
+                throw new InvalidDataException(AgentText.Get("Копия с этим расположением уже зарегистрирована."));
             // Publish the new location and retire the missing one in a single catalog write.
             if (replaceMissing is not null && (replaceMissing.JobId != record.JobId
                 || replaceMissing.StorageIdentity != record.StorageIdentity
@@ -90,7 +90,7 @@ public sealed class BackupCatalog(string path)
                 || replaceMissing.Backup.Length != record.Backup.Length
                 || !string.Equals(replaceMissing.Backup.Sha256, record.Backup.Sha256, StringComparison.OrdinalIgnoreCase)
                 || !records.Remove(replaceMissing)))
-                throw new InvalidDataException("Запись о пропавшей копии изменилась. Обновите каталог.");
+                throw new InvalidDataException(AgentText.Get("Запись о пропавшей копии изменилась. Обновите каталог."));
             records.Add(record);
             await SaveCoreAsync(records, cancellationToken);
             return record;
@@ -115,7 +115,7 @@ public sealed class BackupCatalog(string path)
         await using var stream = await AtomicProfileFile.OpenReadAsync(path, cancellationToken);
         if (stream is null) return [];
         var records = await JsonSerializer.DeserializeAsync<List<BackupRecord>>(stream, Options, cancellationToken)
-            ?? throw new InvalidDataException("Журнал копий содержит null.");
+            ?? throw new InvalidDataException(AgentText.Get("Журнал копий содержит null."));
         Validate(records);
         return records;
     }
@@ -132,15 +132,15 @@ public sealed class BackupCatalog(string path)
             r.Backup.Sha256.Length != 64 || r.Backup.Sha256.Any(c => !Uri.IsHexDigit(c))) ||
             records.Select(r => r.Id).Distinct().Count() != records.Count ||
             records.Select(r => r.Backup.Location).Distinct().Count() != records.Count)
-            throw new InvalidDataException("Журнал копий содержит некорректные или повторяющиеся записи.");
+            throw new InvalidDataException(AgentText.Get("Журнал копий содержит некорректные или повторяющиеся записи."));
         foreach (var record in records) record.Backup.FileSnapshot?.Validate();
         var numbered = records.Where(r => r.FileSequence.HasValue).ToArray();
         if (numbered.Any(r => r.FileSequence <= 0 || r.Backup.FileSnapshot is null)
             || numbered.GroupBy(r => (r.JobId, r.FileSequence)).Any(g => g.Select(r => r.Backup.FileSnapshot!.SnapshotId).Distinct().Skip(1).Any()))
-            throw new InvalidDataException("Нарушен порядок создания файловых снимков.");
+            throw new InvalidDataException(AgentText.Get("Нарушен порядок создания файловых снимков."));
         if (records.Where(record => record.Backup.FileSnapshot is not null)
             .GroupBy(record => (record.JobId, record.StorageIdentity, record.Backup.FileSnapshot!.SnapshotId)).Any(group => group.Count() > 1))
-            throw new InvalidDataException("Журнал содержит повторяющиеся файловые снимки в одном хранилище.");
+            throw new InvalidDataException(AgentText.Get("Журнал содержит повторяющиеся файловые снимки в одном хранилище."));
     }
 
     private async Task SaveCoreAsync(List<BackupRecord> records, CancellationToken cancellationToken)

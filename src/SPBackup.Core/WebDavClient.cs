@@ -24,7 +24,7 @@ public sealed class WebDavClient : IDisposable
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         if (string.IsNullOrWhiteSpace(credentials.UserName) || credentials.UserName.Contains(':')
             || credentials.UserName.Any(char.IsControl) || credentials.Password.Any(char.IsControl))
-            throw new InvalidDataException("Некорректные учётные данные WebDAV.");
+            throw new InvalidDataException(AgentText.Get("Некорректные учётные данные WebDAV."));
         root = new Uri(source.TrimEnd('/') + "/");
         authorization = new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials.UserName + ":" + credentials.Password)));
         http = new HttpClient(handler ?? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false,
@@ -33,7 +33,7 @@ public sealed class WebDavClient : IDisposable
     }
     public static async Task<WebDavClient> OpenAsync(BackupJob job, CancellationToken token)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Учётные данные WebDAV доступны в Windows.");
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(AgentText.Get("Учётные данные WebDAV доступны в Windows."));
         var credential = await new WindowsWebDavCredentialStore().GetAsync(job.WebDav!.CredentialKey, token);
         return new(job.Source, credential);
     }
@@ -51,7 +51,7 @@ public sealed class WebDavClient : IDisposable
         catch (HttpRequestException ex)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.WebDavRequestFailed, DiagnosticLevel.Error, ex);
-            throw new IOException("Не удалось подключиться к WebDAV. Проверьте сеть, адрес и сертификат HTTPS.", ex);
+            throw new IOException(AgentText.Get("Не удалось подключиться к WebDAV. Проверьте сеть, адрес и сертификат HTTPS."), ex);
         }
         if (!response.IsSuccessStatusCode)
         {
@@ -59,14 +59,14 @@ public sealed class WebDavClient : IDisposable
             DiagnosticLog.Current.Write(DiagnosticEvent.WebDavRequestFailed, DiagnosticLevel.Error, values: new(Code: code));
             throw new IOException(code switch
             {
-                401 or 403 => "WebDAV отказал в доступе. Проверьте логин, пароль приложения и права чтения.",
-                >= 300 and < 400 => "WebDAV перенаправляет запрос. Укажите конечный HTTPS-адрес папки.",
-                412 => "Файл WebDAV изменился во время копирования. Повторите запуск.",
-                _ => $"Запрос WebDAV завершился ошибкой HTTP {code}. Копия не зарегистрирована."
+                401 or 403 => AgentText.Get("WebDAV отказал в доступе. Проверьте логин, пароль приложения и права чтения."),
+                >= 300 and < 400 => AgentText.Get("WebDAV перенаправляет запрос. Укажите конечный HTTPS-адрес папки."),
+                412 => AgentText.Get("Файл WebDAV изменился во время копирования. Повторите запуск."),
+                _ => AgentText.Format("Запрос WebDAV завершился ошибкой HTTP {0}. Копия не зарегистрирована.", code)
             }, new HttpRequestException("WebDAV request failed.", null, (System.Net.HttpStatusCode)code));
         }
         if (response.Content.Headers.ContentEncoding.Any(value => !value.Equals("identity", StringComparison.OrdinalIgnoreCase)))
-        { response.Dispose(); throw new InvalidDataException("WebDAV вернул непредусмотренное кодирование содержимого."); }
+        { response.Dispose(); throw new InvalidDataException(AgentText.Get("WebDAV вернул непредусмотренное кодирование содержимого.")); }
         return response;
     }
     public async Task<IReadOnlyList<WebDavEntry>> ScanAsync(CancellationToken token = default)
@@ -82,31 +82,31 @@ public sealed class WebDavClient : IDisposable
             request.Headers.Add("Depth", "1");
             request.Content = new StringContent("<d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getcontentlength/><d:getlastmodified/><d:getetag/></d:prop></d:propfind>", Encoding.UTF8, "application/xml");
             using var response = await SendAsync(request, token);
-            if ((int)response.StatusCode != 207) throw new InvalidDataException("WebDAV должен вернуть список папки (HTTP 207).");
+            if ((int)response.StatusCode != 207) throw new InvalidDataException(AgentText.Get("WebDAV должен вернуть список папки (HTTP 207)."));
             await using var body = await response.Content.ReadAsStreamAsync(token);
             // Explicit limit also applies to chunked responses. DTD/external entity expansion is prohibited.
             using var buffer = new MemoryStream(); var bytes = new byte[81920]; int read;
             while ((read = await body.ReadAsync(bytes, token)) != 0)
             {
-                if (buffer.Length + read > 32 * 1024 * 1024) throw new InvalidDataException("Список папки WebDAV превышает 32 МБ.");
+                if (buffer.Length + read > 32 * 1024 * 1024) throw new InvalidDataException(AgentText.Get("Список папки WebDAV превышает 32 МБ."));
                 buffer.Write(bytes, 0, read);
             }
             buffer.Position = 0;
             using var xml = XmlReader.Create(buffer, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
                 MaxCharactersInDocument = 32 * 1024 * 1024, Async = true });
             var document = await XDocument.LoadAsync(xml, LoadOptions.None, token);
-            if (document.Root?.Name != Dav + "multistatus") throw new InvalidDataException("Некорректный список WebDAV.");
+            if (document.Root?.Name != Dav + "multistatus") throw new InvalidDataException(AgentText.Get("Некорректный список WebDAV."));
             var self = false; var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var item in document.Root.Elements(Dav + "response"))
             {
                 token.ThrowIfCancellationRequested();
-                var href = item.Element(Dav + "href")?.Value ?? throw new InvalidDataException("В списке WebDAV отсутствует адрес.");
+                var href = item.Element(Dav + "href")?.Value ?? throw new InvalidDataException(AgentText.Get("В списке WebDAV отсутствует адрес."));
                 var path = RelativeHref(uri, href);
                 if (item.Element(Dav + "status") is { } resourceStatus)
                 {
                     var fields = resourceStatus.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     if (fields.Length < 2 || fields[1] != "200")
-                        throw new InvalidDataException("WebDAV не подтвердил доступ к элементу папки.");
+                        throw new InvalidDataException(AgentText.Get("WebDAV не подтвердил доступ к элементу папки."));
                 }
                 var properties = new XElement(Dav + "prop");
                 foreach (var propstat in item.Elements(Dav + "propstat"))
@@ -116,54 +116,54 @@ public sealed class WebDavClient : IDisposable
                         foreach (var prop in propstat.Element(Dav + "prop")?.Elements() ?? []) properties.Add(new XElement(prop));
                 }
                 if (properties.Elements().GroupBy(prop => prop.Name).Any(group => group.Count() > 1))
-                    throw new InvalidDataException("Повторяющиеся свойства WebDAV.");
-                var type = properties.Element(Dav + "resourcetype") ?? throw new InvalidDataException("WebDAV не подтвердил тип или доступ к элементу папки.");
+                    throw new InvalidDataException(AgentText.Get("Повторяющиеся свойства WebDAV."));
+                var type = properties.Element(Dav + "resourcetype") ?? throw new InvalidDataException(AgentText.Get("WebDAV не подтвердил тип или доступ к элементу папки."));
                 var isDirectory = type.Element(Dav + "collection") is not null;
-                if (type.Elements().Any(element => element.Name != Dav + "collection")) throw new InvalidDataException("Неподдерживаемый тип ресурса WebDAV.");
-                if (!listed.Add(path)) throw new InvalidDataException("Повторяющийся адрес в списке WebDAV.");
+                if (type.Elements().Any(element => element.Name != Dav + "collection")) throw new InvalidDataException(AgentText.Get("Неподдерживаемый тип ресурса WebDAV."));
+                if (!listed.Add(path)) throw new InvalidDataException(AgentText.Get("Повторяющийся адрес в списке WebDAV."));
                 if (path == directory)
                 {
-                    if (!isDirectory) throw new InvalidDataException("Источник WebDAV должен быть папкой.");
+                    if (!isDirectory) throw new InvalidDataException(AgentText.Get("Источник WebDAV должен быть папкой."));
                     self = true; continue;
                 }
                 var parent = path.Contains('/') ? path[..path.LastIndexOf('/')] : "";
-                if (parent != directory || !names.Add(path)) throw new InvalidDataException("WebDAV вернул посторонний или повторяющийся путь.");
+                if (parent != directory || !names.Add(path)) throw new InvalidDataException(AgentText.Get("WebDAV вернул посторонний или повторяющийся путь."));
                 long length = 0;
                 if (!isDirectory && (!long.TryParse(properties.Element(Dav + "getcontentlength")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out length) || length < 0))
-                    throw new InvalidDataException("WebDAV не подтвердил размер файла.");
+                    throw new InvalidDataException(AgentText.Get("WebDAV не подтвердил размер файла."));
                 DateTimeOffset? modified = null;
                 if (properties.Element(Dav + "getlastmodified") is { } modifiedProperty)
                 {
                     if (!DateTimeOffset.TryParse(modifiedProperty.Value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var value))
-                        throw new InvalidDataException("Некорректная дата изменения WebDAV.");
+                        throw new InvalidDataException(AgentText.Get("Некорректная дата изменения WebDAV."));
                     modified = value.ToUniversalTime();
                 }
                 var etag = properties.Element(Dav + "getetag")?.Value;
                 if (etag is not null && (!EntityTagHeaderValue.TryParse(etag, out var parsed) || parsed.Tag == "*" || etag.Length > 1024))
-                    throw new InvalidDataException("Некорректный ETag WebDAV.");
+                    throw new InvalidDataException(AgentText.Get("Некорректный ETag WebDAV."));
                 entries.Add(new(path, isDirectory, length, modified, etag));
                 if (isDirectory) { pending.Enqueue(path); directoryCount++; } else fileCount++;
                 if (directoryCount > 100000 || fileCount > 100000)
-                    throw new InvalidDataException("Одна копия WebDAV поддерживает до 100000 файлов и 100000 папок.");
+                    throw new InvalidDataException(AgentText.Get("Одна копия WebDAV поддерживает до 100000 файлов и 100000 папок."));
             }
-            if (!self) throw new InvalidDataException("WebDAV не подтвердил выбранную папку. Неполный список не принимается.");
+            if (!self) throw new InvalidDataException(AgentText.Get("WebDAV не подтвердил выбранную папку. Неполный список не принимается."));
         }
         return entries.OrderBy(entry => entry.Path, StringComparer.Ordinal).ToArray();
     }
     private string RelativeHref(Uri requested, string href)
     {
         var raw = href.Split('?', '#')[0];
-        if (raw.Split('/').Any(part => Uri.UnescapeDataString(part) is "." or "..")) throw new InvalidDataException("Некорректный адрес WebDAV.");
+        if (raw.Split('/').Any(part => Uri.UnescapeDataString(part) is "." or "..")) throw new InvalidDataException(AgentText.Get("Некорректный адрес WebDAV."));
         if (!Uri.TryCreate(requested, href, out var uri) || uri.Scheme != root.Scheme || uri.Authority != root.Authority
             || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-            throw new InvalidDataException("WebDAV вернул адрес другого сервера.");
+            throw new InvalidDataException(AgentText.Get("WebDAV вернул адрес другого сервера."));
         var rootPath = root.AbsolutePath;
         var escaped = uri.AbsolutePath;
         if (escaped.TrimEnd('/') == rootPath.TrimEnd('/')) return "";
-        if (!escaped.StartsWith(rootPath, StringComparison.Ordinal)) throw new InvalidDataException("Адрес WebDAV выходит за выбранную папку.");
+        if (!escaped.StartsWith(rootPath, StringComparison.Ordinal)) throw new InvalidDataException(AgentText.Get("Адрес WebDAV выходит за выбранную папку."));
         var parts = escaped[rootPath.Length..].TrimEnd('/').Split('/');
         var decoded = parts.Select(Uri.UnescapeDataString).ToArray();
-        if (decoded.Any(part => part.Contains('/') || part.Contains('\\'))) throw new InvalidDataException("Некорректное кодирование пути WebDAV.");
+        if (decoded.Any(part => part.Contains('/') || part.Contains('\\'))) throw new InvalidDataException(AgentText.Get("Некорректное кодирование пути WebDAV."));
         var path = string.Join('/', decoded); FileBackupManifest.ValidateRelativePath(path); return path;
     }
     private Uri Resolve(string path, bool directory)
@@ -175,7 +175,7 @@ public sealed class WebDavClient : IDisposable
     public static bool IsStrongETag(string? etag) => etag is not null && EntityTagHeaderValue.TryParse(etag, out var value) && !value.IsWeak && value.Tag != "*";
     public async Task<string> DownloadAsync(WebDavEntry entry, string path, CancellationToken token = default, IProgress<long>? progress = null)
     {
-        if (entry.IsDirectory) throw new ArgumentException("Выберите файл WebDAV.");
+        if (entry.IsDirectory) throw new ArgumentException(AgentText.Get("Выберите файл WebDAV."));
         void Report(long bytes)
         {
             if (progress is null) BackupProgressContext.Report(BackupStage.DownloadingFile, bytes, entry.Length);
@@ -187,7 +187,7 @@ public sealed class WebDavClient : IDisposable
         using var response = await SendAsync(request, token);
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength is { } length && length != entry.Length
             || IsStrongETag(entry.ETag) && response.Headers.ETag?.ToString() != entry.ETag)
-            throw new IOException("Файл WebDAV изменился или сервер не подтвердил его версию.");
+            throw new IOException(AgentText.Get("Файл WebDAV изменился или сервер не подтвердил его версию."));
         await using var input = await response.Content.ReadAsStreamAsync(token);
         await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -195,11 +195,11 @@ public sealed class WebDavClient : IDisposable
         while ((read = await input.ReadAsync(buffer, token)) != 0)
         {
             total += read;
-            if (total > entry.Length) throw new IOException("Размер файла WebDAV изменился во время чтения.");
+            if (total > entry.Length) throw new IOException(AgentText.Get("Размер файла WebDAV изменился во время чтения."));
             hash.AppendData(buffer, 0, read); await output.WriteAsync(buffer.AsMemory(0, read), token);
             Report(total);
         }
-        if (total != entry.Length) throw new IOException("Файл WebDAV скачан не полностью.");
+        if (total != entry.Length) throw new IOException(AgentText.Get("Файл WebDAV скачан не полностью."));
         await output.FlushAsync(token); output.Flush(true);
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }

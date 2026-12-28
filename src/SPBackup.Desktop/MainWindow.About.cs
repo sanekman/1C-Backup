@@ -10,11 +10,11 @@ public partial class MainWindow
         try
         {
             Clipboard.SetText(ApplicationBuildInfo.SupportText);
-            BuildInfoStatus.Text = "Сведения скопированы. Их можно вставить в сообщение об ошибке.";
+            BuildInfoStatus.Text = DesktopLanguage.Text("UiDetailsCopiedPasteThemIntoYourError");
         }
         catch (ExternalException)
         {
-            BuildInfoStatus.Text = "Буфер обмена занят. Повторите копирование или выделите сведения вручную.";
+            BuildInfoStatus.Text = DesktopLanguage.Text("UiClipboardBusyTryAgainOrSelectThe");
         }
     }
 }

@@ -49,7 +49,7 @@ public static class OneCPlatformLocator
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         if (!settings.AutoSelectPlatform)
         {
-            if (!File.Exists(settings.ExecutablePath)) throw new FileNotFoundException("Не найдена платформа 1С.", settings.ExecutablePath);
+            if (!File.Exists(settings.ExecutablePath)) throw new FileNotFoundException(AgentText.Get("Не найдена платформа 1С."), settings.ExecutablePath);
             return settings.ExecutablePath;
         }
         TrySelector(settings.PlatformVersion, out var parts);
@@ -59,7 +59,7 @@ public static class OneCPlatformLocator
             return parts.Select((part, index) => part == version[index]).All(matches => matches) && File.Exists(p.ExecutablePath);
         });
         return selected?.ExecutablePath ?? throw new FileNotFoundException(string.IsNullOrWhiteSpace(settings.PlatformVersion)
-            ? "Не найдена установленная платформа 1С. Установите её или выберите 1cv8.exe вручную."
-            : $"Не найдена установленная платформа 1С версии {settings.PlatformVersion}. Установите указанную версию или выберите программу вручную.");
+            ? AgentText.Get("Не найдена установленная платформа 1С. Установите её или выберите 1cv8.exe вручную.")
+            : AgentText.Format("Не найдена установленная платформа 1С версии {0}. Установите указанную версию или выберите программу вручную.", settings.PlatformVersion));
     }
 }

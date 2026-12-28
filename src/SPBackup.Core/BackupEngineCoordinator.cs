@@ -1,7 +1,7 @@
 namespace SPBackup.Core;
 
 public sealed class BackupEngineBusyException(Exception inner)
-    : IOException("Другой исполнитель использует рабочий каталог. Остановите фоновый агент или планировщик.", inner);
+    : IOException(AgentText.Get("Другой исполнитель использует рабочий каталог. Остановите фоновый агент или планировщик."), inner);
 
 /// <summary>One coordinator per host; exclusive file ownership across processes, counted within a host.</summary>
 public sealed class BackupEngineCoordinator(string dataDirectory)

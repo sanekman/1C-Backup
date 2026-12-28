@@ -7,13 +7,13 @@ public sealed class WebDavBackupExecutor(BackupCatalog catalog, FileBackupSnapsh
 {
     public async Task<string> CreateAsync(BackupJob job, string workDirectory, CancellationToken cancellationToken)
     {
-        if (job.Kind != DatabaseKind.WebDav) throw new ArgumentException("Выберите источник WebDAV.");
+        if (job.Kind != DatabaseKind.WebDav) throw new ArgumentException(AgentText.Get("Выберите источник WebDAV."));
         var errors = job.Validate(); if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(job.WebDav!.TimeoutMinutes)); var token = timeout.Token;
         try { return await CreateCoreAsync(job, workDirectory, token); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        { throw new IOException("Превышено время копирования WebDAV. Увеличьте ограничение времени или проверьте сеть."); }
+        { throw new IOException(AgentText.Get("Превышено время копирования WebDAV. Увеличьте ограничение времени или проверьте сеть.")); }
     }
     private async Task<string> CreateCoreAsync(BackupJob job, string workDirectory, CancellationToken token)
     {
@@ -80,7 +80,7 @@ public sealed class WebDavBackupExecutor(BackupCatalog catalog, FileBackupSnapsh
             DiagnosticLog.Current.Write(DiagnosticEvent.WebDavTransfersCompleted, values: new(Count: downloaded, Bytes: downloadedBytes));
             BackupProgressContext.Report(BackupStage.Verifying);
             var after = await client.ScanAsync(token);
-            if (!scan.SequenceEqual(after)) throw new IOException("Состав или версии файлов WebDAV изменились во время копирования. Повторите запуск.");
+            if (!scan.SequenceEqual(after)) throw new IOException(AgentText.Get("Состав или версии файлов WebDAV изменились во время копирования. Повторите запуск."));
             DiagnosticLog.Current.Write(DiagnosticEvent.SourceRevalidated, values: new(Count: after.Count));
             await FileBackupZip.VerifyAsync(temporary, password, token);
             token.ThrowIfCancellationRequested(); File.Move(temporary, destination); return destination;

@@ -19,11 +19,11 @@ internal sealed class OneCStartupFile : IDisposable
         var file = new OneCStartupFile(folder);
         try
         {
-            if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException("Временная папка входа уже существует.");
+            if (Directory.Exists(folder) || File.Exists(folder)) throw new IOException(AgentText.Get("Временная папка входа уже существует."));
             if (OperatingSystem.IsWindows()) CreateWindowsDirectory(folder);
             else Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             file.ownsDirectory=true;
-            if (File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Папка входа 1С не должна быть ссылкой.");
+            if (File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint)) throw new IOException(AgentText.Get("Папка входа 1С не должна быть ссылкой."));
             var parts=new List<string>();var valueExpected=false;
             foreach(var argument in arguments)
             {
@@ -47,7 +47,7 @@ internal sealed class OneCStartupFile : IDisposable
                 encoding.GetBytes(text.AsSpan(),bytes.AsSpan(preamble.Length));
             }
             catch (EncoderFallbackException)
-            { throw new InvalidDataException("Параметры запуска 1С содержат некорректные символы Юникода."); }
+            { throw new InvalidDataException(AgentText.Get("Параметры запуска 1С содержат некорректные символы Юникода.")); }
             try
             {
                 var options = new FileStreamOptions { Mode=FileMode.CreateNew,Access=FileAccess.Write,Share=FileShare.None,Options=FileOptions.Asynchronous };
@@ -62,13 +62,13 @@ internal sealed class OneCStartupFile : IDisposable
     }
     private static string Quote(string value)
     {
-        if (value.IndexOfAny(['\r','\n','\0'])>=0) throw new InvalidDataException("Параметры запуска 1С не должны содержать переводы строк или нулевой символ.");
+        if (value.IndexOfAny(['\r','\n','\0'])>=0) throw new InvalidDataException(AgentText.Get("Параметры запуска 1С не должны содержать переводы строк или нулевой символ."));
         return "\""+value.Replace("\"","\"\"")+"\"";
     }
     [SupportedOSPlatform("windows")]
     private static void CreateWindowsDirectory(string folder)
     {
-        var current=WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException("Не определён пользователь Windows.");
+        var current=WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException(AgentText.Get("Не определён пользователь Windows."));
         var acl=new DirectorySecurity();acl.SetAccessRuleProtection(true,false);acl.SetOwner(current);
         foreach (var sid in new[] { current,new SecurityIdentifier(WellKnownSidType.LocalSystemSid,null),new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null) }.DistinctBy(s=>s.Value))
             acl.AddAccessRule(new FileSystemAccessRule(sid,FileSystemRights.FullControl,InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));

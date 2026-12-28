@@ -46,7 +46,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error);
-            Status.Text = "Не удалось обновить задания наблюдения: " + error.Message + ". Сохранённые настройки не изменены.";
+            Status.Text = (DesktopLanguage.Text("UiCouldNotRefreshMonitoringJobs") + " ") + error.Message + DesktopLanguage.Text("UiSavedSettingsUnchanged");
         }
         finally { refreshingObservations = false; }
     }
@@ -78,22 +78,22 @@ public partial class MainWindow
             await ObservationStore.SaveAsync(monitors.Select(monitor => monitor.Id == task.Id
                 ? monitor with { Enabled = !monitor.Enabled } : monitor).ToList());
             await RefreshObservationTasksAsync();
-            Status.Text = task.Enabled ? "Опрос задания выключен. История сохранена." : "Опрос задания включён. Для выполнения должен работать агент или служба.";
+            Status.Text = task.Enabled ? DesktopLanguage.Text("UiPollingDisabledHistoryRetained") : DesktopLanguage.Text("UiPollingEnabledAgentOrServiceMustBe");
         }
-        catch (Exception error) { Status.Text = "Не удалось изменить опрос: " + error.Message; }
+        catch (Exception error) { Status.Text = (DesktopLanguage.Text("UiCouldNotChangePolling") + " ") + error.Message; }
     }
 
     private async Task DeleteObservationTaskAsync(ExternalBackupTask task)
     {
-        if (MessageBox.Show(this, "Удалить задание наблюдения «" + task.Name + "»? История и внешние копии сохранятся.",
+        if (MessageBox.Show(this, DesktopLanguage.Text("UiDeleteMonitoringJob") + task.Name + DesktopLanguage.Text("UiHistoryAndExternalBackupsWillRemain"),
             "SP Backup", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         try
         {
             var monitors = await ObservationStore.LoadAsync();
             await ObservationStore.SaveAsync(monitors.Where(monitor => monitor.Id != task.Id).ToList());
             await RefreshObservationTasksAsync();
-            Status.Text = "Задание наблюдения удалено. История сохранена; уже начатый опрос может завершиться.";
+            Status.Text = DesktopLanguage.Text("UiMonitoringJobDeletedHistoryRetainedAPoll");
         }
-        catch (Exception error) { Status.Text = "Не удалось удалить задание: " + error.Message; }
+        catch (Exception error) { Status.Text = (DesktopLanguage.Text("UiCouldNotDeleteJob") + " ") + error.Message; }
     }
 }

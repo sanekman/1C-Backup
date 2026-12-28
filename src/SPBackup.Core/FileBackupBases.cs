@@ -9,8 +9,8 @@ internal static class FileBackupBases
     {
         if (target.NetworkShare is not null)
         {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Сетевой вход доступен в Windows.");
-            if (target.Validate().Count != 0) throw new InvalidDataException("Проверьте привязку сетевого входа.");
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(AgentText.Get("Сетевой вход доступен в Windows."));
+            if (target.Validate().Count != 0) throw new InvalidDataException(AgentText.Get("Проверьте привязку сетевого входа."));
             var login = await new WindowsNetworkShareCredentialStore().GetAsync(target.NetworkShare.CredentialKey, token);
             return await new WindowsNetworkShareStorage(new(), login, target.NetworkShare.ShareRoot).OpenArchiveReadAsync(path, token);
         }
@@ -31,7 +31,7 @@ internal static class FileBackupBases
         if (owned.Length == 0)
         {
             if (previous?.SourceIdentity == sourceIdentity)
-                throw new InvalidDataException("Каталог файловой цепочки отсутствует. Восстановите каталог и доступ к архивам; незапланированная полная копия не создаётся.");
+                throw new InvalidDataException(AgentText.Get("Каталог файловой цепочки отсутствует. Восстановите каталог и доступ к архивам; незапланированная полная копия не создаётся."));
             return null;
         }
         if (owned[^1].Backup.FileSnapshot is null) return null; // A deliberate source-kind change starts a new chain.
@@ -44,7 +44,7 @@ internal static class FileBackupBases
         var latest = newest[0].Backup.FileSnapshot!;
         if (latest.SourceIdentity != sourceIdentity || newest[0].Backup.ArchivePasswordKey != job.ArchivePasswordKey) return null;
         if (newest.Any(record => record.Backup.FileSnapshot != latest || record.Backup.ArchivePasswordKey != job.ArchivePasswordKey))
-            throw new InvalidDataException("Обнаружены расходящиеся файловые цепочки. Проверьте каталог; незапланированная полная копия не создаётся.");
+            throw new InvalidDataException(AgentText.Get("Обнаружены расходящиеся файловые цепочки. Проверьте каталог; незапланированная полная копия не создаётся."));
         var tips = new List<(BackupJob Target, BackupRecord Record, IReadOnlyList<BackupRecord> Chain)>();
         foreach (var record in newest)
         {
@@ -60,15 +60,15 @@ internal static class FileBackupBases
             var due = today.AddDays(-((7 + (int)today.DayOfWeek - (int)fullDay) % 7));
             var full = records.Where(record => record.JobId == job.Id
                 && record.Backup.FileSnapshot?.SnapshotId == latest.FullSnapshotId).MaxBy(record => record.CompletedUtc);
-            if (full is null) throw new InvalidDataException("Полная основа отсутствует в каталоге. Восстановите цепочку; внеплановая полная копия не создаётся.");
+            if (full is null) throw new InvalidDataException(AgentText.Get("Полная основа отсутствует в каталоге. Восстановите цепочку; внеплановая полная копия не создаётся."));
             if (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(full.CompletedUtc, zone).DateTime) < due) return null;
         }
         // A completed and registered archive can be newer than the cache if the process died before saving it.
         if (tips.Count == 0)
-            throw new InvalidDataException("Нет зарегистрированной основы инкремента. Восстановите каталог цепочки; полная копия вне плана не создаётся.");
+            throw new InvalidDataException(AgentText.Get("Нет зарегистрированной основы инкремента. Восстановите каталог цепочки; полная копия вне плана не создаётся."));
         if (previous?.GetSnapshot() != latest)
             previous = await RecoverAsync(job, tips, snapshots, passwords, token, recoveryStorage, recoveryWorkRoot);
-        return previous ?? throw new InvalidDataException("Не удалось проверить основу инкремента. Восстановите доступ к цепочке или явно выберите полную копию в параметрах задания; автоматически она не создаётся.");
+        return previous ?? throw new InvalidDataException(AgentText.Get("Не удалось проверить основу инкремента. Восстановите доступ к цепочке или явно выберите полную копию в параметрах задания; автоматически она не создаётся."));
     }
 
     private static async Task<FileBackupManifest?> RecoverAsync(BackupJob job,
@@ -93,14 +93,14 @@ internal static class FileBackupBases
                         BackupProgressContext.Report(BackupStage.Verifying);
                         var hash = await SHA256.HashDataAsync(input, token);
                         if (input.Length != record.Backup.Length || !Convert.ToHexString(hash).Equals(record.Backup.Sha256, StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException("Архив цепочки изменён после регистрации.");
+                            throw new InvalidDataException(AgentText.Get("Архив цепочки изменён после регистрации."));
                         input.Position = 0;
                         using var archive = new ZipFile(input) { IsStreamOwner = false, Password = password };
                         manifest = await FileBackupZip.ReadManifestAsync(archive, password, token);
                     }
                     else
                     {
-                        if (recoveryStorage is null) throw new IOException("Для восстановления индекса нужен доступ к удалённому хранилищу.");
+                        if (recoveryStorage is null) throw new IOException(AgentText.Get("Для восстановления индекса нужен доступ к удалённому хранилищу."));
                         var work = Path.Combine(Path.GetFullPath(recoveryWorkRoot ?? job.TemporaryDirectory ?? Path.GetTempPath()),
                             "index-recovery-" + Guid.NewGuid().ToString("N"));
                         PrivateBackupDirectory.Create(work);
@@ -113,7 +113,7 @@ internal static class FileBackupBases
                         finally { Directory.Delete(work, recursive: true); }
                     }
                     if (manifest.GetSnapshot() != record.Backup.FileSnapshot)
-                        throw new InvalidDataException("Индекс архива не совпадает с зарегистрированной цепочкой.");
+                        throw new InvalidDataException(AgentText.Get("Индекс архива не совпадает с зарегистрированной цепочкой."));
                     if (record.Id == tip.Record.Id) recovered = manifest;
                 }
                 if (recovered is not null) break;

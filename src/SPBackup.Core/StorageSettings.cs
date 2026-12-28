@@ -15,9 +15,9 @@ public sealed record FtpSettings
     {
         var errors = new List<string>();
         if (Uri.CheckHostName(Host) == UriHostNameType.Unknown)
-            errors.Add("Укажите имя или IP-адрес FTP-сервера без схемы и пути.");
-        if (Port is < 1 or > 65535) errors.Add("Порт FTP должен быть от 1 до 65535.");
-        if (!pendingRemoteAccess && string.IsNullOrWhiteSpace(CredentialKey)) errors.Add("Укажите идентификатор учётных данных FTP.");
+            errors.Add(AgentText.Get("Укажите имя или IP-адрес FTP-сервера без схемы и пути."));
+        if (Port is < 1 or > 65535) errors.Add(AgentText.Get("Порт FTP должен быть от 1 до 65535."));
+        if (!pendingRemoteAccess && string.IsNullOrWhiteSpace(CredentialKey)) errors.Add(AgentText.Get("Укажите идентификатор учётных данных FTP."));
         return errors;
     }
 }

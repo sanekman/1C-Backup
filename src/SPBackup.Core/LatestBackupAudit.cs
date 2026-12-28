@@ -46,13 +46,13 @@ public sealed class LatestBackupAudit(IBackupStorage storage, BackupCatalog cata
             if (cancellationToken.IsCancellationRequested)
             {
                 cancelled = true;
-                results.Add(new(destination, BackupAuditStatus.Cancelled, record, "Проверка отменена или не начата."));
+                results.Add(new(destination, BackupAuditStatus.Cancelled, record, AgentText.Get("Проверка отменена или не начата.")));
                 continue;
             }
             if (record is null)
             {
-                results.Add(new(destination, BackupAuditStatus.Missing, null, job.Kind == DatabaseKind.WebDav ? "В этом хранилище нет зарегистрированной копии задания."
-                    : "Для текущего источника ещё нет копии в этом хранилище."));
+                results.Add(new(destination, BackupAuditStatus.Missing, null, job.Kind == DatabaseKind.WebDav ? AgentText.Get("В этом хранилище нет зарегистрированной копии задания.")
+                    : AgentText.Get("Для текущего источника ещё нет копии в этом хранилище.")));
                 continue;
             }
             try
@@ -66,7 +66,7 @@ public sealed class LatestBackupAudit(IBackupStorage storage, BackupCatalog cata
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 cancelled = true;
-                results.Add(new(destination, BackupAuditStatus.Cancelled, record, "Проверка отменена.", DateTimeOffset.UtcNow));
+                results.Add(new(destination, BackupAuditStatus.Cancelled, record, AgentText.Get("Проверка отменена."), DateTimeOffset.UtcNow));
             }
             catch (Exception ex) { results.Add(new(destination, BackupAuditStatus.Failed, record, ex.Message, DateTimeOffset.UtcNow)); }
         }

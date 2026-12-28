@@ -14,7 +14,7 @@ public sealed class WindowsArchivePasswordStore : IArchivePasswordStore
     public async Task<string> GetAsync(string key, CancellationToken cancellationToken = default)
     {
         try { return (await store.GetAsync(key, cancellationToken)).Password; }
-        catch (InvalidOperationException) { throw new InvalidOperationException("Пароль архива не найден в хранилище Windows. Сохраните пароль или введите его при извлечении."); }
+        catch (InvalidOperationException) { throw new InvalidOperationException(AgentText.Get("Пароль архива не найден в хранилище Windows. Сохраните пароль или введите его при извлечении.")); }
     }
     public bool Delete(string key) => store.Delete(key);
     // Each save creates a new binding: old copies keep their original password.
@@ -32,7 +32,7 @@ public static class ArchivePasswords
     public static void Validate(string password)
     {
         if (string.IsNullOrEmpty(password) || password.Length > 1024 || password.Any(char.IsControl))
-            throw new ArgumentException("Введите пароль от 1 до 1024 символов без управляющих символов.");
+            throw new ArgumentException(AgentText.Get("Введите пароль от 1 до 1024 символов без управляющих символов."));
     }
     public static async Task<string?> ResolveAsync(string? key, IArchivePasswordStore? store,
         CancellationToken cancellationToken)
@@ -41,7 +41,7 @@ public static class ArchivePasswords
         if (key is null) return null;
         if (store is null)
         {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Хранилище паролей архивов доступно только в Windows.");
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(AgentText.Get("Хранилище паролей архивов доступно только в Windows."));
             store = new WindowsArchivePasswordStore();
         }
         var password = await store.GetAsync(key, cancellationToken);

@@ -76,7 +76,7 @@ public static class OneCUserBases
     private static string ReadText(string path)
     {
         using var file = File.OpenRead(path);
-        if (file.Length > 4 * 1024 * 1024) throw new InvalidDataException("Список баз слишком большой.");
+        if (file.Length > 4 * 1024 * 1024) throw new InvalidDataException(AgentText.Get("Список баз слишком большой."));
         using var memory = new MemoryStream(); file.CopyTo(memory);
         var bytes = memory.ToArray();
         if (bytes.AsSpan().StartsWith(new byte[] { 0xff, 0xfe })) return Encoding.Unicode.GetString(bytes.AsSpan(2));

@@ -9,8 +9,8 @@ internal sealed record StorageDelivery(string Destination, string Result, string
 {
     internal static string WithoutRetention(string destination)
     {
-        const string inheritedRetention = " · как в основном хранилище";
-        var separator = destination.LastIndexOf(" · копий: ", StringComparison.Ordinal);
+        var inheritedRetention = (" " + DesktopLanguage.Text("UiSameAsPrimaryStorage"));
+        var separator = destination.LastIndexOf((" " + DesktopLanguage.Text("UiBackups") + " "), StringComparison.Ordinal);
         if (destination.EndsWith(inheritedRetention, StringComparison.Ordinal))
             destination = destination[..^inheritedRetention.Length];
         else if (separator >= 0)
@@ -31,14 +31,14 @@ internal sealed record StorageDelivery(string Destination, string Result, string
 
     public static StorageDelivery From(DestinationResult target)
     {
-        var (result, tone) = target.Record is null ? ("Не подтверждено", StatusTone.Error)
+        var (result, tone) = target.Record is null ? (DesktopLanguage.Text("UiUnconfirmed"), StatusTone.Error)
             : target.Warnings?.Count > 0 || target.Record.Backup.FileSnapshot?.IsIncomplete == true
-                ? ("С предупреждениями", StatusTone.Warning) : ("Доставлено", StatusTone.Success);
-        var detail = target.Record is null ? target.RetryError ?? target.Error ?? "Проверьте журнал запуска."
+                ? (DesktopLanguage.Text("UiWithWarnings"), StatusTone.Warning) : (DesktopLanguage.Text("UiDelivered"), StatusTone.Success);
+        var detail = target.Record is null ? target.RetryError ?? target.Error ?? DesktopLanguage.Text("UiCheckTheRunLog")
             : target.Warnings?.Count > 0 ? string.Join(" · ", target.Warnings)
             : target.Record.Backup.FileSnapshot?.IsIncomplete == true ? BackupCopyRow.IncompleteWarning
             : target.Record.Backup.Location;
-        if (target.RedeliveredUtc.HasValue && tone == StatusTone.Success) result = "Доставлено повторно";
+        if (target.RedeliveredUtc.HasValue && tone == StatusTone.Success) result = DesktopLanguage.Text("UiRedelivered");
         return new(target.Destination, result, detail, tone);
     }
 }
@@ -48,7 +48,7 @@ public partial class MainWindow
     internal sealed record ConsoleEvent(BackupRun Run)
     {
         public string Time => Run.StartedUtc.ToLocalTime().ToString("dd.MM HH:mm:ss");
-        public string Message => Run.OpenDatabaseNote ? "Копия создана при открытой базе" : FullMessage;
+        public string Message => Run.OpenDatabaseNote ? DesktopLanguage.Text("UiBackupCreatedWhileTheDatabaseWasOpen") : FullMessage;
         public string FullMessage { get; } = RunDiagnosis.Explain(Run) is { Length: > 0 } advice ? advice
             : string.IsNullOrWhiteSpace(Run.Details) ? Run.StatusDescription : Run.Details;
     }
@@ -87,8 +87,8 @@ public partial class MainWindow
                 if (MatchesConsoleFilter(item, ScheduledJobs)) scheduled++;
                 if (MatchesConsoleFilter(item, ManualJobs)) manual++;
             }
-        foreach (var (button, title) in new[] { (AllJobs, "Все"), (ProblemJobs, "Проблемы"),
-                     (ScheduledJobs, "По расписанию"), (ManualJobs, "Вручную") })
+        foreach (var (button, title) in new[] { (AllJobs, DesktopLanguage.Text("UiAll")), (ProblemJobs, DesktopLanguage.Text("UiIssues")),
+                     (ScheduledJobs, DesktopLanguage.Text("UiScheduled")), (ManualJobs, DesktopLanguage.Text("UiManual")) })
         {
             button.Tag = button == (jobFilter ?? AllJobs) ? "Active" : null;
             var count = button == AllJobs ? total : button == ProblemJobs ? problems : button == ScheduledJobs ? scheduled : manual;
@@ -129,16 +129,16 @@ public partial class MainWindow
         if (Jobs.SelectedItem is not BackupJob job)
         {
             StorageSettings.Text = Jobs.SelectedItem is ExternalBackupTask
-                ? "Внешние копии создаёт другая система." : "Выберите задание.";
+                ? DesktopLanguage.Text("UiAnotherSystemCreatesTheseBackups") : DesktopLanguage.Text("UiSelectAJob");
             return;
         }
         var lines = job.StorageJobs.Select((target, i) =>
         {
             var label = target.StorageKind switch
             {
-                StorageKind.GoogleDrive => "Google Drive", StorageKind.RemoteGateway => "Шлюз",
+                StorageKind.GoogleDrive => "Google Drive", StorageKind.RemoteGateway => DesktopLanguage.Text("UiWizardGatewayShort"),
                 StorageKind.Ftp => target.Ftp?.UseTls == true ? "FTPS" : "FTP",
-                StorageKind.NetworkShare => "Сеть", _ => "Диск"
+                StorageKind.NetworkShare => DesktopLanguage.Text("UiWizardNetworkShort"), _ => DesktopLanguage.Text("UiWizardDriveShort")
             };
             return $"{i + 1}. {label} · {target.GoogleDrive?.FolderName ?? target.DestinationDirectory}";
         });
@@ -146,8 +146,8 @@ public partial class MainWindow
         if (LatestJobRuns.Runs?.TryGetValue(job.Id, out var run) == true && run.Destinations is { Count: > 0 } targets)
         {
             var count = targets.Count(target => target.Record is not null);
-            var deliveryStatus = RunDiagnosis.Recovered(run) ? "Доставлено повторно" : run.StatusDescription;
-            StorageResult.Text = $"{run.StartedUtc.ToLocalTime():dd.MM HH:mm} · {deliveryStatus} · Подтверждено {count} из {targets.Count}";
+            var deliveryStatus = RunDiagnosis.Recovered(run) ? DesktopLanguage.Text("UiRedelivered") : run.StatusDescription;
+            StorageResult.Text = string.Format(DesktopLanguage.Text("UiConfirmedOf"), run.StartedUtc.ToLocalTime(), deliveryStatus, count, targets.Count);
             StorageResult.Tag = run.Status == BackupRunStatus.Failed && !RunDiagnosis.Recovered(run) ? StatusTone.Error
                 : NeedsAttention(run) || count != targets.Count ? StatusTone.Warning : StatusTone.Neutral;
             StorageResult.Visibility = Visibility.Visible;
@@ -156,7 +156,7 @@ public partial class MainWindow
             DeliveryDetailsButton.Visibility = Visibility.Visible;
             DeliveryDetails.Text = string.Join("\n\n", deliveries.Select((item, index) =>
                 $"№{index + 1} · {item.Result}\n{item.Destination}\n{item.Detail}"));
-            StorageSettings.Text = "Текущие настройки\n" + StorageSettings.Text;
+            StorageSettings.Text = (DesktopLanguage.Text("UiCurrentSettings") + "\n") + StorageSettings.Text;
         }
     }
 
@@ -179,7 +179,7 @@ public partial class MainWindow
     {
         DeliveryDetails.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
         StorageDeliveries.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
-        DeliveryDetailsButton.Content = expanded ? "Кратко" : "Полные пути и сообщения";
+        DeliveryDetailsButton.Content = expanded ? DesktopLanguage.Text("UiCompact") : DesktopLanguage.Text("UiFullPathsAndMessages");
     }
 
     private void ShowConsolePane(Button pane, bool collapse = false)
@@ -191,7 +191,7 @@ public partial class MainWindow
         }
         consolePane = pane;
         folded = collapse;
-        FoldPane.Content = folded ? "Развернуть" : "Свернуть";
+        FoldPane.Content = folded ? DesktopLanguage.Text("UiExpand") : DesktopLanguage.Text("UiCollapse");
         foreach (var (tab, content) in new (Button, FrameworkElement)[] {
             (LogTab, RecentEvents), (PropertiesTab, JobActionsScroll), (StorageTab, StorageOverview) })
         {

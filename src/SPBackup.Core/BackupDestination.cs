@@ -22,14 +22,14 @@ public sealed record BackupDestination
     [JsonIgnore]
     public string Description => (StorageKind switch
     {
-        StorageKind.LocalDirectory => "Локальный диск",
-        StorageKind.NetworkShare => "Сетевая папка" + (NetworkShare is not null ? " · отдельный сетевой вход" : ""),
+        StorageKind.LocalDirectory => AgentText.Get("Локальный диск"),
+        StorageKind.NetworkShare => AgentText.Get("Сетевая папка") + (NetworkShare is not null ? AgentText.Get(" · отдельный сетевой вход") : ""),
         StorageKind.WebDav => "WebDAV",
         StorageKind.Ftp => (Ftp?.UseTls == true ? "FTPS" : "FTP") + " · " + Ftp?.Host + ":" + Ftp?.Port,
         StorageKind.GoogleDrive => "Google Drive · " + GoogleDrive?.FolderName,
-        StorageKind.RemoteGateway => "Удалённый шлюз · " + RemoteGateway?.GatewayId.ToString("N")[..8],
-        _ => "Неизвестное хранилище"
-    }) + (StorageKind == StorageKind.GoogleDrive ? "" : " · " + DestinationDirectory) + (KeepLast is { } count ? " · копий: " + count : " · как в основном хранилище");
+        StorageKind.RemoteGateway => AgentText.Get("Удалённый шлюз · ") + RemoteGateway?.GatewayId.ToString("N")[..8],
+        _ => AgentText.Get("Неизвестное хранилище")
+    }) + (StorageKind == StorageKind.GoogleDrive ? "" : " · " + DestinationDirectory) + (KeepLast is { } count ? AgentText.Get(" · копий: ") + count : AgentText.Get(" · как в основном хранилище"));
 
     public BackupJob ApplyTo(BackupJob job) => job with
     {

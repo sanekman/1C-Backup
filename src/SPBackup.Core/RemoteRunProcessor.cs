@@ -23,7 +23,7 @@ public sealed class RemoteRunProcessor(string directory, AgentSettings settings,
         if (value is null && File.Exists(JournalPath(id)) || value is not null && (value.Command is null || value.Receipt is null
             || value.Command.CommandId != id || value.Command.JobId == Guid.Empty || value.Command.Revision < 1 || value.Command.ExpiresUtc == default
             || value.Receipt.CommandId != id || !value.Receipt.Valid()))
-            throw new InvalidDataException("Повреждён журнал удалённых запусков. Проверьте историю перед повторным запуском.");
+            throw new InvalidDataException(AgentText.Get("Повреждён журнал удалённых запусков. Проверьте историю перед повторным запуском."));
         return value;
     }
     private DateTimeOffset Now => (clock ?? TimeProvider.System).GetUtcNow();
@@ -72,13 +72,13 @@ public sealed class RemoteRunProcessor(string directory, AgentSettings settings,
         {
             if (corrupt.Contains(command.CommandId)) continue;
             var saved = await ReadAsync(command.CommandId, token);
-            if (saved is not null && saved.Command != command) throw new InvalidDataException("Команда изменилась без нового идентификатора.");
+            if (saved is not null && saved.Command != command) throw new InvalidDataException(AgentText.Get("Команда изменилась без нового идентификатора."));
             if (saved?.Receipt.Terminal == true) { await DeliverAsync(saved with { Delivered = false }, token); continue; }
             if (saved is null)
             {
                 Directory.CreateDirectory(directory);
                 if (Directory.EnumerateFiles(directory, "*.json").Take(10000).Count() >= 10000)
-                    throw new IOException("Журнал удалённых запусков заполнен. Локальное расписание продолжает работать.");
+                    throw new IOException(AgentText.Get("Журнал удалённых запусков заполнен. Локальное расписание продолжает работать."));
                 saved = new(command, new(command.CommandId, "Accepted"));
                 await WriteAsync(saved, token);
             }
@@ -137,9 +137,9 @@ public sealed class RemoteRunProcessor(string directory, AgentSettings settings,
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
         do
         {
-            try { await PollOnceAsync(token); warning(JournalWarning ? new IOException("Часть результатов команд ожидает передачи или проверки локального журнала.") : null); }
+            try { await PollOnceAsync(token); warning(JournalWarning ? new IOException(AgentText.Get("Часть результатов команд ожидает передачи или проверки локального журнала.")) : null); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-            catch (Exception) { warning(new IOException("Удалённые команды ожидают связи или проверки журнала. Локальное расписание продолжает работать.")); }
+            catch (Exception) { warning(new IOException(AgentText.Get("Удалённые команды ожидают связи или проверки журнала. Локальное расписание продолжает работать."))); }
         } while (await timer.WaitForNextTickAsync(token));
     }
 }

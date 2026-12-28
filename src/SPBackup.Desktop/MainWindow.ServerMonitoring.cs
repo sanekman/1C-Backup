@@ -15,18 +15,18 @@ public partial class MainWindow
         if (displayedServerConnection != connection)
         {
             MonitoringSendFailedInWindow = false;
-            ServerConnectionLastSuccess.Text = connection is null ? "" : "Успешный ответ из окна ещё не получен.";
+            ServerConnectionLastSuccess.Text = connection is null ? "" : DesktopLanguage.Text("UiNoSuccessfulResponseToTheAppYet");
         }
         displayedServerConnection = connection;
-        ServerAddress.Text = connection?.Address ?? "Сервер не подключён";
+        ServerAddress.Text = connection?.Address ?? DesktopLanguage.Text("UiServerDisconnected");
         ServerConnectionCheckStatus.Text = "";
-        ServerMonitoringStatus.Text = connection is null ? "" : "Ожидается результат отправки состояния.";
-        ConnectServerMonitoringButton.Content = connection is null ? "Подключить по приглашению…" : "Сменить подключение…";
+        ServerMonitoringStatus.Text = connection is null ? "" : DesktopLanguage.Text("UiWaitingForStatusDeliveryResult");
+        ConnectServerMonitoringButton.Content = connection is null ? DesktopLanguage.Text("UiServerConnect") : DesktopLanguage.Text("UiChangeConnection");
         CheckServerConnectionButton.Visibility = DisconnectServerMonitoringButton.Visibility =
             connection is null ? Visibility.Collapsed : Visibility.Visible;
         RecoveryKitExportButton.Visibility = connection is null ? Visibility.Collapsed : Visibility.Visible;
         RecoveryKitExportButton.Content = connection?.AllowRecoveryKitExport == true
-            ? "Запретить скачивание копий через сервер" : "Разрешить скачивание копий через сервер…";
+            ? DesktopLanguage.Text("UiDisableBackupDownloadsViaServer") : DesktopLanguage.Text("UiAllowBackupDownloadsThroughTheServer");
         CheckServerConnectionButton.IsEnabled = connection is not null && !checkingServerConnection;
         DisconnectServerMonitoringButton.IsEnabled = connection is not null;
     }
@@ -35,19 +35,19 @@ public partial class MainWindow
     {
         if (!ready || ConfigurationWorkInProgress || displayedServerConnection is not { } displayed) return;
         if (!displayed.AllowRecoveryKitExport && MessageBox.Show(this,
-            "Фоновый агент сможет передавать этому серверу зарегистрированные файловые копии. Доступ к скачиванию назначает администратор сервера.",
-            "Скачивание файловых копий", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            DesktopLanguage.Text("UiTheBackgroundAgentCanSendRegisteredFile"),
+            DesktopLanguage.Text("UiFileBackupDownloads"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         RecoveryKitExportButton.IsEnabled = false;
         changingAgentConfiguration = true;
         try
         {
             var current = await ServerMonitoringDispatcher.LoadSettingsAsync(DesktopPaths.DataDirectory, notificationCancellation.Token);
-            if (displayed != current) throw new InvalidDataException("Подключение изменилось. Проверьте настройки сервера.");
+            if (displayed != current) throw new InvalidDataException(DesktopLanguage.Text("UiConnectionChangedCheckServerSettings"));
             var updated = displayed with { AllowRecoveryKitExport = !displayed.AllowRecoveryKitExport };
             await ServerMonitoringDispatcher.SaveSettingsAsync(DesktopPaths.DataDirectory, updated, notificationCancellation.Token);
             ShowServerConnection(updated);
             ServerMonitoringStatus.Text = updated.AllowRecoveryKitExport
-                ? "Скачивание разрешено для этого сервера. Комплекты подготавливает фоновый агент." : "Скачивание запрещено.";
+                ? DesktopLanguage.Text("UiDownloadsEnabledForThisServerTheBackground") : DesktopLanguage.Text("UiDownloadsDisabled");
         }
         catch (OperationCanceledException) when (notificationCancellation.IsCancellationRequested) { }
         catch (Exception error) { ServerMonitoringStatus.Text = error.Message; }
@@ -64,27 +64,27 @@ public partial class MainWindow
         if (checkingServerConnection || displayedServerConnection is not { } connection) return;
         checkingServerConnection = true;
         CheckServerConnectionButton.IsEnabled = false;
-        ServerConnectionCheckStatus.Text = "Проверяем ответ сервера из окна…";
+        ServerConnectionCheckStatus.Text = DesktopLanguage.Text("UiCheckingServerResponseFromApp");
         string result;
         try
         {
             using var client = new ServerMonitoringClient(connection);
             var available = await client.CheckReadinessAsync(notificationCancellation.Token);
             if (available && ReferenceEquals(displayedServerConnection, connection))
-                ServerConnectionLastSuccess.Text = $"Последний успешный ответ из окна: {DateTime.Now:dd.MM HH:mm}.";
-            result = available ? "Сервер ответил и готов." : "Сервер ответил, но готовность не подтверждена.";
+                ServerConnectionLastSuccess.Text = string.Format(DesktopLanguage.Text("UiLastSuccessfulResponseToApp"), DateTime.Now);
+            result = available ? DesktopLanguage.Text("UiServerRespondedAndIsReady") : DesktopLanguage.Text("UiServerRespondedReadinessUnconfirmed");
         }
         catch (OperationCanceledException) when (notificationCancellation.IsCancellationRequested) { return; }
-        catch (OperationCanceledException) { result = "Сервер не ответил вовремя."; }
-        catch (HttpRequestException) { result = "Нет ответа по HTTPS. Проверьте сеть, адрес и сертификат сервера."; }
-        catch (InvalidDataException) { result = "Проверьте адрес сервера и настройки сертификата."; }
+        catch (OperationCanceledException) { result = DesktopLanguage.Text("UiServerTimedOut"); }
+        catch (HttpRequestException) { result = DesktopLanguage.Text("UiNoHttpsResponseCheckNetworkAddressAnd"); }
+        catch (InvalidDataException) { result = DesktopLanguage.Text("UiCheckServerAddressAndCertificateSettings"); }
         finally
         {
             checkingServerConnection = false;
             CheckServerConnectionButton.IsEnabled = displayedServerConnection is not null;
         }
         if (ReferenceEquals(displayedServerConnection, connection))
-            ServerConnectionCheckStatus.Text = $"Проверка из окна в {DateTime.Now:dd.MM HH:mm}. {result}";
+            ServerConnectionCheckStatus.Text = string.Format(DesktopLanguage.Text("UiAppCheckAt"), DateTime.Now, result);
     }
 
     private DateTimeOffset serverMonitoringNext;
@@ -100,7 +100,7 @@ public partial class MainWindow
             if (ReferenceEquals(displayedServerConnection, connection))
             {
                 MonitoringSendFailedInWindow = false;
-                ServerMonitoringStatus.Text = $"Последняя отправка из окна: {DateTime.Now:dd.MM HH:mm}.";
+                ServerMonitoringStatus.Text = string.Format(DesktopLanguage.Text("UiLastSentByApp"), DateTime.Now);
             }
         }
         catch (OperationCanceledException) when (notificationCancellation.IsCancellationRequested) { }
@@ -109,7 +109,7 @@ public partial class MainWindow
             if (ReferenceEquals(displayedServerConnection, connection))
             {
                 MonitoringSendFailedInWindow = true;
-                ServerMonitoringStatus.Text = "Отправка из окна не удалась. История хранится локально.";
+                ServerMonitoringStatus.Text = DesktopLanguage.Text("UiCouldNotSendFromAppHistoryStored");
             }
         }
         finally { serverMonitoringBusy=false; }
@@ -119,14 +119,14 @@ public partial class MainWindow
         var path=Path.Combine(DesktopPaths.DataDirectory,"server-monitoring.json");
         if (!File.Exists(path)) return;
         var settings=System.Text.Json.JsonSerializer.Deserialize<ServerMonitoringSettings>(await File.ReadAllTextAsync(path))
-            ?? throw new InvalidDataException("Не прочитаны настройки мониторинга.");
+            ?? throw new InvalidDataException(DesktopLanguage.Text("UiCouldNotReadMonitoringSettings"));
         await ftpCredentials.ExportForServiceAsync(settings.CredentialKey);
     }
     private async void ConnectServerMonitoring_Click(object sender,RoutedEventArgs e)
     {
         if (!ready || agentSettings is null) return;
         if (ConfigurationWorkInProgress || agentSettings.Mode == AgentMode.Managed && !RequireConfigurationIdle())
-        { Status.Text = "Дождитесь окончания операций и остановите серверный агент перед сменой подключения."; return; }
+        { Status.Text = DesktopLanguage.Text("UiWaitForOperationsToFinishAndStop"); return; }
         using var lease = agentSettings.Mode == AgentMode.Managed ? AcquireEngineOrReport() : null;
         if (agentSettings.Mode == AgentMode.Managed && lease is null) return;
         changingAgentConfiguration = true; UpdateRunControls();
@@ -143,21 +143,21 @@ public partial class MainWindow
             }
             await RefreshServerConnectionLabelAsync();
             serverMonitoringNext=DateTimeOffset.MinValue;
-            ServerMonitoringStatus.Text="Сервер подключён. Выберите, откуда получать задания, и нажмите «Применить режим».";
+            ServerMonitoringStatus.Text=DesktopLanguage.Text("UiServerConnectedChooseAJobSourceAnd");
         }
-        catch (Exception error) { Status.Text = "Подключение требует внимания: " + error.Message + " Нажмите «Применить режим» после исправления."; }
+        catch (Exception error) { Status.Text = (DesktopLanguage.Text("UiConnectionNeedsAttention") + " ") + error.Message + (" " + DesktopLanguage.Text("UiClickApplyModeAfterCorrectingSettings")); }
         finally { changingAgentConfiguration = false; UpdateRunControls(); }
     }
     private void DisconnectServerMonitoring_Click(object sender,RoutedEventArgs e)
     {
-        if (ConfigurationWorkInProgress) { Status.Text = "Сначала дождитесь окончания операций."; return; }
+        if (ConfigurationWorkInProgress) { Status.Text = DesktopLanguage.Text("UiWaitForOperationsToFinishFirst"); return; }
         if (agentSettings?.Mode != AgentMode.Standalone)
-        { Status.Text = "Сначала выберите «Задания на этом компьютере» и нажмите «Применить режим». Затем отключите сервер."; return; }
+        { Status.Text = DesktopLanguage.Text("UiSelectJobsOnThisComputerAndClick"); return; }
         try
         {
             File.Delete(Path.Combine(DesktopPaths.DataDirectory,"server-monitoring.json"));
             ShowServerConnection(null);
-            ServerMonitoringStatus.Text="Мониторинг отключён. Доступ можно отозвать в панели сервера.";
+            ServerMonitoringStatus.Text=DesktopLanguage.Text("UiMonitoringDisabledRevokeAccessInTheServer");
         }
         catch (Exception error) { ServerMonitoringStatus.Text=error.Message; }
     }

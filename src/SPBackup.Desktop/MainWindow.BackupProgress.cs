@@ -43,26 +43,26 @@ public partial class MainWindow
     {
         var label = value.Stage switch
         {
-            BackupStage.ConnectingSource => "Подключение к источнику",
-            BackupStage.PreparingStorage => "Подготовка временной папки и хранилища",
-            BackupStage.ScanningSource => "Получение списка файлов",
-            BackupStage.CreatingBackup => "Получение копии из источника",
-            BackupStage.ProcessingFiles => "Обработка файлов (по числу файлов)",
-            BackupStage.ArchivingFile => "Архивация текущего файла",
-            BackupStage.ArchivingFiles => "Архивация файлов",
-            BackupStage.DownloadingAndArchivingFiles => "Скачивание и архивация файлов",
-            BackupStage.DownloadingFile => "Скачивание текущего файла",
-            BackupStage.Archiving => "Архивация",
-            BackupStage.ConnectingStorage => "Подключение к хранилищу",
-            BackupStage.RetryingStorage => "Повтор подключения к хранилищу",
-            BackupStage.CopyingToStorage => "Копирование в хранилище",
-            BackupStage.Verifying => "Проверка содержимого копии",
-            BackupStage.Retention => "Проверка и удаление старых копий",
-            BackupStage.Waiting => "Ожидание отправки",
-            BackupStage.Completed => "Готово",
-            BackupStage.Cancelled => "Отменено",
-            BackupStage.PartiallySucceeded => "Завершено с ошибками доставки",
-            _ => "Ошибка — подробности в результате задания"
+            BackupStage.ConnectingSource => DesktopLanguage.Text("UiConnectingToSource"),
+            BackupStage.PreparingStorage => DesktopLanguage.Text("UiPreparingTemporaryFolderAndStorage"),
+            BackupStage.ScanningSource => DesktopLanguage.Text("UiListingFiles"),
+            BackupStage.CreatingBackup => DesktopLanguage.Text("UiRetrievingBackupFromSource"),
+            BackupStage.ProcessingFiles => DesktopLanguage.Text("UiProcessingFilesByCount"),
+            BackupStage.ArchivingFile => DesktopLanguage.Text("UiArchivingCurrentFile"),
+            BackupStage.ArchivingFiles => DesktopLanguage.Text("UiArchivingFiles"),
+            BackupStage.DownloadingAndArchivingFiles => DesktopLanguage.Text("UiDownloadingAndArchivingFiles"),
+            BackupStage.DownloadingFile => DesktopLanguage.Text("UiDownloadingCurrentFile"),
+            BackupStage.Archiving => DesktopLanguage.Text("UiArchiving"),
+            BackupStage.ConnectingStorage => DesktopLanguage.Text("UiConnectingToStorage"),
+            BackupStage.RetryingStorage => DesktopLanguage.Text("UiReconnectingToStorage"),
+            BackupStage.CopyingToStorage => DesktopLanguage.Text("UiCopyingToStorage"),
+            BackupStage.Verifying => DesktopLanguage.Text("UiVerifyingBackupContents"),
+            BackupStage.Retention => DesktopLanguage.Text("UiCheckingAndRemovingOldBackups"),
+            BackupStage.Waiting => DesktopLanguage.Text("UiWaitingToSend"),
+            BackupStage.Completed => DesktopLanguage.Text("UiDone"),
+            BackupStage.Cancelled => DesktopLanguage.Text("UiCanceled"),
+            BackupStage.PartiallySucceeded => DesktopLanguage.Text("UiCompletedWithDeliveryErrors"),
+            _ => DesktopLanguage.Text("UiFailedSeeJobResult")
         };
         return label + (value.Percent is int percent ? $" · {percent}%" : value.Stage is BackupStage.Cancelled or BackupStage.Failed or BackupStage.PartiallySucceeded ? "" : "…");
     }
@@ -77,7 +77,7 @@ public partial class MainWindow
         latestBackupProgress = value;
         BackupProgressPanel.Visibility = Visibility.Visible;
         BackupProgressLabel.Text = value.JobName + " · " + StageLabel(value.Progress)
-            + (value.Progress.Stage == BackupStage.Archiving && value.Destinations.Count == 0 ? " (текущий этап)" : "");
+            + (value.Progress.Stage == BackupStage.Archiving && value.Destinations.Count == 0 ? (" " + DesktopLanguage.Text("UiCurrentStage")) : "");
         BackupProgressBar.Visibility = value.Finished ? Visibility.Collapsed : Visibility.Visible;
         DeliveryProgressScroll.Visibility = !value.Finished && value.Destinations.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;
@@ -85,7 +85,7 @@ public partial class MainWindow
         BackupProgressBar.Value = value.Progress.Percent ?? 0;
         BackupDestinationProgressList.ItemsSource = value.Destinations.Select(d => new
         {
-            Label = $"Хранилище {d.Index} · " + (d.Kind == StorageKind.WebDav ? "WebDAV" : d.Kind == StorageKind.RemoteGateway ? "удалённый шлюз" : d.Kind == StorageKind.GoogleDrive ? "Google Drive" : d.Kind == StorageKind.Ftp ? "FTP" : d.Kind == StorageKind.NetworkShare ? "сетевая папка" : "локальный диск") + (string.IsNullOrWhiteSpace(d.Destination) ? "" : " · " + d.Destination) + " · " + StageLabel(d.Progress),
+            Label = (string.Format(DesktopLanguage.Text("UiStorage2"), d.Index) + " ") + (d.Kind == StorageKind.WebDav ? "WebDAV" : d.Kind == StorageKind.RemoteGateway ? DesktopLanguage.Text("UiRemoteGateway") : d.Kind == StorageKind.GoogleDrive ? "Google Drive" : d.Kind == StorageKind.Ftp ? "FTP" : d.Kind == StorageKind.NetworkShare ? DesktopLanguage.Text("UiNetworkFolder") : DesktopLanguage.Text("UiLocalDrive")) + (string.IsNullOrWhiteSpace(d.Destination) ? "" : " · " + d.Destination) + " · " + StageLabel(d.Progress),
             Percent = d.Progress.Percent ?? 0,
             Indeterminate = d.Progress.Percent is null && d.Progress.Stage is not (BackupStage.Cancelled or BackupStage.Failed)
         }).ToArray();

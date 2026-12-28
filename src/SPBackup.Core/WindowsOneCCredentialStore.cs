@@ -16,7 +16,7 @@ public sealed class WindowsOneCCredentialStore : IOneCCredentialStore
     {
         try { return await store.GetAsync(key, token); }
         catch (InvalidOperationException error)
-        { throw new InvalidOperationException("Задайте пользователя и пароль информационной базы 1С заново в настройках задания.", error); }
+        { throw new InvalidOperationException(AgentText.Get("Задайте пользователя и пароль информационной базы 1С заново в настройках задания."), error); }
     }
     public void Save(string key, string username, string password) => store.Save(key, username, password);
     public bool Delete(string key) => store.Delete(key);

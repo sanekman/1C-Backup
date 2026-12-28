@@ -196,6 +196,8 @@ internal static partial class DesktopSmoke
                 {
                     dialog.UpdateLayout();
                     inspected = dialog.Title == "Restore backup" && dialog.ChainStatus.Text.Contains("All 2 chain archives");
+                    CheckEnglishLabels(dialog.Title, dialog.ChainStatus.Text, dialog.PasswordHint.Text,
+                        dialog.FolderHint.Text, dialog.SpaceSummary.Text, dialog.SelectionStatus.Text);
                     screenshotDialog("restore-english-" + theme, dialog);
                     dialog.DialogResult = false;
                 });

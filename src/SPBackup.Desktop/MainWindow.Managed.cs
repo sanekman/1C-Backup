@@ -18,16 +18,16 @@ public partial class MainWindow
     private bool RequireConfigurationIdle()
     {
         if (!ConfigurationWorkInProgress && automationService is not (AutomationService.Starting or AutomationService.Running or AutomationService.Stopping)) return true;
-        Status.Text = "Сначала остановите автоматическую работу и дождитесь окончания операций. Затем примените режим.";
+        Status.Text = DesktopLanguage.Text("UiStopAutomaticBackupsAndWaitForOperations");
         return false;
     }
 
     private async Task ValidateExecutionConnectionAsync()
     {
-        if (agentSettings is null || !configurationReady) throw new InvalidOperationException("Сначала примените настройки агента.");
+        if (agentSettings is null || !configurationReady) throw new InvalidOperationException(DesktopLanguage.Text("UiApplyAgentSettingsFirst"));
         if (agentSettings.Mode != AgentMode.Managed) return;
         var connection = await ServerMonitoringDispatcher.LoadSettingsAsync(DesktopPaths.DataDirectory)
-            ?? throw new InvalidOperationException("Сначала подключитесь к серверу по приглашению.");
+            ?? throw new InvalidOperationException(DesktopLanguage.Text("UiConnectToTheServerUsingAnInvitation"));
         _ = new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings, connection);
     }
 
@@ -39,8 +39,8 @@ public partial class MainWindow
         var saved = false;
         try
         {
-            if (AgentModePicker.SelectedValue is not AgentMode mode) throw new InvalidOperationException("Выберите, откуда получать задания.");
-            if (!int.TryParse(SyncInterval.Text, out var interval)) throw new InvalidOperationException("Укажите целое число секунд для интервала связи.");
+            if (AgentModePicker.SelectedValue is not AgentMode mode) throw new InvalidOperationException(DesktopLanguage.Text("UiSelectAJobSource"));
+            if (!int.TryParse(SyncInterval.Text, out var interval)) throw new InvalidOperationException(DesktopLanguage.Text("UiEnterAWholeNumberOfSecondsFor"));
             var connection = mode == AgentMode.Managed ? await ServerMonitoringDispatcher.LoadSettingsAsync(DesktopPaths.DataDirectory) : null;
             var updated = AgentModeTransition.Prepare(agentSettings, mode, connection, interval);
             await agentSettingsStore.SaveAsync(updated);
@@ -49,14 +49,14 @@ public partial class MainWindow
             AgentModePicker.SelectedValue = updated.Mode;
             await LoadEffectiveJobsAsync(); await RefreshHistoryAsync(); await RefreshServerConnectionLabelAsync();
             Status.Text = mode == AgentMode.Managed
-                ? "Режим сохранён. Включите расписание в «Фоновой работе» для выполнения серверных заданий."
-                : "Режим сохранён. Агент использует задания с этого компьютера.";
+                ? DesktopLanguage.Text("UiModeSavedEnableSchedulingInBackgroundSettings")
+                : DesktopLanguage.Text("UiModeSavedTheAgentUsesJobsFrom");
         }
         catch (Exception error)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error);
             AgentModePicker.SelectedValue = agentSettings.Mode;
-            Status.Text = (saved ? "Режим сохранён, но задания не удалось загрузить: " : "Режим не применён: ") + error.Message;
+            Status.Text = (saved ? (DesktopLanguage.Text("UiModeSavedCouldNotLoadJobs") + " ") : (DesktopLanguage.Text("UiModeNotApplied") + " ")) + error.Message;
         }
         finally { changingAgentConfiguration = false; UpdateRunControls(); }
     }
@@ -71,7 +71,7 @@ public partial class MainWindow
         catch (Exception)
         {
             ShowServerConnection(null);
-            ServerAddress.Text = "Не удалось прочитать подключение";
+            ServerAddress.Text = DesktopLanguage.Text("UiCouldNotReadConnection");
         }
     }
 

@@ -75,9 +75,7 @@ public partial class RestoreCopyWindow : Window
             }
             required = contents.Where(item => !item.IsDirectory && Included(item.Path)).Sum(item => item.Length);
         }
-        static string Amount(long? size) => size is long value ? DesktopLanguage.Preference == "en"
-            ? value >= 1L << 30 ? $"{value / (double)(1L << 30):N2} GiB ({value:N0} bytes)" : $"{value / (double)(1L << 20):N2} MiB ({value:N0} bytes)"
-            : BackupDiskSpace.Format(value) : DesktopLanguage.Text("UiWizardUnknown");
+        static string Amount(long? size) => size is long value ? BackupDiskSpace.Format(value) : DesktopLanguage.Text("UiWizardUnknown");
         SpaceSummary.Text = DesktopLanguage.Text("UiWizardOutputSize") + Amount(required)
             + (ParentDirectory is null ? "" : DesktopLanguage.Text("UiWizardSpaceFree") + Amount(outputFree))
             + (temporaryBytes == 0 ? "" : string.Format(DesktopLanguage.Text("UiWizardTempSpace"), Amount(temporaryBytes), Amount(temporaryFree)));

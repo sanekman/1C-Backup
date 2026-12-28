@@ -35,15 +35,15 @@ public partial class MainWindow
             }
             trayImage ??= (System.Drawing.Icon)System.Drawing.SystemIcons.Shield.Clone();
             trayMenu = new Forms.ContextMenuStrip();
-            trayMenu.Items.Add("Открыть SP Backup", null, (_, _) => Dispatcher.Invoke(ShowFromTray));
-            trayCancelRun = new Forms.ToolStripMenuItem("Остановить текущее задание");
+            trayMenu.Items.Add(DesktopLanguage.Text("UiOpenSpBackup"), null, (_, _) => Dispatcher.Invoke(ShowFromTray));
+            trayCancelRun = new Forms.ToolStripMenuItem(DesktopLanguage.Text("UiStopCurrentJob"));
             trayCancelRun.Click += async (_, _) => await CancelCurrentRunFromTrayAsync();
             trayMenu.Items.Add(trayCancelRun);
-            trayStop = new Forms.ToolStripMenuItem("Остановить автоматическое копирование");
+            trayStop = new Forms.ToolStripMenuItem(DesktopLanguage.Text("UiStopAutomaticBackups"));
             trayStop.Click += async (_, _) => await StopFromTrayAsync(false);
             trayMenu.Items.Add(trayStop);
             trayMenu.Items.Add(new Forms.ToolStripSeparator());
-            trayExit = new Forms.ToolStripMenuItem("Выйти полностью");
+            trayExit = new Forms.ToolStripMenuItem(DesktopLanguage.Text("UiExitCompletely"));
             trayExit.Click += async (_, _) => await StopFromTrayAsync(true);
             trayMenu.Items.Add(trayExit);
             trayIcon = new Forms.NotifyIcon { Icon = trayImage, Text = "SP Backup", ContextMenuStrip = trayMenu, Visible = true };
@@ -66,7 +66,7 @@ public partial class MainWindow
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error);
             DisposeTray();
-            Status.Text = "Не удалось показать значок в трее. Окно останется открытым; фоновый агент можно остановить кнопкой «Остановить».";
+            Status.Text = DesktopLanguage.Text("UiCannotShowTrayIconWindowWillRemain");
         }
     }
 
@@ -88,13 +88,13 @@ public partial class MainWindow
             if (!trayHintShown)
             {
                 trayHintShown = true;
-                trayIcon.ShowBalloonTip(4000, "SP Backup работает в трее",
-                    "Чтобы остановить агент и закрыть программу, выберите «Выйти полностью» в меню значка.", Forms.ToolTipIcon.Info);
+                trayIcon.ShowBalloonTip(4000, DesktopLanguage.Text("UiSpBackupIsRunningInTheTray"),
+                    DesktopLanguage.Text("UiChooseExitCompletelyFromTheTrayMenu"), Forms.ToolTipIcon.Info);
             }
             return;
         }
         if (persisting || jobFileTransfer || activeRun is not null || schedulingTask is not null || manualPending || copyVerification is not null)
-        { e.Cancel = true; Status.Text = "Дождитесь завершения операции или остановите копирование перед закрытием."; return; }
+        { e.Cancel = true; Status.Text = DesktopLanguage.Text("UiWaitForCompletionOrStopTheBackup"); return; }
         if (HasUnsavedJob)
         {
             e.Cancel = true;
@@ -132,14 +132,14 @@ public partial class MainWindow
                 && latestBackupProgress?.ProcessId == backgroundState.ProcessId && trayCancelRequestedRun != latestBackupProgress.RunId;
             trayCancelRun.Enabled = !ChangesLocked && !trayStopping && !trayCancelSending && (activeRun is { IsCancellationRequested: false } || canCancelBackground);
             trayCancelRun.ToolTipText = working && activeRun is null && backgroundState?.CanCancelCurrentRun != true
-                ? "Для остановки только текущего задания обновите и перезапустите агент." : "Расписание и агент продолжат работать.";
+                ? DesktopLanguage.Text("UiUpdateAndRestartTheAgentToStop") : DesktopLanguage.Text("UiAgentAndSchedulingWillContinue");
         }
         var execution = BackupAutomationReadiness.DetermineExecution(new(DateTimeOffset.UtcNow, backgroundBusy, backgroundState,
             schedulingTask is not null, schedulerStopping || trayStopping, backgroundStarting, automationService, automationReadFailed));
-        var text = trayStopping ? "SP Backup — останавливается…" : activeRun is not null ? "SP Backup — создаётся копия"
-            : execution is AutomationExecution.Window or AutomationExecution.Background or AutomationExecution.Service ? "SP Backup — автоматическое копирование включено"
-            : execution is AutomationExecution.OneRun or AutomationExecution.Busy ? "SP Backup — исполнитель занят; расписание не подтверждено"
-            : "SP Backup — автоматическое копирование выключено";
+        var text = trayStopping ? DesktopLanguage.Text("UiSpBackupStopping") : activeRun is not null ? DesktopLanguage.Text("UiSpBackupBackupInProgress")
+            : execution is AutomationExecution.Window or AutomationExecution.Background or AutomationExecution.Service ? DesktopLanguage.Text("UiSpBackupAutomaticBackupsOn")
+            : execution is AutomationExecution.OneRun or AutomationExecution.Busy ? DesktopLanguage.Text("UiSpBackupAgentBusySchedulingUnconfirmed")
+            : DesktopLanguage.Text("UiSpBackupAutomaticBackupsOff");
         if (!trayStopping && currentProgress && latestBackupProgress is { } progress) text = "SP Backup — " + StageLabel(progress.Progress);
         trayIcon.Text = text.Length <= 63 ? text : text[..63];
     }
@@ -158,31 +158,31 @@ public partial class MainWindow
             if (state is not { CanCancelCurrentRun: true, Phase: LocalAgentPhase.Running } || state.SessionId != selectedSession
                 || progress is null || progress.Finished || progress.RunId != selectedRun?.RunId
                 || progress.ProcessId != state.ProcessId || progress.UpdatedUtc < state.StartedUtc)
-            { Status.Text = "Выбранное задание уже завершилось. Следующее задание не остановлено."; return; }
+            { Status.Text = DesktopLanguage.Text("UiSelectedJobAlreadyFinishedTheNextJob"); return; }
             await backgroundControl.RequestCancelRunAsync(state.SessionId, progress.RunId);
             trayCancelRequestedRun = progress.RunId;
-            Status.Text = "Запрошена остановка текущего задания. Агент и расписание продолжат работать.";
+            Status.Text = DesktopLanguage.Text("UiRequestedCancellationOfCurrentJobAgentAnd");
         }
         catch (Exception error)
-        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); ShowFromTray(); Status.Text = "Не удалось остановить текущее задание: " + error.Message; }
+        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); ShowFromTray(); Status.Text = (DesktopLanguage.Text("UiCouldNotStopCurrentJob") + " ") + error.Message; }
         finally { trayCancelSending = false; UpdateTray(); }
     }
 
     private async Task StopFromTrayAsync(bool exit, Func<Task>? beforeClose = null)
     {
         if (ChangesLocked || trayStopping) return;
-        if (serviceManaging) { ShowFromTray(); Status.Text = "Дождитесь завершения установки или удаления службы."; return; }
+        if (serviceManaging) { ShowFromTray(); Status.Text = DesktopLanguage.Text("UiWaitForServiceInstallationOrRemovalTo"); return; }
         if (OwnedWindows.Cast<Window>().Any(window => window.IsVisible))
-        { ShowFromTray(); Status.Text = "Сначала закройте окно настроек или мониторинга, затем повторите остановку из трея."; return; }
+        { ShowFromTray(); Status.Text = DesktopLanguage.Text("UiCloseSettingsOrMonitoringFirstThenRetry"); return; }
         // Resolve the draft before stopping any running work or handing off an update.
         if (exit && !await ConfirmLeavingEditorAsync()) return;
         if (beforeClose is null && (backgroundBusy || backgroundStarting || schedulingTask is not null ||
             exit && (activeRun is not null || manualPending || copyVerification is not null)))
         {
             ShowFromTray();
-            var action = exit ? "Полностью выйти из программы?" : "Остановить автоматическое копирование?";
-            var effect = exit ? "Текущие операции будут отменены. Задания по расписанию остановятся."
-                : "Фоновое задание может быть прервано. Новые запуски по расписанию прекратятся.";
+            var action = exit ? DesktopLanguage.Text("UiExitSpBackupCompletely") : DesktopLanguage.Text("UiStopAutomaticBackups2");
+            var effect = exit ? DesktopLanguage.Text("UiCurrentOperationsWillBeCanceledSchedulingWill")
+                : DesktopLanguage.Text("UiABackgroundJobMayBeInterruptedNo");
             if (MessageBox.Show(this, action + "\n\n" + effect, "SP Backup", MessageBoxButton.YesNo,
                 MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         }
@@ -192,13 +192,13 @@ public partial class MainWindow
         UpdateTray();
         try
         {
-            Status.Text = exit ? "Полный выход: останавливается копирование и записываются результаты…" : "Останавливается автоматическое копирование…";
+            Status.Text = exit ? DesktopLanguage.Text("UiExitingStoppingBackupsAndRecordingResults") : DesktopLanguage.Text("UiStoppingAutomaticBackups");
             schedulerCancellation?.Cancel();
             if (exit) { CancelQueuedManualRuns(); activeRun?.Cancel(); copyVerification?.Cancel(); }
             var deadline = DateTimeOffset.UtcNow.AddMinutes(2);
             while (schedulingTask is not null || exit && (updateBusy || savingUpdatePreferences || activeRun is not null || manualPending || copyVerification is not null || persisting || jobFileTransfer))
             {
-                if (DateTimeOffset.UtcNow > deadline) throw new TimeoutException("Текущая операция ещё завершается. Программа остаётся в трее; дождитесь записи результата и повторите выход.");
+                if (DateTimeOffset.UtcNow > deadline) throw new TimeoutException(DesktopLanguage.Text("UiOperationStillFinishingSpBackupRemainsIn"));
                 await Task.Delay(100);
             }
             // A just-launched agent may not have taken the lease yet.
@@ -206,7 +206,7 @@ public partial class MainWindow
             {
                 await RefreshBackgroundStateAsync();
                 if (!backgroundStarting) break;
-                if (DateTimeOffset.UtcNow > deadline) throw new TimeoutException("Запуск агента ещё не завершён. Проверьте его состояние и повторите остановку.");
+                if (DateTimeOffset.UtcNow > deadline) throw new TimeoutException(DesktopLanguage.Text("UiAgentStillStartingCheckItsStatusAnd"));
                 await Task.Delay(200);
             }
             await StopOwnedServiceAsync();
@@ -223,7 +223,7 @@ public partial class MainWindow
                 catch (ArgumentException) { /* The stopped process no longer exists. */ }
             }
             await RefreshBackgroundStateAsync();
-            Status.Text = "Копирование остановлено. Рабочий профиль освобождён.";
+            Status.Text = DesktopLanguage.Text("UiBackupStoppedProfileReleased");
             if (exit)
             {
                 if (beforeClose is not null) await beforeClose();
@@ -237,7 +237,7 @@ public partial class MainWindow
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error);
             ShowFromTray();
-            Status.Text = "Полная остановка не подтверждена: " + error.Message;
+            Status.Text = (DesktopLanguage.Text("UiFullStopUnconfirmed") + " ") + error.Message;
         }
         finally { trayStopping = false; IsEnabled = true; if (!allowFullClose) UpdateRunControls(); }
     }

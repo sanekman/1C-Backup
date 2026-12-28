@@ -21,17 +21,17 @@ public partial class MainWindow
         try
         {
             copyRestoreChain = FileBackupChains.Resolve(row.Record, copyRows.Select(copy => copy.Record));
-            CopyRestoreReadiness.Text = $"В каталоге найдены все архивы ({copyRestoreChain.Count}). Для проверки файлов нажмите «Проверить целостность».";
+            CopyRestoreReadiness.Text = string.Format(DesktopLanguage.Text("UiAllArchivesFoundInCatalogClickVerify"), copyRestoreChain.Count);
         }
         catch (InvalidDataException error)
         {
             copyRestoreChainError = error.Message;
-            CopyRestoreReadiness.Text = "Цепочка недоступна. " + error.Message;
+            CopyRestoreReadiness.Text = (DesktopLanguage.Text("UiChainUnavailable") + " ") + error.Message;
             if (RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId) is { } job
                 && TryMultiStorageChain(row.Record, job, copyRows.Select(copy => copy.Record)) is not null)
             {
                 copyRestoreChainError = null;
-                CopyRestoreReadiness.Text = "Цепочку можно собрать из нескольких хранилищ.";
+                CopyRestoreReadiness.Text = DesktopLanguage.Text("UiRecoveryCanCombineArchivesFromSeveralLocations");
             }
         }
     }
@@ -44,9 +44,9 @@ public partial class MainWindow
         var historical = job is null ? null : ReadFormerStorage(row.Record, job);
         if (historical is not null)
         {
-            var message = "Эта копия находится в прежнем хранилище:\n" + historical.DestinationDirectory
-                + "\n\nSP Backup прочитает архивы с доступом текущего пользователя Windows. Настройки задания сохранятся.";
-            if (MessageBox.Show(this, message, "Открыть прежнее хранилище", MessageBoxButton.OKCancel, MessageBoxImage.Information)
+            var message = (DesktopLanguage.Text("UiThisBackupIsInAPreviousLocation") + "\n") + historical.DestinationDirectory
+                + ("\n\n" + DesktopLanguage.Text("UiSpBackupWillReadArchivesAsThe"));
+            if (MessageBox.Show(this, message, DesktopLanguage.Text("UiOpenPreviousLocation"), MessageBoxButton.OKCancel, MessageBoxImage.Information)
                 != MessageBoxResult.OK) return;
             job = historical;
         }
@@ -73,14 +73,14 @@ public partial class MainWindow
             if (!CopiesView.IsVisible || Copies.SelectedItem is not BackupCopyRow current || current.Record != row.Record) return;
             if ((missing is not null || chain.Count == 0) && alternate is null)
             {
-                CopyVerificationStatus.Text = missing is null ? "Восстановление невозможно. Не найдены все архивы цепочки."
-                    : "Восстановление невозможно. Не найден архив: " + missing;
+                CopyVerificationStatus.Text = missing is null ? DesktopLanguage.Text("UiCannotRestoreSomeChainArchivesAreMissing")
+                    : (DesktopLanguage.Text("UiCannotRestoreMissingArchive") + " ") + missing;
                 return;
             }
         }
         catch (Exception error)
         {
-            CopyVerificationStatus.Text = "Не удалось подготовить восстановление. " + error.Message;
+            CopyVerificationStatus.Text = (DesktopLanguage.Text("UiCouldNotPrepareRecovery") + " ") + error.Message;
             return;
         }
         finally

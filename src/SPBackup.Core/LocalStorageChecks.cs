@@ -43,9 +43,9 @@ public sealed class LocalStorageCheckQueue(string directory)
     private string FilePath(string kind, Guid id) => Path.Combine(Root, kind, id.ToString("N") + ".json");
     public async Task<LocalStorageCheckRequest> EnqueueAsync(Guid sessionId, BackupJob job, CancellationToken token = default)
     {
-        if (sessionId == Guid.Empty || job.Id == Guid.Empty) throw new ArgumentException("Не указан сеанс агента или задание.");
+        if (sessionId == Guid.Empty || job.Id == Guid.Empty) throw new ArgumentException(AgentText.Get("Не указан сеанс агента или задание."));
         Directory.CreateDirectory(Pending);
-        if (Directory.EnumerateFiles(Pending, "*.json").Take(32).Count() >= 32) throw new IOException("Очередь проверок заполнена. Дождитесь завершения предыдущих проверок.");
+        if (Directory.EnumerateFiles(Pending, "*.json").Take(32).Count() >= 32) throw new IOException(AgentText.Get("Очередь проверок заполнена. Дождитесь завершения предыдущих проверок."));
         var request = new LocalStorageCheckRequest(Guid.NewGuid(), sessionId, job.Id, LocalStorageCheckRequest.Fingerprint(job), DateTimeOffset.UtcNow);
         await new AgentJsonFile<LocalStorageCheckRequest>(FilePath("pending", request.RequestId)).WriteAsync(request, token);
         return request;
@@ -75,7 +75,7 @@ public sealed class LocalStorageCheckQueue(string directory)
         if (value is not null && (value.RequestId != request.RequestId || value.SessionId != request.SessionId
             || value.JobId != request.JobId || value.JobFingerprint != request.JobFingerprint || !Enum.IsDefined(value.Phase)
             || value.Phase == LocalStorageCheckPhase.Completed && value.Report is null))
-            throw new InvalidDataException("Результат принадлежит другой проверке.");
+            throw new InvalidDataException(AgentText.Get("Результат принадлежит другой проверке."));
         if (value?.Report is { } report && (string.IsNullOrWhiteSpace(report.TemporaryDirectory)
             || report.ExecutionIdentity is null || string.IsNullOrWhiteSpace(report.ExecutionIdentity.Account)
             || report.ExecutionIdentity.Account.Length > 512 || report.Destinations is null || report.Destinations.Count > 64
@@ -84,7 +84,7 @@ public sealed class LocalStorageCheckQueue(string directory)
             || value.Phase is LocalStorageCheckPhase.Cancelled or LocalStorageCheckPhase.Interrupted && !report.Cancelled
             || report.Destinations.Any(item => item is null || string.IsNullOrWhiteSpace(item.Destination)
                 || item.Succeeded && item.Error is not null)))
-            throw new InvalidDataException("Исполнитель вернул неполный результат проверки или не указал пользователя.");
+            throw new InvalidDataException(AgentText.Get("Исполнитель вернул неполный результат проверки или не указал пользователя."));
         return value;
     }
     public Task CancelAsync(LocalStorageCheckRequest request, CancellationToken token = default) =>
@@ -115,19 +115,19 @@ public sealed class LocalStorageCheckQueue(string directory)
                 {
                     finished = true;
                     if (receipt.Report is { } report) return report;
-                    if (receipt.Phase == LocalStorageCheckPhase.Cancelled) throw new IOException(receipt.Error ?? "Исполнитель отменил проверку. Повторите её при необходимости.");
-                    throw new IOException(receipt.Error ?? "Проверка не завершена. Повторите её после запуска агента.");
+                    if (receipt.Phase == LocalStorageCheckPhase.Cancelled) throw new IOException(receipt.Error ?? AgentText.Get("Исполнитель отменил проверку. Повторите её при необходимости."));
+                    throw new IOException(receipt.Error ?? AgentText.Get("Проверка не завершена. Повторите её после запуска агента."));
                 }
                 var state = await control.ReadAsync(deadline.Token);
                 if (state?.SessionId != request.SessionId || state.Phase != LocalAgentPhase.Running
                     || !state.CanCheckStorages || state.UpdatedUtc > DateTimeOffset.UtcNow.AddSeconds(5)
                     || DateTimeOffset.UtcNow - state.UpdatedUtc > TimeSpan.FromSeconds(15))
-                    throw new IOException("Исполнитель остановлен или потерял связь. Результат проверки не подтверждён. Запустите агент и повторите проверку.");
+                    throw new IOException(AgentText.Get("Исполнитель остановлен или потерял связь. Результат проверки не подтверждён. Запустите агент и повторите проверку."));
                 await Task.Delay(250, deadline.Token);
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        { throw new IOException("Время ожидания проверки истекло. Исполнитель может ещё завершать проверку; дождитесь восстановления связи перед повтором."); }
+        { throw new IOException(AgentText.Get("Время ожидания проверки истекло. Исполнитель может ещё завершать проверку; дождитесь восстановления связи перед повтором.")); }
         finally
         {
             if (!finished)
@@ -173,24 +173,24 @@ internal sealed class LocalStorageCheckProcessor(string directory, IBackupJobSou
             try { existing = await queue.ReadAsync(request, token); }
             catch (Exception error) when (error is JsonException or InvalidDataException)
             {
-                await Save(basis with { Error = "Предыдущее подтверждение повреждено. Отправьте новую проверку." });
+                await Save(basis with { Error = AgentText.Get("Предыдущее подтверждение повреждено. Отправьте новую проверку.") });
                 queue.Consume(request); return;
             }
             if (existing is { Phase: not LocalStorageCheckPhase.Accepted }) { queue.Consume(request); return; }
-            string? rejection = existing is not null ? "Эта проверка уже была принята. Отправьте новую команду."
-                : request.SessionId != sessionId ? "Сеанс исполнителя завершён. Повторите проверку через работающий агент."
+            string? rejection = existing is not null ? AgentText.Get("Эта проверка уже была принята. Отправьте новую команду.")
+                : request.SessionId != sessionId ? AgentText.Get("Сеанс исполнителя завершён. Повторите проверку через работающий агент.")
                 : DateTimeOffset.UtcNow - request.SubmittedUtc > TimeSpan.FromMinutes(3) || request.SubmittedUtc > DateTimeOffset.UtcNow.AddMinutes(1)
-                    ? "Команда проверки устарела. Повторите проверку." : null;
+                    ? AgentText.Get("Команда проверки устарела. Повторите проверку.") : null;
             bool cancelled = false;
             if (rejection is null)
             {
                 try { cancelled = await queue.IsCancelledAsync(request, token); }
                 catch (Exception error) when (error is JsonException or InvalidDataException)
-                { rejection = "Команда отмены проверки повреждена. Отправьте новую проверку."; }
+                { rejection = AgentText.Get("Команда отмены проверки повреждена. Отправьте новую проверку."); }
             }
             if (cancelled)
             {
-                await Save(basis with { Phase = LocalStorageCheckPhase.Cancelled, Error = "Проверка отменена до обращения к хранилищам." });
+                await Save(basis with { Phase = LocalStorageCheckPhase.Cancelled, Error = AgentText.Get("Проверка отменена до обращения к хранилищам.") });
                 queue.Consume(request); return;
             }
             BackupJob? job = null;
@@ -198,17 +198,17 @@ internal sealed class LocalStorageCheckProcessor(string directory, IBackupJobSou
             {
                 try { job = (await jobs.LoadAsync(token)).FirstOrDefault(j => j.Id == request.JobId); }
                 catch (Exception error) when (Recoverable(error))
-                { warning(error); rejection = "Не удалось прочитать сохранённые задания исполнителя. Проверьте диагностику и сохраните настройки заново."; }
+                { warning(error); rejection = AgentText.Get("Не удалось прочитать сохранённые задания исполнителя. Проверьте диагностику и сохраните настройки заново."); }
             }
-            rejection ??= job is null ? "Сохранённое задание не найдено."
-                : LocalStorageCheckRequest.Fingerprint(job) != request.JobFingerprint ? "Настройки задания изменились. Обновите список заданий и повторите проверку." : null;
+            rejection ??= job is null ? AgentText.Get("Сохранённое задание не найдено.")
+                : LocalStorageCheckRequest.Fingerprint(job) != request.JobFingerprint ? AgentText.Get("Настройки задания изменились. Обновите список заданий и повторите проверку.") : null;
             if (rejection is not null)
             {
                 await Save(basis with { Error = rejection }); queue.Consume(request); return;
             }
             if (await queue.IsCancelledAsync(request, token))
             {
-                await Save(basis with { Phase = LocalStorageCheckPhase.Cancelled, Error = "Проверка отменена до обращения к хранилищам." });
+                await Save(basis with { Phase = LocalStorageCheckPhase.Cancelled, Error = AgentText.Get("Проверка отменена до обращения к хранилищам.") });
                 queue.Consume(request); return;
             }
             await queue.WriteAsync(basis with { Phase = LocalStorageCheckPhase.Accepted }, token);
@@ -241,16 +241,16 @@ internal sealed class LocalStorageCheckProcessor(string directory, IBackupJobSou
                     : LocalStorageCheckPhase.Completed, Report = report };
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            { completed = basis with { Phase = token.IsCancellationRequested ? LocalStorageCheckPhase.Interrupted : LocalStorageCheckPhase.Cancelled, Error = "Проверка отменена или исполнитель остановлен." }; }
+            { completed = basis with { Phase = token.IsCancellationRequested ? LocalStorageCheckPhase.Interrupted : LocalStorageCheckPhase.Cancelled, Error = AgentText.Get("Проверка отменена или исполнитель остановлен.") }; }
             catch (Exception error) when (Recoverable(error))
-            { completed = basis with { Error = "Проверка не завершена: " + error.Message }; }
+            { completed = basis with { Error = AgentText.Get("Проверка не завершена: ") + error.Message }; }
             finally
             {
                 stopWatching.Cancel();
                 try { await watch; }
                 catch (OperationCanceledException) when (stopWatching.IsCancellationRequested) { }
             }
-            if (watchError is not null) completed = basis with { Error = "Не удалось прочитать команду отмены проверки: " + watchError.Message };
+            if (watchError is not null) completed = basis with { Error = AgentText.Get("Не удалось прочитать команду отмены проверки: ") + watchError.Message };
             await Save(completed);
         }
         do

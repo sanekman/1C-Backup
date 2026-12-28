@@ -10,8 +10,8 @@ public partial class MainWindow
     private void UpdateGoogleDriveStatus()
     {
         if (GoogleDriveStatus is not null) GoogleDriveStatus.Text = googleDriveSettings is null
-            ? "Аккаунт пока не подключён."
-            : "Подключено · папка «" + googleDriveSettings.FolderName + "». Копии проверяются после отправки.";
+            ? DesktopLanguage.Text("UiNoAccountConnected")
+            : DesktopLanguage.Text("UiConnectedFolder") + googleDriveSettings.FolderName + DesktopLanguage.Text("UiBackupsAreVerifiedAfterDelivery");
     }
     private void GoogleDriveConnect_Click(object sender, RoutedEventArgs e)
     {

@@ -19,22 +19,22 @@ public partial class NotificationsWindow
 
     private sealed record DeliveryRow(NotificationQueueEntry Entry)
     {
-        public string Channel => Entry.Provider switch { NotificationProvider.Telegram => "Telegram", NotificationProvider.Max => "MAX", _ => "Прежний канал" };
+        public string Channel => Entry.Provider switch { NotificationProvider.Telegram => "Telegram", NotificationProvider.Max => "MAX", _ => DesktopLanguage.Text("UiPreviousChannel") };
         public string Run => Entry.RunId.ToString("N")[..8];
         public string State => Entry.State switch
         {
-            NotificationDeliveryState.Pending => "Ожидает отправки",
-            NotificationDeliveryState.Sending => "Отправляется",
-            NotificationDeliveryState.Retry => "Ожидает повтора",
-            NotificationDeliveryState.Unknown => "Исход неизвестен",
-            NotificationDeliveryState.Blocked => "Требуется действие",
-            NotificationDeliveryState.Accepted => "Принято сервисом",
-            NotificationDeliveryState.Expired => "Срок истёк",
-            _ => "Отменено"
+            NotificationDeliveryState.Pending => DesktopLanguage.Text("UiPendingDelivery"),
+            NotificationDeliveryState.Sending => DesktopLanguage.Text("UiSending"),
+            NotificationDeliveryState.Retry => DesktopLanguage.Text("UiAwaitingRetry"),
+            NotificationDeliveryState.Unknown => DesktopLanguage.Text("UiOutcomeUnknown"),
+            NotificationDeliveryState.Blocked => DesktopLanguage.Text("UiActionRequired"),
+            NotificationDeliveryState.Accepted => DesktopLanguage.Text("UiAcceptedByService"),
+            NotificationDeliveryState.Expired => DesktopLanguage.Text("UiExpired"),
+            _ => DesktopLanguage.Text("UiCanceled")
         };
-        public string Timestamp => Entry.AcceptedUtc is { } accepted ? $"Принято {accepted.ToLocalTime():dd.MM HH:mm:ss}"
-            : Entry.State == NotificationDeliveryState.Retry && Entry.NextAttemptUtc is { } next ? $"Повтор {next.ToLocalTime():dd.MM HH:mm:ss}"
-            : $"Завершение запуска {Entry.FinishedUtc.ToLocalTime():dd.MM HH:mm}";
+        public string Timestamp => Entry.AcceptedUtc is { } accepted ? string.Format(DesktopLanguage.Text("UiAccepted"), accepted.ToLocalTime())
+            : Entry.State == NotificationDeliveryState.Retry && Entry.NextAttemptUtc is { } next ? string.Format(DesktopLanguage.Text("UiRetry2"), next.ToLocalTime())
+            : string.Format(DesktopLanguage.Text("UiRunFinished"), Entry.FinishedUtc.ToLocalTime());
     }
 
     private async void WorkspaceTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -53,7 +53,7 @@ public partial class NotificationsWindow
         queueBusy = true;
         UpdateQueueControls();
         try { await LoadQueueAsync(); }
-        catch (Exception) { QueueCount.Text = "Не удалось прочитать очередь. Проверьте доступ к профилю и обновите список."; DeliveryGrid.ItemsSource = null; }
+        catch (Exception) { QueueCount.Text = DesktopLanguage.Text("UiCannotReadQueueCheckProfileAccessAnd"); DeliveryGrid.ItemsSource = null; }
         finally { queueBusy = false; UpdateQueueControls(); }
     }
 
@@ -70,7 +70,7 @@ public partial class NotificationsWindow
         var rows = view.Entries.Select(entry => new DeliveryRow(entry)).ToArray();
         DeliveryGrid.ItemsSource = rows;
         DeliveryGrid.SelectedItem = rows.FirstOrDefault(row => row.Entry.ChannelId == previous?.ChannelId && row.Entry.RunId == previous?.RunId);
-        QueueCount.Text = rows.Length == 0 ? "Очередь пуста." : $"Незавершённых доставок: {view.Outstanding} · показано: {offset + 1}–{offset + rows.Length} из {total}";
+        QueueCount.Text = rows.Length == 0 ? DesktopLanguage.Text("UiQueueEmpty2") : string.Format(DesktopLanguage.Text("UiPendingDeliveriesShowingOf"), view.Outstanding, offset + 1, offset + rows.Length, total);
     }
 
     private void DeliveryGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateQueueControls();
@@ -93,8 +93,8 @@ public partial class NotificationsWindow
     {
         if (queueBusy || DeliveryGrid.SelectedItem is not DeliveryRow row) return;
         if ((!retry || row.Entry.State == NotificationDeliveryState.Unknown)
-            && MessageBox.Show(this, retry ? "Сообщение могло быть принято. Повторить доставку с риском дубля?"
-                : "Отменить выбранную доставку?", "Оповещения", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            && MessageBox.Show(this, retry ? DesktopLanguage.Text("UiMessageMayAlreadyHaveBeenAcceptedRetry")
+                : DesktopLanguage.Text("UiCancelSelectedDelivery"), DesktopLanguage.Text("UiNotificationsLabel"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         queueBusy = true;
         UpdateQueueControls();
         try
@@ -102,10 +102,10 @@ public partial class NotificationsWindow
             if (retry) await queue.RetryAsync(row.Entry.ChannelId, row.Entry.RunId);
             else await queue.CancelAsync(row.Entry.ChannelId, row.Entry.RunId);
             await LoadQueueAsync();
-            Result.Text = retry ? "Выбранная доставка поставлена на повтор." : "Выбранная доставка отменена.";
+            Result.Text = retry ? DesktopLanguage.Text("UiSelectedDeliveryQueuedForRetry") : DesktopLanguage.Text("UiSelectedDeliveryCanceled");
         }
         catch (InvalidOperationException error) { Result.Text = error.Message; }
-        catch (Exception) { Result.Text = "Не удалось изменить доставку. Проверьте доступ к очереди и обновите список."; }
+        catch (Exception) { Result.Text = DesktopLanguage.Text("UiCannotChangeDeliveryCheckQueueAccessAnd"); }
         finally { queueBusy = false; UpdateQueueControls(); }
     }
 }

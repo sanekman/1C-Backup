@@ -20,7 +20,7 @@ internal sealed class AutomaticRedelivery(IBackupJobSource source, BackupRunHist
                 job.Validate().Count > 0 || run.PendingDelivery?.Matches(run, job, workRoot) == false) continue;
             if (run.CleanupPending)
                 return await delivery.RetryCleanupAsync(run, job, workRoot, now, token)
-                    ? "Рабочие файлы удалены." : "Не удалось очистить рабочую папку.";
+                    ? AgentText.Get("Рабочие файлы удалены.") : AgentText.Get("Не удалось очистить рабочую папку.");
             try { return await delivery.RetryAsync(run.RunId, job, workRoot, token); }
             catch (Exception error) when (!token.IsCancellationRequested)
             {

@@ -22,12 +22,12 @@ public partial class MainWindow
     {
         if (WebDavCredentialStatus is null || Source is null) return;
         var available = WebDavKeyForSource is not null;
-        WebDavCredentialsButton.Content = available ? "Изменить доступ…" : "Логин и пароль…";
-        var login = webDavUsername is not null && available ? $"Логин: {webDavUsername}. " : "";
+        WebDavCredentialsButton.Content = available ? DesktopLanguage.Text("UiChangeCredentials") : DesktopLanguage.Text("UiUsernameAndPassword");
+        var login = webDavUsername is not null && available ? (string.Format(DesktopLanguage.Text("UiUsername2"), webDavUsername) + " ") : "";
         WebDavCredentialStatus.Text = login + (available
-            ? webDavAccessEdited ? "Доступ изменён в черновике." : "Учётные данные сохранены. Проверьте источник."
-            : webDavCredentialKey is not null ? "Адрес изменён. Задайте доступ к новой папке."
-            : "Доступ к папке не задан.");
+            ? webDavAccessEdited ? DesktopLanguage.Text("UiCredentialsChangedInDraft") : DesktopLanguage.Text("UiCredentialsSavedCheckSource")
+            : webDavCredentialKey is not null ? DesktopLanguage.Text("UiAddressChangedSetCredentialsForTheNew")
+            : DesktopLanguage.Text("UiFolderCredentialsMissing"));
     }
 
     private void WebDavCredentials_Click(object sender, RoutedEventArgs e)
@@ -35,14 +35,14 @@ public partial class MainWindow
         var address = WebDavAddress(Source.Text);
         if (address is null)
         {
-            RejectWizard("Укажите HTTPS-адрес папки WebDAV без логина, пароля, параметров и фрагмента.", 0, Source);
+            RejectWizard(DesktopLanguage.Text("UiEnterTheWebdavFolderHttpsUrlWithout"), 0, Source);
             return;
         }
         var key = Guid.NewGuid().ToString("N");
         var store = new WindowsWebDavCredentialStore();
-        var dialog = new FtpCredentialsWindow(key, store.Save, "Доступ к папке WebDAV") { Owner = this };
-        dialog.DescribeJobDraft("Папка WebDAV: " + address, WebDavKeyForSource is null ? null : webDavUsername, "Логин WebDAV",
-            "Используйте пароль приложения, если его требует облако. Доступ применяется после сохранения задания. Затем нажмите «Проверить источник».");
+        var dialog = new FtpCredentialsWindow(key, store.Save, DesktopLanguage.Text("UiWebdavFolderAccess")) { Owner = this };
+        dialog.DescribeJobDraft((DesktopLanguage.Text("UiWebdavFolder") + " ") + address, WebDavKeyForSource is null ? null : webDavUsername, DesktopLanguage.Text("UiWebdavUsername"),
+            DesktopLanguage.Text("UiUseAnAppPasswordIfRequiredBy"));
         WebDavCredentialsDialogOpened?.Invoke(dialog);
         if (dialog.ShowDialog() != true) return;
         webDavCredentialKey = key;

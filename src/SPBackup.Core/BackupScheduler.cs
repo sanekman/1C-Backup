@@ -50,9 +50,9 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
     {
         ArgumentNullException.ThrowIfNull(execute);
         if (jobs.Select(j => j.Id).Distinct().Count() != jobs.Count)
-            throw new ArgumentException("Идентификаторы заданий должны быть уникальными.", nameof(jobs));
+            throw new ArgumentException(AgentText.Get("Идентификаторы заданий должны быть уникальными."), nameof(jobs));
         foreach (var job in jobs)
-            if (job.ValidateSchedule().Count != 0) throw new ArgumentException("Некорректное расписание.", nameof(jobs));
+            if (job.ValidateSchedule().Count != 0) throw new ArgumentException(AgentText.Get("Некорректное расписание."), nameof(jobs));
         await gate.WaitAsync(cancellationToken);
         try
         {
@@ -81,7 +81,7 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
                     {
                         pending.Remove(job.Id);
                         cancellationToken.ThrowIfCancellationRequested();
-                        if (startup is null) throw new InvalidOperationException("Не задана история запусков при загрузке системы.");
+                        if (startup is null) throw new InvalidOperationException(AgentText.Get("Не задана история запусков при загрузке системы."));
                         Exception? startupError = null;
                         try
                         {
@@ -157,7 +157,7 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
         }
 
         var latest = BackupSchedule.LastRun(job, now, zone)
-            ?? throw new InvalidOperationException("Не удалось определить прошедший запуск.");
+            ?? throw new InvalidOperationException(AgentText.Get("Не удалось определить прошедший запуск."));
         var catchUp = job.CatchUpWithinMinutes is { } minutes && latest < now && now - latest <= TimeSpan.FromMinutes(minutes);
         DateTimeOffset? executeAt = alreadyObserved ? cursor.Next : latest == now || catchUp ? latest : null;
         var lastMissed = cursor.LastMissed;
@@ -171,11 +171,11 @@ public sealed class BackupScheduler(StartupBackupSchedule? startup = null)
         var reason = cursor.LastMissedReason;
         if (lastMissed != cursor.LastMissed && lastMissed is not null)
         {
-            reason = lastMissed.CatchUpAttempted ? "При возобновлении расписания ещё действовал допуск опоздания."
-                : alreadyObserved ? "За один цикл планировщика наступило несколько сроков. Выбран более ранний запуск."
-                : lastMissed.ScheduledAt < latest ? "При возобновлении расписания выбран более поздний срок."
-                : job.CatchUpWithinMinutes is { } limit ? $"К моменту возобновления расписания истёк допуск опоздания ({limit} мин)."
-                : "На момент возобновления расписания запуск с опозданием был отключён.";
+            reason = lastMissed.CatchUpAttempted ? AgentText.Get("При возобновлении расписания ещё действовал допуск опоздания.")
+                : alreadyObserved ? AgentText.Get("За один цикл планировщика наступило несколько сроков. Выбран более ранний запуск.")
+                : lastMissed.ScheduledAt < latest ? AgentText.Get("При возобновлении расписания выбран более поздний срок.")
+                : job.CatchUpWithinMinutes is { } limit ? AgentText.Format("К моменту возобновления расписания истёк допуск опоздания ({0} мин).", limit)
+                : AgentText.Get("На момент возобновления расписания запуск с опозданием был отключён.");
         }
         token.ThrowIfCancellationRequested();
         cursors[job.Id] = cursor with { Next = BackupSchedule.NextRun(job, now, zone), LastMissed = lastMissed,

@@ -83,7 +83,7 @@ internal sealed class RecoveryKitDelivery(string directory, IFtpCredentialStore 
             var archive = await runner.TryWhenIdleAsync(() => PrepareAsync(connection, offer, work, lifetime.Token), lifetime.Token);
             if (archive is null) return;
             await using var stream = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read, 8192, FileOptions.Asynchronous);
-            if (stream.Length > offer.MaximumBytes) throw new InvalidDataException("Комплект превышает допустимый размер.");
+            if (stream.Length > offer.MaximumBytes) throw new InvalidDataException(AgentText.Get("Комплект превышает допустимый размер."));
             var sha = Convert.ToHexString(await SHA256.HashDataAsync(stream, lifetime.Token));
             stream.Position = 0;
             using var content = new StreamContent(stream);
@@ -134,22 +134,22 @@ internal sealed class RecoveryKitDelivery(string directory, IFtpCredentialStore 
     private async Task<string> PrepareAsync(ServerMonitoringSettings connection, Offer offer, string work, CancellationToken token)
     {
         var job = (await jobs.LoadAsync(token)).SingleOrDefault(item => item.Id == offer.JobId && item.IsFileSnapshot)
-            ?? throw new InvalidDataException("Задание копирования файлов недоступно.");
+            ?? throw new InvalidDataException(AgentText.Get("Задание копирования файлов недоступно."));
         var scope = ManagedAgentProfile.Identity(new AgentSettings { Mode = AgentMode.Managed, AgentId = connection.AgentId,
             ServerAddress = connection.Address, CredentialKey = connection.CredentialKey });
         var run = (await history.ReadAsync(token)).SingleOrDefault(item => item.RunId == offer.RunId && item.JobId == offer.JobId &&
             (fixedConnection is null ? item.Configuration is null : item.Configuration?.ConnectionId == scope))
-            ?? throw new InvalidDataException("Запуск недоступен.");
+            ?? throw new InvalidDataException(AgentText.Get("Запуск недоступен."));
         var referenced = run.Destinations is { } destinations
             ? destinations.ElementAtOrDefault(offer.Destination)?.Record
             : null;
         var backup = referenced?.Backup ?? (run.Destinations is null && offer.Destination == 0 ? run.Backup : null);
-        if (backup?.FileSnapshot is null) throw new InvalidDataException("Копия для хранилища недоступна.");
+        if (backup?.FileSnapshot is null) throw new InvalidDataException(AgentText.Get("Копия для хранилища недоступна."));
         var records = await catalog.ReadAsync(token);
         var point = records.SingleOrDefault(item => item.JobId == offer.JobId && (referenced is null || item.Id == referenced.Id)
             && item.Backup.Location == backup.Location && item.Backup.Length == backup.Length && item.Backup.Sha256 == backup.Sha256
             && item.Backup.FileSnapshot?.SnapshotId == backup.FileSnapshot.SnapshotId)
-            ?? throw new InvalidDataException("Копия отсутствует в каталоге.");
+            ?? throw new InvalidDataException(AgentText.Get("Копия отсутствует в каталоге."));
         var kit = await new FileRecoveryKit(storage).ExportAsync(point, job, catalog, work, token: token, maximumBytes: offer.MaximumBytes);
         var zip = Path.Combine(work, "recovery.zip");
         await ZipFile.CreateFromDirectoryAsync(kit, zip, CompressionLevel.NoCompression, includeBaseDirectory: false, token);

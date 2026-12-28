@@ -13,21 +13,21 @@ public sealed class FileBackupStorage : IBackupStorage
     public Task VerifyAsync(StoredBackup backup, BackupJob job, CancellationToken cancellationToken = default)
     {
         if (job.StorageKind is not (StorageKind.LocalDirectory or StorageKind.NetworkShare))
-            throw new ArgumentException("Неподдерживаемое файловое хранилище.", nameof(job));
+            throw new ArgumentException(AgentText.Get("Неподдерживаемое файловое хранилище."), nameof(job));
         var path = StorageAddress.ValidateLocation(job, backup);
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Проверка копии через символическую ссылку запрещена.");
+            throw new InvalidDataException(AgentText.Get("Проверка копии через символическую ссылку запрещена."));
         return StorageAddress.VerifyFileAsync(path, backup, cancellationToken);
     }
 
     public async Task CopyToAsync(StoredBackup backup, BackupJob job, Stream destination, CancellationToken cancellationToken = default)
     {
         if (job.StorageKind is not (StorageKind.LocalDirectory or StorageKind.NetworkShare))
-            throw new ArgumentException("Неподдерживаемое файловое хранилище.", nameof(job));
+            throw new ArgumentException(AgentText.Get("Неподдерживаемое файловое хранилище."), nameof(job));
         var path = StorageAddress.ValidateLocation(job, backup);
         cancellationToken.ThrowIfCancellationRequested();
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Сохранение копии через символическую ссылку запрещено.");
+            throw new InvalidDataException(AgentText.Get("Сохранение копии через символическую ссылку запрещено."));
         await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
         await input.CopyToAsync(destination, cancellationToken);
     }
@@ -35,12 +35,12 @@ public sealed class FileBackupStorage : IBackupStorage
     public async Task DeleteAsync(StoredBackup backup, BackupJob job, CancellationToken cancellationToken = default)
     {
         if (job.StorageKind is not (StorageKind.LocalDirectory or StorageKind.NetworkShare))
-            throw new ArgumentException("Неподдерживаемое файловое хранилище.", nameof(job));
+            throw new ArgumentException(AgentText.Get("Неподдерживаемое файловое хранилище."), nameof(job));
         var path = StorageAddress.ValidateLocation(job, backup);
         cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(path)) return;
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Удаление копии через символическую ссылку запрещено.");
+            throw new InvalidDataException(AgentText.Get("Удаление копии через символическую ссылку запрещено."));
         await StorageAddress.VerifyFileAsync(path, backup, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         File.Delete(path);
@@ -50,7 +50,7 @@ public sealed class FileBackupStorage : IBackupStorage
         CancellationToken cancellationToken = default)
     {
         if (job.StorageKind is not (StorageKind.LocalDirectory or StorageKind.NetworkShare))
-            throw new ArgumentException("Это хранилище поддерживает только локальные и сетевые каталоги.", nameof(job));
+            throw new ArgumentException(AgentText.Get("Это хранилище поддерживает только локальные и сетевые каталоги."), nameof(job));
         var errors = job.Validate();
         if (errors.Count > 0) throw new ArgumentException(string.Join(" ", errors), nameof(job));
         cancellationToken.ThrowIfCancellationRequested();
@@ -74,7 +74,7 @@ public sealed class FileBackupStorage : IBackupStorage
             return new StoredBackup(destination, length, Convert.ToHexString(await SHA256.HashDataAsync(input, cancellationToken)));
         }
         // Never adopt a file that existed before this delivery, even if its bytes happen to match.
-        if (File.Exists(destination)) throw new IOException("Копия с таким именем уже существует в хранилище.");
+        if (File.Exists(destination)) throw new IOException(AgentText.Get("Копия с таким именем уже существует в хранилище."));
         byte[]? sourceHash = null;
         var temporaryFiles = new HashSet<string>();
         var publicationAttempted = false;
@@ -90,7 +90,7 @@ public sealed class FileBackupStorage : IBackupStorage
                     {
                         // An SMB rename can succeed on the server even when its acknowledgement is lost.
                         if (!publicationAttempted || sourceHash is null)
-                            throw new IOException("Копия с таким именем уже существует в хранилище.");
+                            throw new IOException(AgentText.Get("Копия с таким именем уже существует в хранилище."));
                         await VerifyBytesAsync(destination, sourceHash);
                         return new(destination, length, Convert.ToHexString(sourceHash));
                     }
@@ -114,7 +114,7 @@ public sealed class FileBackupStorage : IBackupStorage
                         temporaryFiles.Add(temporary);
                         await BackupProgressContext.CopyCheckedAsync(input, output, BackupStage.CopyingToStorage,
                             length, cancellationToken, 0, remaining =>
-                                BackupDiskSpace.RequireAvailable(directory, remaining, availableBytes, "Для завершения записи нужно ещё"));
+                                BackupDiskSpace.RequireAvailable(directory, remaining, availableBytes, AgentText.Get("Для завершения записи нужно ещё")));
                         await output.FlushAsync(cancellationToken);
                         output.Flush(flushToDisk: true);
                     }
@@ -135,7 +135,7 @@ public sealed class FileBackupStorage : IBackupStorage
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException && FileStorageFailures.Hint(error) is not null)
         {
-            var hint = FileStorageFailures.Hint(error) + $" Код Windows: {FileStorageFailures.Code(error)}.";
+            var hint = FileStorageFailures.Hint(error) + AgentText.Format(" Код Windows: {0}.", FileStorageFailures.Code(error));
             if (error is UnauthorizedAccessException) throw new UnauthorizedAccessException(hint, error);
             throw new IOException(hint, error);
         }
@@ -148,7 +148,7 @@ public sealed class FileBackupStorage : IBackupStorage
             await using var stored = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, FileOptions.Asynchronous);
             var storedHash = await SHA256.HashDataAsync(stored, cancellationToken);
             if (stored.Length != length || !CryptographicOperations.FixedTimeEquals(expectedHash, storedHash))
-                throw new InvalidDataException("Проверка сохранённой копии не пройдена.");
+                throw new InvalidDataException(AgentText.Get("Проверка сохранённой копии не пройдена."));
         }
         void CleanupTemporaryFiles()
         {

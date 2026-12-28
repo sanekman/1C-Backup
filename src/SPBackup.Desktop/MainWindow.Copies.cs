@@ -22,7 +22,7 @@ public partial class MainWindow
     }
     private string EffectiveWorkDirectory => agentSettings?.Mode == AgentMode.Managed
         ? new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings).WorkDirectory : Path.Combine(DesktopPaths.DataDirectory, "work");
-    private sealed record CopyJobChoice(Guid? Id, string Label, string Category = "Обзор");
+    private sealed record CopyJobChoice(Guid? Id, string Label, string Category);
     private IReadOnlyList<BackupRecord> copyCatalogOrder = [];
 
     private void CopyBrowser_Changed(object sender, SelectionChangedEventArgs e)
@@ -45,18 +45,18 @@ public partial class MainWindow
         var names = jobs.Select(job => new CopyJobChoice(job.Id, job.Name, job.Kind switch
             {
                 DatabaseKind.SqlServer => "MS SQL", DatabaseKind.PostgreSql => "PostgreSQL",
-                DatabaseKind.OneCFile => "Файловая 1С", DatabaseKind.WebDav => "WebDAV", _ => "Файлы и папки"
+                DatabaseKind.OneCFile => DesktopLanguage.Text("UiWizardOneC"), DatabaseKind.WebDav => "WebDAV", _ => DesktopLanguage.Text("UiWizardFiles")
             }))
-            .Concat(copyRows.Select(row => new CopyJobChoice(row.Record.JobId, row.JobName, "Архив и прочие")))
+            .Concat(copyRows.Select(row => new CopyJobChoice(row.Record.JobId, row.JobName, DesktopLanguage.Text("UiArchivedAndOther"))))
             .DistinctBy(choice => choice.Id).ToList();
         var duplicates = names.GroupBy(choice => choice.Label, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var choices = new[] { new CopyJobChoice(null, "Все задания") }.Concat(names
+        var choices = new[] { new CopyJobChoice(null, DesktopLanguage.Text("UiAllJobs2"), DesktopLanguage.Text("UiOverview")) }.Concat(names
             .OrderBy(choice => choice.Label, StringComparer.CurrentCultureIgnoreCase)
             .Select(choice => duplicates.Contains(choice.Label)
                 ? choice with { Label = choice.Label + " · " + choice.Id!.Value.ToString("N")[..8] } : choice)).ToList();
         var selectedDate = CopyDateFilter.SelectedValue as DateTime?;
-        var dates = new[] { new KeyValuePair<DateTime?, string>(null, "Все даты") }
+        var dates = new[] { new KeyValuePair<DateTime?, string>(null, DesktopLanguage.Text("UiAllDates")) }
             .Concat(copyRows.Select(row => row.CompletedUtc.ToLocalTime().Date).Distinct().OrderDescending()
                 .Select(date => new KeyValuePair<DateTime?, string>(date, date.ToString("dd.MM.yyyy")))).ToArray();
         updatingCopyFilters = true;
@@ -99,10 +99,10 @@ public partial class MainWindow
         var view = CollectionViewSource.GetDefaultView(Copies.ItemsSource);
         view.Filter = item => item is BackupCopyRow row && Matches(row);
         var count = Copies.Items.Count;
-        CopiesSummary.Text = copyRows.Count == 0 ? "Копий пока нет. Создайте первую копию в разделе «Задания»."
-            : count == 0 ? $"Копий по выбранным условиям нет · Всего: {copyRows.Count}"
-            : $"Показано копий: {count} из {copyRows.Count}";
-        if (copyCheckReadError is not null) CopiesSummary.Text += " · Результаты проверок недоступны";
+        CopiesSummary.Text = copyRows.Count == 0 ? DesktopLanguage.Text("UiNoBackupsYetCreateOneUnderJobs")
+            : count == 0 ? string.Format(DesktopLanguage.Text("UiNoMatchingBackupsTotal"), copyRows.Count)
+            : string.Format(DesktopLanguage.Text("UiShowingOfBackups"), count, copyRows.Count);
+        if (copyCheckReadError is not null) CopiesSummary.Text += (" " + DesktopLanguage.Text("UiVerificationResultsUnavailable"));
         CopiesSummary.ToolTip = copyCheckReadError;
         UpdateRunControls();
     }
@@ -122,24 +122,24 @@ public partial class MainWindow
             var point = await retention.PreviewEmptySourceCleanupAsync(job, row.Record, cancellation.Token);
             if (point is null)
             {
-                CopyVerificationStatus.Text = "Нет защищённой точки, которую можно удалить по текущему лимиту. Основы используемых цепочек сохраняются.";
+                CopyVerificationStatus.Text = DesktopLanguage.Text("UiNoProtectedPointCanBeRemovedUnder");
                 return;
             }
-            var message = $"В этом хранилище последняя копия источника содержит 0 файлов.{Environment.NewLine}{Environment.NewLine}" +
-                $"Защищённая точка от {point.CompletedUtc.ToLocalTime():dd.MM.yyyy HH:mm}{Environment.NewLine}{point.Backup.Location}{Environment.NewLine}{Environment.NewLine}" +
-                "Применить обычный лимит хранения в этом назначении? Защищённая точка и другие архивы сверх лимита могут быть удалены безвозвратно.";
-            if (MessageBox.Show(this, message, "Подтвердить очистку копий", MessageBoxButton.YesNo,
+            var message = string.Format(DesktopLanguage.Text("UiTheLatestBackupOfThisSourceIn"), Environment.NewLine, Environment.NewLine) +
+                string.Format(DesktopLanguage.Text("UiProtectedPointFrom"), point.CompletedUtc.ToLocalTime(), Environment.NewLine, point.Backup.Location, Environment.NewLine, Environment.NewLine) +
+                DesktopLanguage.Text("UiApplyTheNormalRetentionLimitHereThe");
+            if (MessageBox.Show(this, message, DesktopLanguage.Text("UiConfirmBackupCleanup"), MessageBoxButton.YesNo,
                     MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
 
             var result = await Task.Run(() => retention.ConfirmEmptySourceCleanupAsync(job, row.Record, point, cancellation.Token));
             await RefreshCopiesAsync();
-            CopyVerificationStatus.Text = Status.Text = $"Удалено архивов: {result.Deleted.Count}." +
-                (result.Failures.Count == 0 ? "" : " Ошибки очистки: " + string.Join(" · ", result.Failures.Select(item => item.Error.Message)));
+            CopyVerificationStatus.Text = Status.Text = string.Format(DesktopLanguage.Text("UiArchivesDeleted"), result.Deleted.Count) +
+                (result.Failures.Count == 0 ? "" : (" " + DesktopLanguage.Text("UiCleanupErrors") + " ") + string.Join(" · ", result.Failures.Select(item => item.Error.Message)));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             await RefreshCopiesAsync();
-            CopyVerificationStatus.Text = Status.Text = "Очистка остановлена. Проверьте оставшиеся копии.";
+            CopyVerificationStatus.Text = Status.Text = DesktopLanguage.Text("UiCleanupStoppedCheckRemainingBackups");
         }
         catch (Exception error)
         {

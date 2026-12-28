@@ -55,8 +55,8 @@ public partial class MainWindow
         var job = Jobs.SelectedItem as BackupJob;
         SelectedSchedulePanel.Visibility = job is null ? Visibility.Collapsed : Visibility.Visible;
         if (job is null) return;
-        SelectedSchedulePanel.Header = job.ScheduleKind == ScheduleKind.Manual ? "Ручное задание — как запускать"
-            : job.Enabled ? "Расписание выбранного задания" : "Расписание задания выключено";
+        SelectedSchedulePanel.Header = job.ScheduleKind == ScheduleKind.Manual ? DesktopLanguage.Text("UiHowToRunAManualJob")
+            : job.Enabled ? DesktopLanguage.Text("UiSelectedJobSchedule") : DesktopLanguage.Text("UiJobScheduleDisabled");
         EditSelectedScheduleButton.IsEnabled = EditJobButton.IsEnabled;
         EditSelectedScheduleButton.ToolTip = EditJobButton.ToolTip;
         if (!SelectedSchedulePanel.IsExpanded) return;
@@ -69,27 +69,27 @@ public partial class MainWindow
             selectedScheduleJob = job; selectedScheduleMode = agentSettings?.Mode; selectedScheduleAt = now;
         }
         var preview = selectedSchedulePreview;
-        var lines = new List<string> { "Задание: " + job.Name, preview.Summary };
+        var lines = new List<string> { (DesktopLanguage.Text("UiJob2") + " ") + job.Name, preview.Summary };
         if (preview.Error is { } error) lines.Add(error);
         if (job.Enabled && job.ScheduleKind is ScheduleKind.Daily or ScheduleKind.Weekly)
         {
             if (missedSchedules.TryGetValue(job.Id, out var state) && ReferenceEquals(state.Job, job))
             {
                 var missed = state.Missed.Run;
-                lines.Add((missed.CatchUpAttempted ? "Назначен запуск с опозданием · " : "Пропущенный запуск · ")
+                lines.Add((missed.CatchUpAttempted ? (DesktopLanguage.Text("UiLateRunScheduled") + " ") : (DesktopLanguage.Text("UiMissedRun") + " "))
                     + missed.ScheduledAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm zzz")
                     + (state.Missed.Reason is { } reason ? "\n" + reason : ""));
             }
-            if (missedSchedulesReadFailed) lines.Add("Сведения о пропущенных запусках недоступны.");
+            if (missedSchedulesReadFailed) lines.Add(DesktopLanguage.Text("UiMissedRunDetailsUnavailable"));
         }
         var scheduled = historyRuns.FirstOrDefault(r => r.JobId == job.Id && r.ScheduledForUtc.HasValue);
         if (scheduled is not null)
         {
-            var details = new List<string> { JobRunOverview.Timing(scheduled), "Результат запуска — " + scheduled.StatusDescription };
+            var details = new List<string> { JobRunOverview.Timing(scheduled), (DesktopLanguage.Text("UiRunResult2") + " ") + scheduled.StatusDescription };
             if (scheduled.Destinations is { Count: > 0 } destinations)
                 details.AddRange(destinations.Select(JobRunOverview.DestinationDetails));
-            else if (scheduled.Backup is { } copy) details.Add("Копия · " + copy.Location);
-            if (scheduled.Error is { } errorText) details.Add("Исходная ошибка · " + errorText);
+            else if (scheduled.Backup is { } copy) details.Add((DesktopLanguage.Text("UiBackup4") + " ") + copy.Location);
+            if (scheduled.Error is { } errorText) details.Add((DesktopLanguage.Text("UiOriginalError") + " ") + errorText);
             lines.Add(string.Join("\n", details));
         }
         var recentRetry = historyRuns.FirstOrDefault(r => r.JobId == job.Id && RunDiagnosis.Recovered(r));
@@ -97,24 +97,24 @@ public partial class MainWindow
             lines.Add(JobRunOverview.DeliveryTime(recentRetry));
         if (preview.Runs.Count > 0)
         {
-            lines.Add("Время на этом компьютере: " + TimeZoneInfo.Local.DisplayName);
+            lines.Add((DesktopLanguage.Text("UiLocalTime") + " ") + TimeZoneInfo.Local.DisplayName);
             lines.AddRange(preview.Runs.Select(time => time.ToLocalTime().ToString("dd.MM.yyyy HH:mm zzz")));
         }
-        lines.Add(agentSettings?.Mode == AgentMode.Managed ? "Пояс расписания задан сервером: " + preview.TimeZoneId : "Расписание использует часовой пояс Windows этого компьютера.");
+        lines.Add(agentSettings?.Mode == AgentMode.Managed ? (DesktopLanguage.Text("UiServerDefinedTimeZone") + " ") + preview.TimeZoneId : DesktopLanguage.Text("UiScheduleUsesThisPcSWindowsTime"));
         var execution = CurrentScheduleExecution();
-        lines.Add(backgroundBusy && !BackgroundExecutionMatchesMode ? "Работает агент другого режима. Остановите его и включите снова."
+        lines.Add(backgroundBusy && !BackgroundExecutionMatchesMode ? DesktopLanguage.Text("UiAgentRunningInAnotherModeStopAnd2")
             : execution switch
             {
-                AutomationExecution.Service => "Исполнитель: служба Windows. Работа возможна до входа пользователя.",
-                AutomationExecution.Background => "Исполнитель: фоновый агент. После перезагрузки нужен вход пользователя или служба Windows.",
-                AutomationExecution.Window => "Исполнитель: окно программы. Полный выход останавливает расписание.",
-                AutomationExecution.Starting => "Исполнитель запускается. Дождитесь готовности.",
-                AutomationExecution.Stopping => "Исполнитель останавливается. Запуски пока не подтверждены.",
-                AutomationExecution.OneRun => "Идёт разовая копия. Это не подтверждает работу расписания.",
-                AutomationExecution.Off => "Автоматический исполнитель выключен. Для расписания нажмите «Включить автоматически».",
-                _ => "Работа автоматического исполнителя пока не подтверждена. Проверьте его состояние в настройках."
+                AutomationExecution.Service => DesktopLanguage.Text("UiWindowsServiceRunsBeforeSignIn"),
+                AutomationExecution.Background => DesktopLanguage.Text("UiBackgroundAgentAfterRebootSignInOr"),
+                AutomationExecution.Window => DesktopLanguage.Text("UiDesktopAppExitingStopsScheduling"),
+                AutomationExecution.Starting => DesktopLanguage.Text("UiStartingAgentPleaseWait"),
+                AutomationExecution.Stopping => DesktopLanguage.Text("UiAgentStoppingRunsUnconfirmed"),
+                AutomationExecution.OneRun => DesktopLanguage.Text("UiOneTimeBackupRunningScheduledOperationRemains"),
+                AutomationExecution.Off => DesktopLanguage.Text("UiAutomaticBackupsDisabledClickEnableAutomaticallyTo"),
+                _ => DesktopLanguage.Text("UiAutomaticOperationUnconfirmedCheckAgentStatusIn")
             });
-        lines.Add("Компьютер должен быть включён и не спать. Занятый исполнитель может начать копию позже планового времени. Результат проверяйте в истории.");
+        lines.Add(DesktopLanguage.Text("UiKeepTheComputerOnAndAwakeA"));
         SelectedScheduleDetails.Text = string.Join("\n\n", lines);
     }
 

@@ -18,7 +18,7 @@ public sealed class BackupCopyVerifier(IBackupStorage storage)
     internal static string ValidateRecord(BackupRecord record, BackupJob job)
     {
         if (record.JobId != job.Id)
-            throw new InvalidDataException("Копия принадлежит другому заданию.");
+            throw new InvalidDataException(AgentText.Get("Копия принадлежит другому заданию."));
         var errors = job.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         job = GetStorageJob(record, job);
@@ -27,11 +27,11 @@ public sealed class BackupCopyVerifier(IBackupStorage storage)
 
     public static BackupJob GetStorageJob(BackupRecord record, BackupJob job)
     {
-        if (record.JobId != job.Id) throw new InvalidDataException("Копия принадлежит другому заданию.");
+        if (record.JobId != job.Id) throw new InvalidDataException(AgentText.Get("Копия принадлежит другому заданию."));
         var errors = job.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         return job.StorageJobs.FirstOrDefault(target => string.Equals(record.StorageIdentity,
             StorageAddress.Identity(target), StringComparison.Ordinal))
-            ?? throw new InvalidDataException("Хранилище задания изменено. Для проверки этой копии нужны прежние настройки хранилища.");
+            ?? throw new InvalidDataException(AgentText.Get("Хранилище задания изменено. Для проверки этой копии нужны прежние настройки хранилища."));
     }
 }

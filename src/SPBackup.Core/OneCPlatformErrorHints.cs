@@ -19,9 +19,9 @@ internal static class OneCPlatformErrorHints
                 var value=text.ToLowerInvariant();
                 if(value.Contains("пользователь иб не идентифицирован") || value.Contains("пользователь информационной базы не идентифицирован")
                     || value.Contains("неверное имя или пароль") || value.Contains("неверное имя пользователя или пароль"))
-                    return "Не выполнен вход пользователя ИБ 1С. Задайте пользователя и пароль базы в настройках выгрузки DT; проверьте право этого пользователя на выгрузку.";
+                    return AgentText.Get("Не выполнен вход пользователя ИБ 1С. Задайте пользователя и пароль базы в настройках выгрузки DT; проверьте право этого пользователя на выгрузку.");
                 if(value.Contains("не обнаружена лицензия") || value.Contains("не найдена лицензия") || value.Contains("не найден ключ защиты"))
-                    return "Платформе 1С недоступна лицензия. Проверьте лицензию под учётной записью исполнителя.";
+                    return AgentText.Get("Платформе 1С недоступна лицензия. Проверьте лицензию под учётной записью исполнителя.");
             }
         }
         catch(Exception error) when(error is IOException or UnauthorizedAccessException or ArgumentException) { }

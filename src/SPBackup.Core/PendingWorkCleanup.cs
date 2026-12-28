@@ -33,10 +33,10 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
         {
             var work = Path.Combine(Path.GetFullPath(job.TemporaryDirectory ?? workRoot), run.RunId.ToString("N"));
             if (job.Id != run.JobId || !string.Equals(work, run.WorkDirectory, Comparison))
-                throw new InvalidDataException("Изменилась рабочая папка задания.");
+                throw new InvalidDataException(AgentText.Get("Изменилась рабочая папка задания."));
             var stored = run.Destinations?.Select(d => d.Record?.Backup).ToArray() ?? [run.Backup];
             if (stored.Length != job.StorageJobs.Count || stored.Any(b => b is null))
-                throw new InvalidDataException("Доставка подтверждена не во все хранилища.");
+                throw new InvalidDataException(AgentText.Get("Доставка подтверждена не во все хранилища."));
 
             bool Registered(string path) => stored.Any(b => Path.IsPathFullyQualified(b!.Location)
                 && string.Equals(Path.GetFullPath(b.Location), path, Comparison));
@@ -44,7 +44,7 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
             if (SqlSource is not null && !Registered(SqlSource.Path))
             {
                 if (job.Kind != DatabaseKind.SqlServer || job.SqlServer is null || !IsSqlSource(SqlSource.Path, job.SqlServer))
-                    throw new InvalidDataException("Изменился каталог выгрузки MS SQL.");
+                    throw new InvalidDataException(AgentText.Get("Изменился каталог выгрузки MS SQL."));
                 SqlSource.RemoveIfUnchanged();
             }
             if (Directory.Exists(work))
@@ -54,7 +54,7 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
                 {
                     if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(file.Path)), work, Comparison)
                         || Registered(file.Path))
-                        throw new InvalidDataException("Файл не принадлежит рабочей папке запуска.");
+                        throw new InvalidDataException(AgentText.Get("Файл не принадлежит рабочей папке запуска."));
                     file.RemoveIfUnchanged();
                 }
                 var archive = Path.Combine(work, "archive");
@@ -72,7 +72,7 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
         {
             log.Write(DiagnosticEvent.WorkCleanupFailed, DiagnosticLevel.Warning, error, job.Id, run.RunId);
             BackupRunIssueContext.Report("WorkCleanupFailed", "WorkDirectory");
-            warnings?.Add("Не удалось удалить рабочие файлы: " + error.Message);
+            warnings?.Add(AgentText.Get("Не удалось удалить рабочие файлы: ") + error.Message);
             return false;
         }
     }
@@ -94,7 +94,7 @@ internal sealed record PendingWorkCleanup(WorkFile[] Files, WorkFile? SqlSource)
             FileBackupPaths.RejectReparse(files[0]);
             if (run.Destinations?.Any(d => string.Equals(d.Record?.Backup.Location, files[0], Comparison)) == true
                 || string.Equals(run.Backup?.Location, files[0], Comparison))
-                throw new InvalidDataException("Архив зарегистрирован в рабочей папке.");
+                throw new InvalidDataException(AgentText.Get("Архив зарегистрирован в рабочей папке."));
             var staged = WorkFile.Capture(files[0]);
             await StorageAddress.VerifyFileAsync(files[0], backup, token);
             staged.RemoveIfUnchanged();
@@ -158,7 +158,7 @@ internal sealed record WorkFile(string Path, long Length, DateTime LastWriteUtc)
     {
         try { FileBackupPaths.RejectReparse(Path); }
         catch (FileNotFoundException) { return; }
-        if (Capture(Path) != this) throw new IOException("Временный файл изменён после создания копии.");
+        if (Capture(Path) != this) throw new IOException(AgentText.Get("Временный файл изменён после создания копии."));
         File.Delete(Path);
     }
 }

@@ -13,13 +13,13 @@ public partial class ServerMonitoringWindow : Window
         if (connecting) return;
         if (string.IsNullOrWhiteSpace(Invitation.Password))
         {
-            Status.Text = "Введите код приглашения из панели сервера.";
+            Status.Text = DesktopLanguage.Text("UiEnterTheInvitationCodeFromTheServer");
             Invitation.Focus();
             return;
         }
         connecting = true;
         Connect.IsEnabled = CancelConnection.IsEnabled = false;
-        Status.Text = "Подключение к серверу…";
+        Status.Text = DesktopLanguage.Text("UiConnectingToServer");
         try
         {
             var key="server-monitoring-"+Guid.NewGuid().ToString("N");
@@ -33,7 +33,7 @@ public partial class ServerMonitoringWindow : Window
             await ServerMonitoringDispatcher.SaveSettingsAsync(DesktopPaths.DataDirectory,settings,timeout.Token);
             Invitation.Clear(); connecting = false; DialogResult = true;
         }
-        catch (Exception error) { Status.Text="Подключение не выполнено: "+error.Message; }
+        catch (Exception error) { Status.Text=(DesktopLanguage.Text("UiConnectionFailed") + " ")+error.Message; }
         finally { connecting = false; Connect.IsEnabled = CancelConnection.IsEnabled = true; }
     }
 }

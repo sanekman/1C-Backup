@@ -16,7 +16,7 @@ public partial class MainWindow
         PostgreSqlToolsPicker.ItemsSource = null;
         PostgreSqlToolsPicker.Visibility = Visibility.Collapsed;
         PostgreSqlManualTools.IsExpanded = false;
-        PostgreSqlToolsStatus.Text = "Можно найти установленные утилиты или выбрать файлы вручную ниже.";
+        PostgreSqlToolsStatus.Text = DesktopLanguage.Text("UiFindInstalledToolsOrSelectFilesManually");
     }
 
     private async void FindPostgreSqlTools_Click(object sender, RoutedEventArgs e)
@@ -24,7 +24,7 @@ public partial class MainWindow
         var generation = ++postgresToolSearchGeneration;
         var dump = PgDumpPath.Text; var restore = PgRestorePath.Text;
         FindPostgreSqlToolsButton.IsEnabled = false;
-        PostgreSqlToolsStatus.Text = "Ищем установленный PostgreSQL на этом компьютере…";
+        PostgreSqlToolsStatus.Text = DesktopLanguage.Text("UiLookingForPostgresqlOnThisPc");
         try
         {
             Func<IReadOnlyList<PostgreSqlToolInstallation>> discover = PostgreSqlToolsDiscoveryOverride ?? PostgreSqlToolDiscovery.FindInstalledOnWindows;
@@ -32,19 +32,19 @@ public partial class MainWindow
             if (generation != postgresToolSearchGeneration || !editorOpen || Kind.SelectedItem is not DatabaseKind.PostgreSql) return;
             if (wizardStep != 0)
             {
-                PostgreSqlToolsStatus.Text = "Поиск завершился после перехода на другой шаг. Пути не изменены; при необходимости повторите поиск на шаге источника.";
+                PostgreSqlToolsStatus.Text = DesktopLanguage.Text("UiSearchFinishedAfterYouChangedStepsPaths");
                 return;
             }
             if (dump != PgDumpPath.Text || restore != PgRestorePath.Text)
             {
-                PostgreSqlToolsStatus.Text = "Пути изменены во время поиска. Ваши значения сохранены; повторите поиск при необходимости.";
+                PostgreSqlToolsStatus.Text = DesktopLanguage.Text("UiPathsEditedDuringSearchYourValuesWere");
                 return;
             }
             PostgreSqlToolsPicker.ItemsSource = installations;
             PostgreSqlToolsPicker.Visibility = installations.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             if (installations.Count == 0)
             {
-                PostgreSqlToolsStatus.Text = "Утилиты не найдены. Установите клиентские утилиты PostgreSQL на этот компьютер или выберите pg_dump.exe и pg_restore.exe вручную. Введённые пути не изменены.";
+                PostgreSqlToolsStatus.Text = DesktopLanguage.Text("UiToolsNotFoundInstallPostgresqlClientTools");
                 return;
             }
             PostgreSqlToolsPicker.SelectedIndex = 0;
@@ -52,7 +52,7 @@ public partial class MainWindow
         catch (Exception error)
         {
             if (generation == postgresToolSearchGeneration)
-                PostgreSqlToolsStatus.Text = "Не удалось найти утилиты: " + error.Message + " Выберите файлы вручную ниже.";
+                PostgreSqlToolsStatus.Text = (DesktopLanguage.Text("UiCouldNotFindTools") + " ") + error.Message + (" " + DesktopLanguage.Text("UiSelectFilesManuallyBelow"));
         }
         finally { if (generation == postgresToolSearchGeneration) FindPostgreSqlToolsButton.IsEnabled = true; }
     }
@@ -61,8 +61,8 @@ public partial class MainWindow
     {
         if (PostgreSqlToolsPicker.SelectedItem is not PostgreSqlToolInstallation installation) return;
         PgDumpPath.Text = installation.PgDumpPath; PgRestorePath.Text = installation.PgRestorePath;
-        PostgreSqlToolsStatus.Text = "Выбраны утилиты: " + installation.Directory
-            + ". Их версия должна быть не старше сервера базы."
-            + (installation.HasPsql ? "" : " Для кнопки «Проверить источник» нужен также psql.exe в этой папке.");
+        PostgreSqlToolsStatus.Text = (DesktopLanguage.Text("UiSelectedTools") + " ") + installation.Directory
+            + DesktopLanguage.Text("UiUseAVersionAtLeastAsRecent")
+            + (installation.HasPsql ? "" : (" " + DesktopLanguage.Text("UiCheckSourceAlsoRequiresPsqlExeIn")));
     }
 }

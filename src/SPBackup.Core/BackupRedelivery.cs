@@ -51,18 +51,18 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
             run.Configuration != job.ExecutionConfiguration ||
             run.Configuration != null && run.Configuration.JobScope != ManagedJobBindings.Scope(job) ||
             !ManagedJobBindings.Ready(job) || job.Validate().Count != 0)
-            throw new InvalidOperationException("Для повтора нужно действующее задание той же ревизии.");
+            throw new InvalidOperationException(AgentText.Get("Для повтора нужно действующее задание той же ревизии."));
         var targets = job.StorageJobs;
         if (targets.Count != deliveries.Count || run.PendingDelivery is { } ready && !ready.Matches(run, job, workRoot))
-            throw new InvalidOperationException("Источник или хранилища изменились. Создайте новую копию.");
+            throw new InvalidOperationException(AgentText.Get("Источник или хранилища изменились. Создайте новую копию."));
         var results = deliveries.ToArray();
         var pending = Enumerable.Range(0, results.Length).Where(i => results[i].Record is null).ToArray();
-        if (pending.Length == 0) return "Все назначения уже подтверждены.";
+        if (pending.Length == 0) return AgentText.Get("Все назначения уже подтверждены.");
         if (!run.CanRetryDelivery)
-            throw new InvalidOperationException("Нет готовой копии для повторной доставки.");
+            throw new InvalidOperationException(AgentText.Get("Нет готовой копии для повторной доставки."));
         foreach (var i in pending)
             if (!Matches(results[i], targets[i]))
-                throw new InvalidOperationException($"Назначение №{i+1} или источник изменились либо не подтверждены. Создайте новую копию.");
+                throw new InvalidOperationException(AgentText.Format("Назначение №{0} или источник изменились либо не подтверждены. Создайте новую копию.", i+1));
 
         var records = await catalog.ReadAsync(token);
         var current = LatestBackupAudit.CurrentPoints(job, records).ToDictionary(r => r.Id);
@@ -73,11 +73,11 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 r.Backup.ArchivePasswordKey == job.ArchivePasswordKey).ToArray();
         var staged = run.PendingDelivery;
         var backup = staged?.Artifact ?? sources.FirstOrDefault()?.Backup
-            ?? throw new InvalidOperationException("В каталоге нет исходной копии этого запуска с текущими настройками.");
+            ?? throw new InvalidOperationException(AgentText.Get("В каталоге нет исходной копии этого запуска с текущими настройками."));
         var completedUtc = staged?.CompletedUtc ?? sources[0].CompletedUtc;
         var snapshot = backup.FileSnapshot;
         if (dav is not null && snapshot?.SourceIdentity != dav.SourceIdentity)
-            throw new InvalidOperationException("Источник WebDAV изменился.");
+            throw new InvalidOperationException(AgentText.Get("Источник WebDAV изменился."));
 
         bool SamePoint(BackupRecord record) => record.JobId == job.Id &&
             (snapshot is null ? record.CompletedUtc == completedUtc : record.Backup.FileSnapshot == snapshot) &&
@@ -137,7 +137,7 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                                 originalFtpName: Path.GetFileName(staged?.Artifact.Location));
                             var stored = await storage.StoreAsync(path, upload, token);
                             if (stored.Length != backup.Length || !string.Equals(stored.Sha256, backup.Sha256, StringComparison.OrdinalIgnoreCase))
-                                throw new InvalidDataException("Размер или SHA-256 доставленной копии не совпадает.");
+                                throw new InvalidDataException(AgentText.Get("Размер или SHA-256 доставленной копии не совпадает."));
                             var replacement = BackupCatalog.CreateRecord(target, stored with { FileSnapshot = snapshot,
                                 RestoredBytes = backup.RestoredBytes, FileCount = backup.FileCount, ArchivePasswordKey = backup.ArchivePasswordKey }, completedUtc)
                                 with { FileSequence = staged?.FileSequence ?? sources.FirstOrDefault(SamePoint)?.FileSequence };
@@ -165,8 +165,8 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
             if (errors.Count == 0 && run.PendingCleanup is not null &&
                 !await RetryCleanupAsync(run with { Destinations = results, Backup = run.Backup ?? results[0].Record!.Backup },
                     job, workRoot, DateTimeOffset.UtcNow, token))
-                errors.Add("Рабочие файлы сохранены. Проверьте доступ к копиям и временной папке.");
-            return $"Повторная доставка: подтверждено {pending.Count(i => results[i].Record is not null)} из {pending.Length}. " + string.Join(" · ", errors);
+                errors.Add(AgentText.Get("Рабочие файлы сохранены. Проверьте доступ к копиям и временной папке."));
+            return AgentText.Format("Повторная доставка: подтверждено {0} из {1}. ", pending.Count(i => results[i].Record is not null), pending.Length) + string.Join(" · ", errors);
         }
         finally
         {
@@ -202,16 +202,16 @@ public sealed class BackupRedelivery(IBackupStorage storage, BackupCatalog catal
                 var backup = source.Backup;
                 var name = backup.OriginalFileName ?? Path.GetFileName(backup.Location);
                 if (Path.GetFileName(name) != name || string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                    throw new InvalidDataException("Недопустимое имя архива.");
+                    throw new InvalidDataException(AgentText.Get("Недопустимое имя архива."));
                 var path = Path.Combine(work, "retry-" + Guid.NewGuid().ToString("N")[..10] + "-" + name);
                 await new BackupCopyExporter(storage).ExportAsync(source, job, path, token);
                 var password = await ArchivePasswords.ResolveAsync(backup.ArchivePasswordKey, passwords, token);
                 if (backup.FileSnapshot is { } snapshot && (await FileBackupZip.ReadManifestAsync(path, password, token)).GetSnapshot() != snapshot)
-                    throw new InvalidDataException("Индекс архива не совпадает с каталогом.");
+                    throw new InvalidDataException(AgentText.Get("Индекс архива не совпадает с каталогом."));
                 return path;
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { last = ex; }
         }
-        throw new IOException("Не удалось прочитать проверенную копию этого запуска. " + last?.Message, last);
+        throw new IOException(AgentText.Get("Не удалось прочитать проверенную копию этого запуска. ") + last?.Message, last);
     }
 }

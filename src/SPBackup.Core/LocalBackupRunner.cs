@@ -52,7 +52,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
             try
             {
                 if (!ManagedJobBindings.Ready(job))
-                    throw new InvalidOperationException("Не задан защищённый доступ серверного задания. В Windows-программе выберите задание и нажмите «Доступ…». После изменения источника или хранилищ задайте доступ заново.");
+                    throw new InvalidOperationException(AgentText.Get("Не задан защищённый доступ серверного задания. В Windows-программе выберите задание и нажмите «Доступ…». После изменения источника или хранилищ задайте доступ заново."));
                 Directory.CreateDirectory(work);
                 FileBackupPaths.RejectReparse(work);
                 await BackupDiskSpace.CheckWorkAsync(work, job, completion.Catalog, warnings, cancellationToken);
@@ -84,11 +84,11 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 {
                     log.Write(DiagnosticEvent.SourceItemsSkipped, DiagnosticLevel.Warning, values: new(Count: skipped.Count));
                     BackupRunIssueContext.Report("SourceIncomplete", "Source");
-                    warnings.Add("Копия неполная: не удалось прочитать файлов / папок: " + skipped.Count + ".");
+                    warnings.Add(AgentText.Get("Копия неполная: не удалось прочитать файлов / папок: ") + skipped.Count + ".");
                     if (fileManifest.ParentSnapshotId is not null)
-                        warnings.Add("Для пропущенных файлов сохранены последние доступные версии из предыдущих архивов, если они были скопированы ранее. Полные и инкрементные копии продолжаются по заданному плану.");
-                    warnings.AddRange(skipped.Take(100).Select(path => "Не удалось скопировать (недоступен, занят, изменился или ошибка чтения): " + path));
-                    if (skipped.Count > 100) warnings.Add("Полный список пропусков: onec-backup-manifest.json внутри архива.");
+                        warnings.Add(AgentText.Get("Для пропущенных файлов сохранены последние доступные версии из предыдущих архивов, если они были скопированы ранее. Полные и инкрементные копии продолжаются по заданному плану."));
+                    warnings.AddRange(skipped.Take(100).Select(path => AgentText.Get("Не удалось скопировать (недоступен, занят, изменился или ошибка чтения): ") + path));
+                    if (skipped.Count > 100) warnings.Add(AgentText.Get("Полный список пропусков: onec-backup-manifest.json внутри архива."));
                 }
                 issueStage = "Storage";
                 run = run with { PendingCleanup = PendingWorkCleanup.Capture(job, work, dump) };
@@ -101,7 +101,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                     {
                         PendingDelivery = pending,
                         Destinations = job.StorageJobs.Select(t => new DestinationResult(
-                            BackupDeliveryJournal.Describe(t), null, "Доставка не подтверждена.")
+                            BackupDeliveryJournal.Describe(t), null, AgentText.Get("Доставка не подтверждена."))
                             { RetryIdentity = BackupRedelivery.Identity(t) }).ToArray()
                     };
                     await history.SaveAsync(tracked, cancellationToken);
@@ -122,7 +122,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                         Status = completed.Cancelled ? BackupRunStatus.Cancelled : failures.Length == 0 ? BackupRunStatus.Succeeded
                             : copies.Length == 0 ? BackupRunStatus.Failed : BackupRunStatus.PartiallySucceeded,
                         Backup = copies.FirstOrDefault()?.Record?.Backup, Destinations = completed.Destinations,
-                        Error = completed.Cancelled ? "Операция отменена. Доставленные копии сохранены; рабочие файлы оставлены."
+                        Error = completed.Cancelled ? AgentText.Get("Операция отменена. Доставленные копии сохранены; рабочие файлы оставлены.")
                             : failures.Length == 0 ? null : string.Join("\n", failures.Select(result => result.Destination + ": " + result.Error))
                     };
                 }
@@ -130,7 +130,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 {
                     var completed = await completion.CompleteAsync(job, dump, Path.Combine(work, "archive"),
                         completedUtc, cancellationToken, id, TrackDelivery ? TrackAsync : null, TrackDelivery ? history : null);
-                    warnings.AddRange(completed.Retention.Failures.Select(f => "Очистка: " + f.Error.Message));
+                    warnings.AddRange(completed.Retention.Failures.Select(f => AgentText.Get("Очистка: ") + f.Error.Message));
                     warnings.AddRange(completed.Retention.Warnings);
                     run = run with { Status = BackupRunStatus.Succeeded, Backup = completed.Record.Backup, Destinations = null };
                 }
@@ -138,7 +138,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 if (fileManifest is not null && run.Backup is not null)
                 {
                     try { await fileSnapshots.SaveAsync(job.Id, fileManifest, CancellationToken.None); }
-                    catch (Exception ex) { log.Write(DiagnosticEvent.SnapshotCacheFailed, DiagnosticLevel.Warning, ex); BackupRunIssueContext.Report("SnapshotIndexNotSaved", "SnapshotIndex"); warnings.Add("Индекс инкрементной копии не сохранён. При следующем запуске программа попробует восстановить его по проверенным архивам в хранилищах задания: " + ex.Message); }
+                    catch (Exception ex) { log.Write(DiagnosticEvent.SnapshotCacheFailed, DiagnosticLevel.Warning, ex); BackupRunIssueContext.Report("SnapshotIndexNotSaved", "SnapshotIndex"); warnings.Add(AgentText.Get("Индекс инкрементной копии не сохранён. При следующем запуске программа попробует восстановить его по проверенным архивам в хранилищах задания: ") + ex.Message); }
                 }
                 if (run.Status == BackupRunStatus.Succeeded && !cancellationToken.IsCancellationRequested
                     && run.PendingCleanup.TryRemove(run, job, workRoot, log, warnings))
@@ -146,7 +146,7 @@ public sealed class LocalBackupRunner(IBackupExecutor executor, BackupCompletion
                 run = run with { Warnings = warnings };
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            { log.Write(DiagnosticEvent.RunCancelled); BackupRunIssueContext.Report("Cancelled", "Backup"); run = run with { Status = BackupRunStatus.Cancelled, Error = "Операция отменена. Рабочие файлы сохранены." }; }
+            { log.Write(DiagnosticEvent.RunCancelled); BackupRunIssueContext.Report("Cancelled", "Backup"); run = run with { Status = BackupRunStatus.Cancelled, Error = AgentText.Get("Операция отменена. Рабочие файлы сохранены.") }; }
             catch (Exception ex)
             { log.Write(DiagnosticEvent.RunFailed, DiagnosticLevel.Error, ex); BackupRunIssueContext.Report(ex, issueStage, "Error", issueStage == "Storage" && job.AdditionalDestinations?.Count is not > 0 ? 0 : null); run = run with { Status = BackupRunStatus.Failed, Error = ex.Message }; }
             run = run with

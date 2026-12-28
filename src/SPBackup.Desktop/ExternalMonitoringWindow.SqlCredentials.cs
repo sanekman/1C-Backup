@@ -19,7 +19,7 @@ public partial class ExternalMonitoringWindow
             SqlAllowUnencrypted.IsChecked = false;
             return;
         }
-        Status.Text = "Чтобы применить настройку шифрования, нажмите «Сохранить задание».";
+        Status.Text = DesktopLanguage.Text("UiClickSaveJobToApplyEncryptionSettings");
     }
 
     private void SqlTrustServerCertificate_Click(object sender, RoutedEventArgs e)
@@ -29,7 +29,7 @@ public partial class ExternalMonitoringWindow
             SqlTrustServerCertificate.IsChecked = false;
             return;
         }
-        Status.Text = "Чтобы применить настройку сертификата, нажмите «Сохранить задание».";
+        Status.Text = DesktopLanguage.Text("UiClickSaveJobToApplyCertificateSettings");
     }
 
     private void SqlAuthentication_Changed(object sender, RoutedEventArgs e)
@@ -38,13 +38,13 @@ public partial class ExternalMonitoringWindow
         SqlCredentialsPanel.Visibility = SelectedSqlAuthentication == SqlServerAuthentication.SqlServer ? Visibility.Visible : Visibility.Collapsed;
         if (SqlAuthenticationHelp is not null)
             SqlAuthenticationHelp.Text = SelectedSqlAuthentication == SqlServerAuthentication.SqlServer
-                ? "Укажите отдельный логин MS SQL кнопкой ниже. Это не пароль Windows и не пароль пользователя 1С. Данные сохраняются в защищённом хранилище Windows."
-                : "Вход от имени пользователя, который запускает агент. При работе службой — от имени учётной записи службы. Этой записи нужен доступ к MS SQL.";
+                ? DesktopLanguage.Text("UiUseTheButtonBelowToSetSeparate")
+                : DesktopLanguage.Text("UiTheAgentSWindowsAccountNeedsSql");
         UpdateSqlCredentialStatus();
     }
     private void UpdateSqlCredentialStatus() => SqlCredentialStatus.Text = sqlCredentialKey is null
-        ? "Логин и пароль не сохранены. Задайте их кнопкой выше."
-        : "Данные входа сохранены в Windows. После сохранения источника нажмите «Прочитать журнал копий».";
+        ? DesktopLanguage.Text("UiNoSavedCredentialsUseTheButtonAbove")
+        : DesktopLanguage.Text("UiCredentialsSavedInWindowsSaveTheSource");
 
     private void SqlServer_Changed(object sender, RoutedEventArgs e)
     {
@@ -53,14 +53,14 @@ public partial class ExternalMonitoringWindow
     }
     private void SqlCredentials_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(SqlServer.Text)) { Status.Text = "Сначала укажите экземпляр MS SQL."; return; }
+        if (string.IsNullOrWhiteSpace(SqlServer.Text)) { Status.Text = DesktopLanguage.Text("UiEnterTheSqlServerInstanceFirst"); return; }
         var key = Guid.NewGuid().ToString("N");
-        var dialog = new FtpCredentialsWindow(key, new WindowsSqlServerCredentialStore().Save, "Логин и пароль MS SQL") { Owner = this };
+        var dialog = new FtpCredentialsWindow(key, new WindowsSqlServerCredentialStore().Save, DesktopLanguage.Text("UiMsSqlCredentials")) { Owner = this };
         SqlCredentialsDialogOpened?.Invoke(dialog);
         if (dialog.ShowDialog() == true)
         {
             sqlCredentialKey = key; sqlCredentialServer = SqlServer.Text.Trim(); UpdateSqlCredentialStatus();
-            Status.Text = "Данные входа сохранены в Windows. Нажмите «Сохранить задание», затем «Прочитать журнал копий».";
+            Status.Text = DesktopLanguage.Text("UiCredentialsSavedInWindowsClickSaveJob");
         }
     }
 }

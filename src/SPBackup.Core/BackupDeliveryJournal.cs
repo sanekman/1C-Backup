@@ -47,10 +47,10 @@ internal static class BackupDeliveryJournal
             || entry.StorageIdentity != StorageAddress.Identity(target) ||
             entry.Record is { } record && (record.StorageIdentity != entry.StorageIdentity ||
                 record.JobId != target.Id || record.Id == Guid.Empty))
-            throw new InvalidDataException("Квитанция доставки не соответствует запуску и хранилищу.");
+            throw new InvalidDataException(AgentText.Get("Квитанция доставки не соответствует запуску и хранилищу."));
         if (entry.Record is { } receipt && run.PendingDelivery is { } ready &&
             (receipt.CompletedUtc != ready.CompletedUtc || receipt.FileSequence != ready.FileSequence || !ready.Contains(receipt.Backup)))
-            throw new InvalidDataException("Квитанция относится к другой копии.");
+            throw new InvalidDataException(AgentText.Get("Квитанция относится к другой копии."));
         return entry;
     }
 
@@ -132,8 +132,8 @@ internal static class BackupDeliveryJournal
                 var entry = await ReadEntryAsync(run, target, index, token);
                 if (entry?.Record is null)
                 {
-                    var candidate = entry?.ArchiveName is { Length: > 0 } name ? $" Ожидался архив {name}." : "";
-                    results.Add(new(description, null, "Запись архива не подтверждена." + candidate + " Проверьте файлы в назначении."));
+                    var candidate = entry?.ArchiveName is { Length: > 0 } name ? AgentText.Format(" Ожидался архив {0}.", name) : "";
+                    results.Add(new(description, null, AgentText.Get("Запись архива не подтверждена.") + candidate + AgentText.Get(" Проверьте файлы в назначении.")));
                     continue;
                 }
                 record = entry.Record;
@@ -152,9 +152,9 @@ internal static class BackupDeliveryJournal
                 or System.Text.Json.JsonException or ArgumentException or InvalidOperationException or NotSupportedException
                 or System.Net.Http.HttpRequestException or System.Net.Sockets.SocketException or OperationCanceledException)
             {
-                var location = record is null ? "" : $" Архив по квитанции: {record.Backup.Location}.";
-                var detail = error is OperationCanceledException ? "Истекло время проверки." : error.Message;
-                results.Add(new(description, null, "Доставка после прерывания не подтверждена." + location + " " + detail));
+                var location = record is null ? "" : AgentText.Format(" Архив по квитанции: {0}.", record.Backup.Location);
+                var detail = error is OperationCanceledException ? AgentText.Get("Истекло время проверки.") : error.Message;
+                results.Add(new(description, null, AgentText.Get("Доставка после прерывания не подтверждена.") + location + " " + detail));
             }
         }
 

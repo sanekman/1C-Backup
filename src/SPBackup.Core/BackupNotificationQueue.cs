@@ -41,7 +41,7 @@ public sealed class BackupNotificationQueue(string directory)
     private static readonly TimeSpan Retention = TimeSpan.FromDays(7);
     private static readonly TimeSpan[] Delays =
         [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30)];
-    private const string LegacyWarning = "Не удалось записать подтверждения для предыдущей версии агента.";
+    private static string LegacyWarning => AgentText.Get("Не удалось записать подтверждения для предыдущей версии агента.");
     private sealed record Receipt(Guid ChannelId, Guid RunId);
     private sealed record Snapshot(int Version, List<NotificationDelivery> Deliveries)
     {
@@ -98,14 +98,14 @@ public sealed class BackupNotificationQueue(string directory)
         if (item is null || channel is null || !Matches(item, channel, Route(channel)) || !item.IsOpen ||
             item.State == NotificationDeliveryState.Sending || now - item.FinishedUtc >= Lifetime ||
             (await ReadReceiptsAsync(token)).Contains(new(channelId, runId)))
-            throw new InvalidOperationException("Состояние доставки изменилось. Обновите очередь.");
+            throw new InvalidOperationException(AgentText.Get("Состояние доставки изменилось. Обновите очередь."));
 
         if (retry)
         {
             var route = Route(channel);
             if (!CanRetry(item) || snapshot.Deliveries.Any(entry => entry.Failure == NotificationFailure.RateLimited
                 && entry.NextAttemptUtc > now && Matches(entry, channel, route)))
-                throw new InvalidOperationException("Повтор пока недоступен. Дождитесь окончания паузы сервиса.");
+                throw new InvalidOperationException(AgentText.Get("Повтор пока недоступен. Дождитесь окончания паузы сервиса."));
             item.State = NotificationDeliveryState.Pending;
             item.ManualRetry = true;
             item.NextAttemptUtc = null;
@@ -143,13 +143,13 @@ public sealed class BackupNotificationQueue(string directory)
             var (added, full) = Enqueue(snapshot, settings, runs, DateTimeOffset.UtcNow, receipts);
             if (added) await store.queue.WriteAsync(snapshot, token);
             if (full) DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning,
-                new InvalidOperationException("Очередь оповещений заполнена. Результат сохранён в истории."));
+                new InvalidOperationException(AgentText.Get("Очередь оповещений заполнена. Результат сохранён в истории.")));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { /* History is committed. */ }
         catch (Exception)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning,
-                new InvalidOperationException("Оповещение ещё не перенесено в очередь. Оно будет восстановлено из истории."));
+                new InvalidOperationException(AgentText.Get("Оповещение ещё не перенесено в очередь. Оно будет восстановлено из истории.")));
         }
     }
 
@@ -207,7 +207,7 @@ public sealed class BackupNotificationQueue(string directory)
         var (added, full) = receipts is null ? (false, false) : Enqueue(snapshot, settings, runs, now, receipts);
         if (dirty || added) await queue.WriteAsync(snapshot, token);
         if (!legacyWritten) return LegacyWarning;
-        return full ? "Очередь оповещений заполнена. Оставшиеся результаты сохранены в истории." : null;
+        return full ? AgentText.Get("Очередь оповещений заполнена. Оставшиеся результаты сохранены в истории.") : null;
     }
 
     internal async Task<(NotificationDelivery? Item, string? Notice)> ClaimAsync(
@@ -218,17 +218,17 @@ public sealed class BackupNotificationQueue(string directory)
         var route = Route(channel);
         var deliveries = snapshot.Deliveries.Where(item => Matches(item, channel, route));
         if (deliveries.Any(item => item.Failure == NotificationFailure.RateLimited && item.NextAttemptUtc > now))
-            return (null, "Сервис ограничил частоту. Повтор отложен.");
+            return (null, AgentText.Get("Сервис ограничил частоту. Повтор отложен."));
         var item = deliveries.Where(item => item.IsOpen && now - item.FinishedUtc < Lifetime)
             .OrderByDescending(item => item.ManualRetry).ThenBy(item => item.FinishedUtc).ThenBy(item => item.RunId).FirstOrDefault();
         if (item is null) return (null, null);
         if (item.State == NotificationDeliveryState.Sending)
-            return (null, "Исход предыдущей попытки неизвестен. Проверьте доступ к подтверждениям.");
+            return (null, AgentText.Get("Исход предыдущей попытки неизвестен. Проверьте доступ к подтверждениям."));
         if (item.State == NotificationDeliveryState.Blocked && item.BlockedCredential == Hash(channel.CredentialKey))
             return (null, new NotificationSendException(item.Failure!.Value).Message);
         if (item.NextAttemptUtc > now)
             return (null, item.State == NotificationDeliveryState.Unknown
-                ? "Исход предыдущей попытки неизвестен. Повтор отложен." : "Повтор отложен.");
+                ? AgentText.Get("Исход предыдущей попытки неизвестен. Повтор отложен.") : AgentText.Get("Повтор отложен."));
         item.State = NotificationDeliveryState.Sending;
         item.ManualRetry = false;
         item.Attempts = Math.Min(item.Attempts + 1, int.MaxValue - 1);
@@ -248,7 +248,7 @@ public sealed class BackupNotificationQueue(string directory)
         var snapshot = await ReadAsync(token);
         var item = snapshot.Deliveries.Single(d => d.ChannelId == claimed.ChannelId && d.RunId == claimed.RunId);
         if (item.State != NotificationDeliveryState.Sending || item.Attempts != claimed.Attempts)
-            throw new InvalidDataException("Попытка оповещения уже завершена.");
+            throw new InvalidDataException(AgentText.Get("Попытка оповещения уже завершена."));
         if (accepted is not null)
         {
             item.State = NotificationDeliveryState.Accepted;
@@ -272,7 +272,7 @@ public sealed class BackupNotificationQueue(string directory)
             var delay = Delay(item.Attempts);
             if (failure?.RetryAfter is { } requested && requested > delay) delay = requested;
             item.NextAttemptUtc = now.Add(delay);
-            detail += " Будет повторено автоматически.";
+            detail += AgentText.Get(" Будет повторено автоматически.");
         }
         await queue.WriteAsync(snapshot, token);
         return detail;
@@ -316,7 +316,7 @@ public sealed class BackupNotificationQueue(string directory)
                 || d.Failure is { } failure && !Enum.IsDefined(failure)
                 || d.State == NotificationDeliveryState.Blocked && (d.Failure is null || d.BlockedCredential is not { Length: 64 }))
             || deliveries.Select(d => (d.ChannelId, d.RunId)).Distinct().Count() != deliveries.Count)
-            throw new InvalidDataException("Некорректная очередь оповещений.");
+            throw new InvalidDataException(AgentText.Get("Некорректная очередь оповещений."));
         return snapshot;
     }
 
@@ -324,7 +324,7 @@ public sealed class BackupNotificationQueue(string directory)
     {
         var receipts = await legacy.ReadAsync(token) ?? [];
         if (receipts.Any(r => r is null || r.ChannelId == Guid.Empty || r.RunId == Guid.Empty))
-            throw new InvalidDataException("Некорректная история оповещений.");
+            throw new InvalidDataException(AgentText.Get("Некорректная история оповещений."));
         return receipts.ToHashSet();
     }
 

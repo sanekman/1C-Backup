@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     private bool changingOneCBasePicker;
     private int oneCListGeneration, oneCPlatformGeneration;
-    private readonly OneCUserBase manualOneCBase = new("Своя база", "", "");
+    private readonly OneCUserBase manualOneCBase = new(DesktopLanguage.Text("UiCustomDatabase"), "", "");
     private OneCSettings ReadOneCSettings(int timeout) => new()
     {
         AutoSelectPlatform = AutoOneCPlatform.IsChecked == true,
@@ -28,7 +28,7 @@ public partial class MainWindow
     {
         var generation = ++oneCListGeneration;
         OneCBaseListStatus.Visibility = Visibility.Visible;
-        OneCBaseListStatus.Text = "Загрузка баз…";
+        OneCBaseListStatus.Text = DesktopLanguage.Text("UiLoadingDatabases");
         try
         {
             var list = await Task.Run(OneCUserBases.ReadCurrentUser);
@@ -41,17 +41,17 @@ public partial class MainWindow
                 OneCBasePicker.SelectedItem = list.Bases.FirstOrDefault(b => b.Directory == selected?.Directory) ?? manualOneCBase;
             }
             finally { changingOneCBasePicker = false; }
-            OneCBaseListStatus.Text = list.Bases.Count == 0 ? "Базы не найдены. Укажите папку вручную."
+            OneCBaseListStatus.Text = list.Bases.Count == 0 ? DesktopLanguage.Text("UiNoDatabasesFoundEnterFolderManually")
                 : "";
-            if (list.ServerBases > 0) OneCBaseListStatus.Text += " Серверные базы: создайте задание SQL.";
-            if (list.UnreadableLists > 0) OneCBaseListStatus.Text += " Часть списков недоступна.";
+            if (list.ServerBases > 0) OneCBaseListStatus.Text += (" " + DesktopLanguage.Text("UiForServerDatabasesCreateASqlJob"));
+            if (list.UnreadableLists > 0) OneCBaseListStatus.Text += (" " + DesktopLanguage.Text("UiSomeListsAreUnavailable"));
             OneCBaseListStatus.Visibility = OneCBaseListStatus.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
         catch (Exception ex)
         {
             if (generation != oneCListGeneration) return;
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex);
-            OneCBaseListStatus.Text = "Список недоступен. Укажите папку вручную.";
+            OneCBaseListStatus.Text = DesktopLanguage.Text("UiListUnavailableEnterFolderManually");
         }
     }
     private void OneCSource_Changed(object sender, TextChangedEventArgs e)
@@ -94,12 +94,12 @@ public partial class MainWindow
         var generation = ++oneCPlatformGeneration;
         if (OneCPanel.Visibility != Visibility.Visible) return;
         var settings = ReadOneCSettings(120);
-        OneCPlatformStatus.Text = "Поиск платформы…";
+        OneCPlatformStatus.Text = DesktopLanguage.Text("UiFindingPlatform");
         try
         {
             var executable = await Task.Run(() => OneCPlatformLocator.Resolve(settings));
             if (generation != oneCPlatformGeneration) return;
-            OneCPlatformStatus.Text = "Будет использована: " + executable;
+            OneCPlatformStatus.Text = (DesktopLanguage.Text("UiWillUse") + " ") + executable;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

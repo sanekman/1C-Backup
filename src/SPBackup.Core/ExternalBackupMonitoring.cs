@@ -30,13 +30,13 @@ public sealed record ExternalBackupMonitor
     public void Validate()
     {
         if (Id == Guid.Empty || string.IsNullOrWhiteSpace(Name) || !Enum.IsDefined(Kind) || LookbackDays is < 1 or > 3650)
-            throw new InvalidDataException("Укажите имя источника и период истории от 1 до 3650 дней.");
+            throw new InvalidDataException(AgentText.Get("Укажите имя источника и период истории от 1 до 3650 дней."));
         if (MaximumBackupAgeHours is < 1 or > 87600 || MaximumBackupAgeHours is not null && string.IsNullOrWhiteSpace(DatabaseName))
-            throw new InvalidDataException("Для контроля свежести выберите конкретную базу и срок от 1 до 87600 часов.");
+            throw new InvalidDataException(AgentText.Get("Для контроля свежести выберите конкретную базу и срок от 1 до 87600 часов."));
         if (MaximumBackupAgeHours > LookbackDays * 24 && Kind == ExternalBackupSourceKind.SqlServerHistory)
-            throw new InvalidDataException("Период чтения истории должен быть не меньше срока ожидания копии.");
+            throw new InvalidDataException(AgentText.Get("Период чтения истории должен быть не меньше срока ожидания копии."));
         if (PollIntervalSeconds is < 15 or > 86400)
-            throw new InvalidDataException("Интервал опроса источника должен быть от 15 до 86400 секунд.");
+            throw new InvalidDataException(AgentText.Get("Интервал опроса источника должен быть от 15 до 86400 секунд."));
         if (Kind == ExternalBackupSourceKind.SqlServerHistory && SqlServerConnectionFactory.ValidateServer(SqlServer) is { } serverError)
             throw new InvalidDataException(serverError);
         if (Kind == ExternalBackupSourceKind.SqlServerHistory)
@@ -45,10 +45,10 @@ public sealed record ExternalBackupMonitor
             if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         }
         if (Kind == ExternalBackupSourceKind.PostgreSqlReports && !Path.IsPathFullyQualified(ReportDirectory))
-            throw new InvalidDataException("Укажите полный путь к каталогу отчётов PostgreSQL.");
+            throw new InvalidDataException(AgentText.Get("Укажите полный путь к каталогу отчётов PostgreSQL."));
         try { TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId); }
         catch (Exception ex) when (ex is ArgumentException or TimeZoneNotFoundException or InvalidTimeZoneException)
-        { throw new InvalidDataException("Укажите часовой пояс MS SQL.", ex); }
+        { throw new InvalidDataException(AgentText.Get("Укажите часовой пояс MS SQL."), ex); }
     }
 }
 
@@ -61,26 +61,26 @@ public sealed record ExternalBackupObservation(string SourceKey, string Instance
     [System.Text.Json.Serialization.JsonIgnore]
     public string BackupTypeDescription => BackupType switch
     {
-        "LogicalFull" => "Полная логическая",
-        "D" when Evidence == "SqlServerMsdbHistory" => "Полная",
-        "I" when Evidence == "SqlServerMsdbHistory" => "Дифференциальная",
-        "L" when Evidence == "SqlServerMsdbHistory" => "Журнал транзакций",
-        "F" when Evidence == "SqlServerMsdbHistory" => "Файлы / файловые группы",
-        "G" when Evidence == "SqlServerMsdbHistory" => "Дифференциальная файлов",
-        "P" when Evidence == "SqlServerMsdbHistory" => "Частичная",
-        "Q" when Evidence == "SqlServerMsdbHistory" => "Дифференциальная частичная",
+        "LogicalFull" => AgentText.Get("Полная логическая"),
+        "D" when Evidence == "SqlServerMsdbHistory" => AgentText.Get("Полная"),
+        "I" when Evidence == "SqlServerMsdbHistory" => AgentText.Get("Дифференциальная"),
+        "L" when Evidence == "SqlServerMsdbHistory" => AgentText.Get("Журнал транзакций"),
+        "F" when Evidence == "SqlServerMsdbHistory" => AgentText.Get("Файлы / файловые группы"),
+        "G" when Evidence == "SqlServerMsdbHistory" => AgentText.Get("Дифференциальная файлов"),
+        "P" when Evidence == "SqlServerMsdbHistory" => AgentText.Get("Частичная"),
+        "Q" when Evidence == "SqlServerMsdbHistory" => AgentText.Get("Дифференциальная частичная"),
         _ => BackupType
     };
     [System.Text.Json.Serialization.JsonIgnore]
-    public string OutcomeDescription => Outcome == ExternalBackupOutcome.Completed ? "Завершено" : "Ошибка";
+    public string OutcomeDescription => Outcome == ExternalBackupOutcome.Completed ? AgentText.Get("Завершено") : AgentText.Get("Ошибка");
     [System.Text.Json.Serialization.JsonIgnore]
     public string LocationDescription => Locations is null ? "" : string.Join("; ", Locations);
     [System.Text.Json.Serialization.JsonIgnore]
     public string EvidenceDescription => Evidence switch
     {
-        "SqlServerMsdbHistory" => "История MS SQL",
-        "PgRestoreCatalogChecked" => "Каталог дампа проверен",
-        "PostgreSqlScriptFailure" => "Ошибка скрипта PostgreSQL",
+        "SqlServerMsdbHistory" => AgentText.Get("История MS SQL"),
+        "PgRestoreCatalogChecked" => AgentText.Get("Каталог дампа проверен"),
+        "PostgreSqlScriptFailure" => AgentText.Get("Ошибка скрипта PostgreSQL"),
         _ => Evidence
     };
 
@@ -91,7 +91,7 @@ public sealed record ExternalBackupObservation(string SourceKey, string Instance
             string.IsNullOrWhiteSpace(Evidence) || !Enum.IsDefined(Outcome) ||
             StartedAt == default || FinishedAt == default || SizeBytes < 0 ||
             Locations is null || Locations.Any(string.IsNullOrWhiteSpace))
-            throw new InvalidDataException("Некорректный отчёт о внешней копии.");
+            throw new InvalidDataException(AgentText.Get("Некорректный отчёт о внешней копии."));
         TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
     }
 }
@@ -118,9 +118,9 @@ public sealed class ExternalBackupMonitorStore(string path)
     }
     private static void Validate(IReadOnlyList<ExternalBackupMonitor> monitors)
     {
-        foreach (var monitor in monitors) (monitor ?? throw new InvalidDataException("Пустой источник.")).Validate();
+        foreach (var monitor in monitors) (monitor ?? throw new InvalidDataException(AgentText.Get("Пустой источник."))).Validate();
         if (monitors.Select(m => m.Id).Distinct().Count() != monitors.Count)
-            throw new InvalidDataException("Повторяются идентификаторы источников.");
+            throw new InvalidDataException(AgentText.Get("Повторяются идентификаторы источников."));
     }
 }
 
@@ -133,8 +133,8 @@ public sealed record ExternalBackupReport(Guid ReportId, Guid AgentId, Guid Moni
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? SourceFingerprint { get; init; }
     [System.Text.Json.Serialization.JsonIgnore]
-    public string DeliveryDescription => DeliveredUtc is not null ? "Отправлено" :
-        TargetServer is null ? "Локальная история" : "Ожидает отправки";
+    public string DeliveryDescription => DeliveredUtc is not null ? AgentText.Get("Отправлено") :
+        TargetServer is null ? AgentText.Get("Локальная история") : AgentText.Get("Ожидает отправки");
 }
 
 public interface IExternalBackupReportApi
@@ -161,7 +161,7 @@ public sealed class ExternalBackupOutbox(string path)
         IReadOnlyList<ExternalBackupObservation> observations, CancellationToken cancellationToken = default)
     {
         monitor.Validate();
-        if (settings.Validate().Count != 0) throw new InvalidDataException("Некорректные настройки агента.");
+        if (settings.Validate().Count != 0) throw new InvalidDataException(AgentText.Get("Некорректные настройки агента."));
         foreach (var observation in observations) observation.Validate();
         await gate.WaitAsync(cancellationToken);
         try
@@ -190,7 +190,7 @@ public sealed class ExternalBackupOutbox(string path)
                         continue;
                     }
                     if (JsonSerializer.Serialize(existing.Observation) != JsonSerializer.Serialize(observation))
-                        throw new InvalidDataException("Содержимое ранее полученного отчёта изменилось: " + observation.SourceKey);
+                        throw new InvalidDataException(AgentText.Get("Содержимое ранее полученного отчёта изменилось: ") + observation.SourceKey);
                     if (existing.SourceFingerprint != fingerprint)
                     {
                         reports[reports.IndexOf(existing)] = existing with { SourceFingerprint = fingerprint };
@@ -213,7 +213,7 @@ public sealed class ExternalBackupOutbox(string path)
         CancellationToken cancellationToken = default)
     {
         if (settings.Mode == AgentMode.Standalone) return 0;
-        if (settings.Validate().Count != 0) throw new InvalidDataException("Некорректные настройки агента.");
+        if (settings.Validate().Count != 0) throw new InvalidDataException(AgentText.Get("Некорректные настройки агента."));
         await sending.WaitAsync(cancellationToken);
         try
         {
@@ -228,7 +228,7 @@ public sealed class ExternalBackupOutbox(string path)
                 {
                     var reports = await ReadCoreAsync(CancellationToken.None);
                     var index = reports.FindIndex(r => r.ReportId == report.ReportId);
-                    if (index < 0) throw new InvalidDataException("Отчёт исчез из очереди.");
+                    if (index < 0) throw new InvalidDataException(AgentText.Get("Отчёт исчез из очереди."));
                     reports[index] = reports[index] with { DeliveredUtc = DateTimeOffset.UtcNow };
                     await file.WriteAsync(reports, CancellationToken.None);
                 }
@@ -246,7 +246,7 @@ public sealed class ExternalBackupOutbox(string path)
         if (reports.Any(r => r is null || r.ReportId == Guid.Empty || r.AgentId == Guid.Empty || r.MonitorId == Guid.Empty ||
             r.Observation is null || !ExternalBackupSourceIdentity.Valid(r.SourceFingerprint)) || reports.Select(r => r.ReportId).Distinct().Count() != reports.Count ||
             reports.Select(r => (r.AgentId, r.MonitorId, r.Observation.SourceKey)).Distinct().Count() != reports.Count)
-            throw new InvalidDataException("Повреждена история внешних копий.");
+            throw new InvalidDataException(AgentText.Get("Повреждена история внешних копий."));
         foreach (var report in reports) report.Observation.Validate();
         return reports;
     }

@@ -24,34 +24,34 @@ internal sealed class PostgreSqlConnectionEnvironment : IDisposable
         if (credentials is null)
         {
             if (!OperatingSystem.IsWindows())
-                throw new PlatformNotSupportedException("Для сохранённого пароля PostgreSQL нужно хранилище учётных данных.");
+                throw new PlatformNotSupportedException(AgentText.Get("Для сохранённого пароля PostgreSQL нужно хранилище учётных данных."));
             credentials = new WindowsPostgreSqlCredentialStore();
         }
         var value = await credentials.GetAsync(settings.CredentialKey, token);
         token.ThrowIfCancellationRequested();
         if (!string.Equals(value.UserName, settings.Username, StringComparison.Ordinal))
-            throw new InvalidDataException("Пользователь PostgreSQL изменён. Сохраните пароль заново.");
+            throw new InvalidDataException(AgentText.Get("Пользователь PostgreSQL изменён. Сохраните пароль заново."));
         static string Field(string text)
         {
             if (string.IsNullOrEmpty(text) || text == "*" || text.IndexOfAny(['\r', '\n', '\0']) >= 0)
-                throw new InvalidDataException("Для сохранённого пароля PostgreSQL укажите конкретные сервер, базу и пользователя без переводов строк.");
+                throw new InvalidDataException(AgentText.Get("Для сохранённого пароля PostgreSQL укажите конкретные сервер, базу и пользователя без переводов строк."));
             return text.Replace("\\", "\\\\").Replace(":", "\\:");
         }
         var password = value.Password;
         if (password.IndexOfAny(['\r', '\n', '\0']) >= 0)
-            throw new InvalidDataException("Пароль PostgreSQL не должен содержать переводы строк или нулевые символы.");
+            throw new InvalidDataException(AgentText.Get("Пароль PostgreSQL не должен содержать переводы строк или нулевые символы."));
         var line = Field(settings.Host) + ":" + settings.Port.ToString(CultureInfo.InvariantCulture) + ":"
             + Field(job.Source) + ":" + Field(settings.Username) + ":"
             + password.Replace("\\", "\\\\").Replace(":", "\\:") + "\n";
         try
         {
             var path = Path.Combine(Path.GetTempPath(), "OneCBackup-pgpass-" + Guid.NewGuid().ToString("N"));
-            if (Directory.Exists(path) || File.Exists(path)) throw new IOException("Временная папка подключения уже существует.");
+            if (Directory.Exists(path) || File.Exists(path)) throw new IOException(AgentText.Get("Временная папка подключения уже существует."));
             if (OperatingSystem.IsWindows()) CreatePrivateWindowsDirectory(path);
             else Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             result.directory = path;
             if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException("Временная папка подключения не должна быть ссылкой.");
+                throw new IOException(AgentText.Get("Временная папка подключения не должна быть ссылкой."));
             var file = Path.Combine(path, "pgpass.conf");
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write,
                 Share = FileShare.None, Options = FileOptions.Asynchronous };
@@ -79,7 +79,7 @@ internal sealed class PostgreSqlConnectionEnvironment : IDisposable
     [SupportedOSPlatform("windows")]
     private static void CreatePrivateWindowsDirectory(string path)
     {
-        var sid = WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException("Не определён пользователь Windows.");
+        var sid = WindowsIdentity.GetCurrent().User ?? throw new UnauthorizedAccessException(AgentText.Get("Не определён пользователь Windows."));
         var acl = new DirectorySecurity(); acl.SetAccessRuleProtection(true, false); acl.SetOwner(sid);
         foreach (var account in new[] { sid, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
             new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null) })

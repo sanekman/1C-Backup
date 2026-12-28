@@ -7,8 +7,8 @@ public static class ReadinessReportFile
     public static async Task SaveNewAsync(string path, string text, CancellationToken token = default)
     {
         var target = Path.GetFullPath(path);
-        if (!Directory.Exists(Path.GetDirectoryName(target))) throw new DirectoryNotFoundException("Выбранная папка не существует.");
-        if (File.Exists(target) || Directory.Exists(target)) throw new IOException("Файл или папка уже существует. Выберите другое имя.");
+        if (!Directory.Exists(Path.GetDirectoryName(target))) throw new DirectoryNotFoundException(AgentText.Get("Выбранная папка не существует."));
+        if (File.Exists(target) || Directory.Exists(target)) throw new IOException(AgentText.Get("Файл или папка уже существует. Выберите другое имя."));
         var temporary = target + "." + Guid.NewGuid().ToString("N") + ".partial";
         var owned = false;
         try

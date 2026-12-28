@@ -41,11 +41,11 @@ public sealed record NotificationSettings
     {
         if (Channels is null || Channels.Count > 2 || Channels.Any(c => c is null || c.Id == Guid.Empty || !Enum.IsDefined(c.Provider))
             || Channels.Select(c => c.Provider).Distinct().Count() != Channels.Count || Channels.Select(c => c.Id).Distinct().Count() != Channels.Count)
-            throw new InvalidDataException("Некорректные каналы оповещений.");
+            throw new InvalidDataException(AgentText.Get("Некорректные каналы оповещений."));
         foreach (var c in Channels.Where(c => c.Enabled))
             if (c.EnabledSinceUtc == default || string.IsNullOrWhiteSpace(c.CredentialKey) || c.CredentialKey.Length > 512
                 || c.CredentialKey.Any(char.IsControl) || !ValidRecipient(c))
-                throw new InvalidDataException("Укажите токен бота и корректный ID получателя для " + c.Provider + ".");
+                throw new InvalidDataException(AgentText.Get("Укажите токен бота и корректный ID получателя для ") + c.Provider + ".");
     }
     public static bool ValidRecipient(NotificationChannel c) => Regex.IsMatch(c.Recipient ?? "", @"^-?[1-9][0-9]{0,18}$")
         && long.TryParse(c.Recipient, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var id)
@@ -79,16 +79,16 @@ public enum NotificationFailure
 public sealed class NotificationSendException(NotificationFailure failure, TimeSpan? retryAfter = null)
     : InvalidOperationException(failure switch
     {
-        NotificationFailure.CredentialUnavailable => "Токен бота недоступен. Сохраните его заново и проверьте доступ исполнителя.",
-        NotificationFailure.InvalidToken => "Сохранённый токен бота имеет неверный формат.",
-        NotificationFailure.Authorization => "Сервис отклонил авторизацию. Проверьте токен и права бота.",
-        NotificationFailure.RecipientRejected => "Получатель отклонён. Проверьте ID и доступ бота к чату.",
-        NotificationFailure.RateLimited => "Сервис ограничил частоту оповещений.",
-        NotificationFailure.Temporary => "Сервис оповещений временно недоступен.",
-        NotificationFailure.Dns => "Не удалось определить адрес сервиса оповещений. Проверьте сеть и DNS.",
-        NotificationFailure.Tls => "Не удалось установить защищённое соединение с сервисом оповещений. Проверьте доверие к сертификатам.",
-        NotificationFailure.OutcomeUnknown => "Подтверждение от сервиса не получено. Сообщение могло быть принято.",
-        _ => "Сервис вернул неожиданный ответ. Отправка не подтверждена."
+        NotificationFailure.CredentialUnavailable => AgentText.Get("Токен бота недоступен. Сохраните его заново и проверьте доступ исполнителя."),
+        NotificationFailure.InvalidToken => AgentText.Get("Сохранённый токен бота имеет неверный формат."),
+        NotificationFailure.Authorization => AgentText.Get("Сервис отклонил авторизацию. Проверьте токен и права бота."),
+        NotificationFailure.RecipientRejected => AgentText.Get("Получатель отклонён. Проверьте ID и доступ бота к чату."),
+        NotificationFailure.RateLimited => AgentText.Get("Сервис ограничил частоту оповещений."),
+        NotificationFailure.Temporary => AgentText.Get("Сервис оповещений временно недоступен."),
+        NotificationFailure.Dns => AgentText.Get("Не удалось определить адрес сервиса оповещений. Проверьте сеть и DNS."),
+        NotificationFailure.Tls => AgentText.Get("Не удалось установить защищённое соединение с сервисом оповещений. Проверьте доверие к сертификатам."),
+        NotificationFailure.OutcomeUnknown => AgentText.Get("Подтверждение от сервиса не получено. Сообщение могло быть принято."),
+        _ => AgentText.Get("Сервис вернул неожиданный ответ. Отправка не подтверждена.")
     })
 {
     public NotificationFailure Failure { get; } = failure;
@@ -107,12 +107,12 @@ public sealed class BotNotificationSender(HttpClient client, IFtpCredentialStore
     {
         if (secret.Length is 0 or > 1280 || secret.Any(c => c > 126 || c < 33)
             || provider == NotificationProvider.Telegram && !Regex.IsMatch(secret, @"^[0-9]+:[A-Za-z0-9_-]+$"))
-            throw new InvalidDataException("Некорректный токен бота.");
+            throw new InvalidDataException(AgentText.Get("Некорректный токен бота."));
     }
     public async Task<NotificationAcceptance> SendAsync(NotificationChannel channel, string text, CancellationToken token = default)
     {
-        if (!NotificationSettings.ValidRecipient(channel) || !Enum.IsDefined(channel.Provider)) throw new InvalidDataException("Некорректный получатель оповещений.");
-        if (text.Length is 0 or > 3900) throw new ArgumentException("Сообщение должно содержать до 3900 символов.");
+        if (!NotificationSettings.ValidRecipient(channel) || !Enum.IsDefined(channel.Provider)) throw new InvalidDataException(AgentText.Get("Некорректный получатель оповещений."));
+        if (text.Length is 0 or > 3900) throw new ArgumentException(AgentText.Get("Сообщение должно содержать до 3900 символов."));
         string secret;
         try { secret = (await credentials.GetAsync(channel.CredentialKey, token)).Password; }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw new OperationCanceledException(token); }
@@ -256,9 +256,9 @@ public sealed class BotNotificationSender(HttpClient client, IFtpCredentialStore
     {
         // Do not send raw errors, source paths, connection strings or credentials to messenger servers.
         var name = new string((run.JobName ?? "").Where(c => !char.IsControl(c)).Take(500).ToArray()).Trim();
-        if (name.Length == 0) name = "Без названия";
+        if (name.Length == 0) name = AgentText.Get("Без названия");
         var machine = new string(Environment.MachineName.Take(100).ToArray());
-        return $"SP Backup · {machine}\nЗадание: {name}\nРезультат: {run.StatusDescription}\nНачало: {run.StartedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss zzz}\nОкончание: {run.FinishedUtc?.ToLocalTime():dd.MM.yyyy HH:mm:ss zzz}\nПредупреждений: {run.Warnings?.Count ?? 0}\nID: {run.RunId.ToString("N")[..8]}\nПодробности — в истории запусков программы.";
+        return AgentText.Format("SP Backup · {0}\nЗадание: {1}\nРезультат: {2}\nНачало: {3:dd.MM.yyyy HH:mm:ss zzz}\nОкончание: {4:dd.MM.yyyy HH:mm:ss zzz}\nПредупреждений: {5}\nID: {6}\nПодробности — в истории запусков программы.", machine, name, run.StatusDescription, run.StartedUtc.ToLocalTime(), run.FinishedUtc?.ToLocalTime(), run.Warnings?.Count ?? 0, run.RunId.ToString("N")[..8]);
     }
 }
 /// <summary>One sender across the desktop and service. The queue has a separate, short-lived write lock.</summary>
@@ -281,7 +281,7 @@ public sealed class BackupNotificationDispatcher(string directory, IBackupNotifi
             IReadOnlyList<BackupRun> runs = [];
             try { runs = await new BackupRunHistory(Path.Combine(directory, "runs.json")).ReadAsync(token); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-            { notices.Add("История запусков недоступна. Уже сохранённая очередь продолжает работать."); }
+            { notices.Add(AgentText.Get("История запусков недоступна. Уже сохранённая очередь продолжает работать.")); }
             if (await queue.PrepareAsync(settings, runs, UtcNow, token) is { } queueNotice) notices.Add(queueNotice);
             foreach (var provider in settings.Channels.Where(c => c.Enabled).Select(c => c.Provider))
             {
@@ -315,7 +315,7 @@ public sealed class BackupNotificationDispatcher(string directory, IBackupNotifi
         catch (Exception)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning);
-            return "Оповещения недоступны. Проверьте настройки и доступ к рабочему профилю; резервное копирование продолжается.";
+            return AgentText.Get("Оповещения недоступны. Проверьте настройки и доступ к рабочему профилю; резервное копирование продолжается.");
         }
         finally { gate.Release(); }
     }

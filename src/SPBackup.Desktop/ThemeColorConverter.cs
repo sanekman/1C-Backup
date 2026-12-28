@@ -13,7 +13,7 @@ public sealed class ObservationLocalTimeConverter : IValueConverter
         var zone = TimeZoneInfo.FindSystemTimeZoneById(observation.TimeZoneId);
         time = DateTime.SpecifyKind(time, DateTimeKind.Unspecified);
         // Old source evidence retains its original zone; only presentation changes.
-        if (zone.IsInvalidTime(time)) return "Время источника некорректно";
+        if (zone.IsInvalidTime(time)) return DesktopLanguage.Text("UiInvalidSourceTime");
         return TimeZoneInfo.ConvertTime(time, zone, TimeZoneInfo.Local).ToString("dd.MM.yyyy HH:mm:ss", culture);
     }
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();

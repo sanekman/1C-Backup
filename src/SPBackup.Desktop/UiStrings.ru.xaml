@@ -724,4 +724,1115 @@
     <system:String x:Key="UiRecoveryReadFailure" xml:space="preserve">&#10;Не удалось прочитать содержимое: </system:String>
     <system:String x:Key="UiRecoverySelectedItems" xml:space="preserve">Выбрано файлов и папок: {0}.</system:String>
     <system:String x:Key="UiRecoveryEntire" xml:space="preserve">Будет восстановлена вся копия.</system:String>
+    <system:String x:Key="UiCouldNotOpenTheWorkingFolderSp" xml:space="preserve">Не удалось открыть рабочий каталог. Возможно, программа уже запущена.</system:String>
+    <system:String x:Key="UiUnknown" xml:space="preserve">неизвестна</system:String>
+    <system:String x:Key="UiUnspecified" xml:space="preserve">не указана</system:String>
+    <system:String x:Key="UiSpBackupVersion" xml:space="preserve">SP-Backup&#10;Версия: {0}&#10;{1}</system:String>
+    <system:String x:Key="UiBuildNet" xml:space="preserve">Сборка: {0}&#10;.NET {1} · {2}&#10;{3}</system:String>
+    <system:String x:Key="UiWindowsPowershellNotFound" xml:space="preserve">Не найден Windows PowerShell.</system:String>
+    <system:String x:Key="UiUpdateInstallerComponentMissing" xml:space="preserve">Не найден компонент установки обновлений.</system:String>
+    <system:String x:Key="UiUpdateScriptSyntaxError" xml:space="preserve">Ошибка синтаксиса компонента обновления:</system:String>
+    <system:String x:Key="UiCouldNotStartTheInstaller" xml:space="preserve">Не удалось запустить установку обновления.</system:String>
+    <system:String x:Key="UiTheDownloadedUpdateHasChangedDownloadIt" xml:space="preserve">Скачанное обновление изменилось. Повторите скачивание.</system:String>
+    <system:String x:Key="UiAutomaticUpdatesRequireAnInstalledCopyUpdate" xml:space="preserve">Автообновление доступно для установленной программы. Переносную версию обновите из ZIP.</system:String>
+    <system:String x:Key="UiTheUpdaterExitedBeforeSpBackupClosed" xml:space="preserve">Компонент обновления завершился до закрытия программы. Проверьте updates/update-result.json.</system:String>
+    <system:String x:Key="UiExtractBackup" xml:space="preserve">Извлечь копию</system:String>
+    <system:String x:Key="UiSuccess" xml:space="preserve">Успех</system:String>
+    <system:String x:Key="UiBackup2" xml:space="preserve">Копия</system:String>
+    <system:String x:Key="UiNoData" xml:space="preserve">Нет данных</system:String>
+    <system:String x:Key="UiNoPassword" xml:space="preserve">Без пароля</system:String>
+    <system:String x:Key="UiIncomplete" xml:space="preserve">· Неполная</system:String>
+    <system:String x:Key="UiUnchecked" xml:space="preserve">Не проверена</system:String>
+    <system:String x:Key="UiFilesSkipped" xml:space="preserve">С пропусками</system:String>
+    <system:String x:Key="UiSelectedBackupCheck" xml:space="preserve">Проверка выбранной копии.</system:String>
+    <system:String x:Key="UiB" xml:space="preserve">{0} Б</system:String>
+    <system:String x:Key="UiLatestBackupsCheck" xml:space="preserve">Проверка последних копий задания.</system:String>
+    <system:String x:Key="UiVerificationFailedDetails" xml:space="preserve">Проверка не пройдена; подробности:</system:String>
+    <system:String x:Key="UiSizeAndSha256MatchTheCatalog" xml:space="preserve">Размер и SHA-256 совпали с каталогом.</system:String>
+    <system:String x:Key="UiKb" xml:space="preserve">{0:N1} КБ</system:String>
+    <system:String x:Key="UiMb" xml:space="preserve">{0:N1} МБ</system:String>
+    <system:String x:Key="UiVerificationCanceledIntegrityRemainsUnconfirmed" xml:space="preserve">Проверка отменена; целостность не подтверждена.</system:String>
+    <system:String x:Key="UiIncompleteBackupPartOfTheSourceWas" xml:space="preserve">Неполная копия: часть источника не скопирована.</system:String>
+    <system:String x:Key="UiGb" xml:space="preserve">{0:N1} ГБ</system:String>
+    <system:String x:Key="UiThisBackupHasNotBeenManuallyVerified" xml:space="preserve">Эту копию ещё не проверяли кнопками проверки целостности.</system:String>
+    <system:String x:Key="UiLastCheck2" xml:space="preserve">Последняя проверка: {0:dd.MM.yyyy HH:mm:ss}</system:String>
+    <system:String x:Key="UiCouldNotReadSavedVerificationResultsYou" xml:space="preserve">Не удалось прочитать сохранённые результаты проверок. Проверить файл можно отдельно.</system:String>
+    <system:String x:Key="UiThisResultAppliesAtTheTimeShown" xml:space="preserve">Это результат на указанное время. Он не подтверждает наличие файла сейчас и не заменяет пробное восстановление.</system:String>
+    <system:String x:Key="UiIncompleteBackupSomeCurrentFilesWereSkipped" xml:space="preserve">Копия неполная: свежие версии некоторых файлов пропущены при создании. В инкрементной цепочке могут сохраняться прежние версии. Проверка целостности не подтверждает полноту копии. Список пропусков находится в индексе архива.</system:String>
+    <system:String x:Key="UiBackgroundAgentMissingFromTheApplicationFolder" xml:space="preserve">Фоновый агент не найден рядом с приложением.</system:String>
+    <system:String x:Key="UiADifferentInstallationStartsWithWindowsDisable" xml:space="preserve">Автозапуск настроен для другой копии программы. Откройте её и выключите автозапуск, затем включите его здесь.</system:String>
+    <system:String x:Key="UiDeleteJob2" xml:space="preserve">Удалить задание «{0}»?</system:String>
+    <system:String x:Key="UiRevisionChanged" xml:space="preserve">Ревизия изменилась</system:String>
+    <system:String x:Key="UiCouldNotOpenTheQueue" xml:space="preserve">Не удалось открыть очередь.</system:String>
+    <system:String x:Key="UiLastAttempt" xml:space="preserve">· Последняя попытка {0:dd.MM HH:mm:ss}</system:String>
+    <system:String x:Key="UiNasBackupFolderCredentials" xml:space="preserve">Доступ к папке копий на NAS</system:String>
+    <system:String x:Key="UiChangeBackupFolderCredentials" xml:space="preserve">Изменить доступ к папке копий…</system:String>
+    <system:String x:Key="UiNoSeparateBackupFolderCredentials" xml:space="preserve">Отдельный доступ к папке копий не задан.</system:String>
+    <system:String x:Key="UiSeparateCredentialsConfiguredTestStorageUnderThe" xml:space="preserve">Отдельный доступ задан. Проверьте хранилище под фактическим исполнителем.</system:String>
+    <system:String x:Key="UiTheAgentUsesItsOwnAccountTest" xml:space="preserve">Вход в папку копий от имени исполнителя. Проверьте хранилище через агент или службу.</system:String>
+    <system:String x:Key="UiApply" xml:space="preserve">Применить</system:String>
+    <system:String x:Key="UiGatewayDisconnected" xml:space="preserve">Шлюз не подключён.</system:String>
+    <system:String x:Key="UiConnectedFolder" xml:space="preserve">Подключено · папка «</system:String>
+    <system:String x:Key="UiChangeFtpCredentials" xml:space="preserve">Изменить доступ FTP…</system:String>
+    <system:String x:Key="UiGatewayConnectionJsonJson" xml:space="preserve">Подключение шлюза (*.json)|*.json</system:String>
+    <system:String x:Key="UiEnterTheFullBackupFolderPath" xml:space="preserve">Укажите полный путь к папке копий.</system:String>
+    <system:String x:Key="UiSelectAnAdditionalBackupFolder" xml:space="preserve">Выберите папку для дополнительных копий</system:String>
+    <system:String x:Key="UiCouldNotImportGatewayConnection" xml:space="preserve">Не удалось импортировать подключение шлюза.</system:String>
+    <system:String x:Key="UiEnterARetentionCountOfAtLeast" xml:space="preserve">Укажите число хранимых копий: минимум 1, или оставьте поле пустым.</system:String>
+    <system:String x:Key="UiEnterAFullPathSuchAsD" xml:space="preserve">Укажите полный путь, например D:\Backups. Папка будет создана при копировании.</system:String>
+    <system:String x:Key="UiEnterAnFtpFolderSuchAsBackups" xml:space="preserve">Укажите папку на FTP-сервере, например /backups. FTPS проверяет сертификат сервера.</system:String>
+    <system:String x:Key="UiEnterANetworkPathSuchAsServer" xml:space="preserve">Укажите сетевую папку: \\server\share\backups. Для NAS можно задать отдельный логин и пароль ниже.</system:String>
+    <system:String x:Key="UiAllSources" xml:space="preserve">Все источники</system:String>
+    <system:String x:Key="UiRemoteSource" xml:space="preserve">Удалённый источник ·</system:String>
+    <system:String x:Key="UiNoMatchingObservationsTotal" xml:space="preserve">По выбранным условиям наблюдений нет · Всего: {0}</system:String>
+    <system:String x:Key="UiShowingOfObservations" xml:space="preserve">Показано наблюдений: {0} из {1}</system:String>
+    <system:String x:Key="UiNoObservationsYetSaveTheJobAnd" xml:space="preserve">Наблюдений пока нет. Сохраните задание и нажмите «Прочитать журнал копий».</system:String>
+    <system:String x:Key="UiEnterTheSqlServerInstanceFirst" xml:space="preserve">Сначала укажите экземпляр MS SQL.</system:String>
+    <system:String x:Key="UiNoSavedCredentialsUseTheButtonAbove" xml:space="preserve">Логин и пароль не сохранены. Задайте их кнопкой выше.</system:String>
+    <system:String x:Key="UiClickSaveJobToApplyEncryptionSettings" xml:space="preserve">Чтобы применить настройку шифрования, нажмите «Сохранить задание».</system:String>
+    <system:String x:Key="UiClickSaveJobToApplyCertificateSettings" xml:space="preserve">Чтобы применить настройку сертификата, нажмите «Сохранить задание».</system:String>
+    <system:String x:Key="UiCredentialsSavedInWindowsSaveTheSource" xml:space="preserve">Данные входа сохранены в Windows. После сохранения источника нажмите «Прочитать журнал копий».</system:String>
+    <system:String x:Key="UiCredentialsSavedInWindowsClickSaveJob" xml:space="preserve">Данные входа сохранены в Windows. Нажмите «Сохранить задание», затем «Прочитать журнал копий».</system:String>
+    <system:String x:Key="UiTheAgentSWindowsAccountNeedsSql" xml:space="preserve">Вход от имени пользователя, который запускает агент. При работе службой — от имени учётной записи службы. Этой записи нужен доступ к MS SQL.</system:String>
+    <system:String x:Key="UiUseTheButtonBelowToSetSeparate" xml:space="preserve">Укажите отдельный логин MS SQL кнопкой ниже. Это не пароль Windows и не пароль пользователя 1С. Данные сохраняются в защищённом хранилище Windows.</system:String>
+    <system:String x:Key="UiError2" xml:space="preserve">Ошибка:</system:String>
+    <system:String x:Key="UiUnspecified2" xml:space="preserve">не указан</system:String>
+    <system:String x:Key="UiOn" xml:space="preserve">включена.</system:String>
+    <system:String x:Key="UiSent" xml:space="preserve">Отправлено</system:String>
+    <system:String x:Key="UiOff" xml:space="preserve">выключена.</system:String>
+    <system:String x:Key="UiPendingDelivery" xml:space="preserve">Ожидает отправки</system:String>
+    <system:String x:Key="UiJobSettings" xml:space="preserve">Настройки задания</system:String>
+    <system:String x:Key="UiLocalHistory" xml:space="preserve">Локальная история</system:String>
+    <system:String x:Key="UiDeleteSource" xml:space="preserve">Удаление источника</system:String>
+    <system:String x:Key="UiSqlServerMsdbHistory" xml:space="preserve">MS SQL: история msdb</system:String>
+    <system:String x:Key="UiSqlMonitoringJob" xml:space="preserve">Задание наблюдения SQL</system:String>
+    <system:String x:Key="UiCouldNotSave" xml:space="preserve">Не удалось сохранить:</system:String>
+    <system:String x:Key="UiCouldNotReadHistory" xml:space="preserve">Ошибка чтения истории:</system:String>
+    <system:String x:Key="UiEncryptionRequired" xml:space="preserve">Шифрование обязательно.</system:String>
+    <system:String x:Key="UiPostgresqlScriptReports" xml:space="preserve">PostgreSQL: отчёты скрипта</system:String>
+    <system:String x:Key="UiPostgresqlReportFolder" xml:space="preserve">Каталог отчётов PostgreSQL</system:String>
+    <system:String x:Key="UiCancelingManualCheck" xml:space="preserve">Отменяется ручная проверка…</system:String>
+    <system:String x:Key="UiNewSqlMonitoringJob" xml:space="preserve">Новое задание наблюдения SQL</system:String>
+    <system:String x:Key="UiCouldNotDeleteSource" xml:space="preserve">Не удалось удалить источник:</system:String>
+    <system:String x:Key="UiDeliveryServerDisconnected" xml:space="preserve">Отправка · сервер не подключён.</system:String>
+    <system:String x:Key="UiEncryptionDependsOnTheServer" xml:space="preserve">Шифрование по требованию сервера.</system:String>
+    <system:String x:Key="UiReadingExternalBackupDetails" xml:space="preserve">Чтение сведений о внешних копиях…</system:String>
+    <system:String x:Key="UiAgentWindowsAccount" xml:space="preserve">Учётная запись Windows исполнителя</system:String>
+    <system:String x:Key="UiDatabaseToMonitor" xml:space="preserve">Имя базы, за копиями которой наблюдать</system:String>
+    <system:String x:Key="UiLastDeliveryFailed" xml:space="preserve">Последняя отправка завершилась ошибкой.</system:String>
+    <system:String x:Key="UiCouldNotReadSettingsOrHistory" xml:space="preserve">Не удалось прочитать настройки или историю:</system:String>
+    <system:String x:Key="UiJobSavedSqlServerCertificateValidationIs" xml:space="preserve">Задание сохранено. Проверка сертификата MS SQL</system:String>
+    <system:String x:Key="UiServerRejectedTheReportTheAgentWill" xml:space="preserve">Сервер отклонил отчёт. Агент повторит отправку.</system:String>
+    <system:String x:Key="UiCouldNotReadTheLogPreviousHistory" xml:space="preserve">Ошибка чтения журнала. Прежняя история сохранена.</system:String>
+    <system:String x:Key="UiDiscardUnsavedChangesToThisMonitoringJob" xml:space="preserve">Отменить несохранённые изменения в задании наблюдения?</system:String>
+    <system:String x:Key="UiDeliveryStatusUnavailableLocalHistoryLoaded" xml:space="preserve">Статус отправки недоступен. Локальная история загружена.</system:String>
+    <system:String x:Key="UiCheckCanceledPreviousObservationsRetained" xml:space="preserve">Проверка отменена. Полученные ранее наблюдения сохранены.</system:String>
+    <system:String x:Key="UiSpecifyTheDatabaseWhoseBackupsYouWant" xml:space="preserve">Укажите конкретную базу, за копиями которой нужно наблюдать.</system:String>
+    <system:String x:Key="UiReadRecordsNew" xml:space="preserve">Журнал прочитан · записей: {0}, новых: {1}.</system:String>
+    <system:String x:Key="UiReadRecordsSavingObservations" xml:space="preserve">Журнал прочитан · записей: {0}. Сохраняются наблюдения…</system:String>
+    <system:String x:Key="UiReadRecordsCouldNotSaveObservations" xml:space="preserve">Журнал прочитан · записей: {0}. Ошибка сохранения наблюдений.</system:String>
+    <system:String x:Key="UiStoppingCheckWaitUntilItFinishesBefore" xml:space="preserve">Останавливается проверка. Дождитесь завершения перед закрытием окна.</system:String>
+    <system:String x:Key="UiSourceIdObservationId" xml:space="preserve">ID источника: {0}&#10;ID наблюдения: {1}</system:String>
+    <system:String x:Key="UiMonitoringJobSavedChecksUseTheSaved" xml:space="preserve">Задание наблюдения сохранено. Проверка использует сохранённые настройки.</system:String>
+    <system:String x:Key="UiReceivedByAgent" xml:space="preserve">Получено агентом: {0:dd.MM.yyyy HH:mm:ss}</system:String>
+    <system:String x:Key="UiSent2" xml:space="preserve">Отправлено: {0:dd.MM.yyyy HH:mm:ss}</system:String>
+    <system:String x:Key="UiSaveChangesToTheMonitoringJobFirst" xml:space="preserve">Сначала сохраните изменения в задании наблюдения. Опрос использует сохранённые параметры.</system:String>
+    <system:String x:Key="UiReasonDelivery" xml:space="preserve">Основание результата: {0}&#10;Отправка: {1}</system:String>
+    <system:String x:Key="UiCommandCompletionDoesNotGuaranteeTheFile" xml:space="preserve">Завершение команды не подтверждает наличие файла сейчас или возможность восстановления базы.</system:String>
+    <system:String x:Key="UiTheBackgroundAgentPollsEnabledSourcesAutomatically" xml:space="preserve">Фоновый агент опрашивает включённые источники автоматически. Для ручной проверки остановите агент.</system:String>
+    <system:String x:Key="UiDeleteSourceSavedObservationsAndExternalBackups" xml:space="preserve">Удалить источник «{0}»? Сохранённые наблюдения и внешние файлы резервных копий останутся.</system:String>
+    <system:String x:Key="UiCertificateOrEncryptionSettingsChangedClickSave" xml:space="preserve">Параметры сертификата или шифрования изменены. Нажмите «Сохранить задание», затем «Прочитать журнал копий».</system:String>
+    <system:String x:Key="UiSourceDeletedAnyCurrentPollMayFinish" xml:space="preserve">Источник удалён. Уже начавшийся фоновый опрос может завершиться; новые опросы этого источника прекращаются.</system:String>
+    <system:String x:Key="UiSizeBytesPaths" xml:space="preserve">Размер: {0} байт&#10;Пути: {1}</system:String>
+    <system:String x:Key="UiDeliveryConfirmedPendingRejected" xml:space="preserve">Отправка · подтверждено: {0}, ожидают: {1}, отклонено сервером: {2}.</system:String>
+    <system:String x:Key="UiFinished2" xml:space="preserve">Окончание: {0}</system:String>
+    <system:String x:Key="UiSourceDatabaseInstanceResult" xml:space="preserve">Источник: {0}&#10;База: {1}&#10;Экземпляр: {2}&#10;Результат: {3}</system:String>
+    <system:String x:Key="UiBackupTypeStarted" xml:space="preserve">Тип копии: {0}&#10;Начало: {1}</system:String>
+    <system:String x:Key="UiId" xml:space="preserve">Идентификатор:</system:String>
+    <system:String x:Key="UiPemCertificatesPemCrtAllFiles" xml:space="preserve">Сертификаты PEM|*.pem;*.crt|Все файлы|*.*</system:String>
+    <system:String x:Key="UiCreatingBackupFolder" xml:space="preserve">Создание папки для копий…</system:String>
+    <system:String x:Key="UiCheckingFolderAccess" xml:space="preserve">Проверка доступа к папке…</system:String>
+    <system:String x:Key="UiSettingsFileTooLarge" xml:space="preserve">Файл настроек слишком большой.</system:String>
+    <system:String x:Key="UiGoogleOauthClientDesktopApp" xml:space="preserve">OAuth-клиент Google (Desktop app)</system:String>
+    <system:String x:Key="UiSignInAndConfirmFolderAccess" xml:space="preserve">Войти и подтвердить доступ к папке</system:String>
+    <system:String x:Key="UiTimedOutSignInAgain" xml:space="preserve">Время ожидания истекло. Повторите вход.</system:String>
+    <system:String x:Key="UiOauthClientSelectedYouCanSignIn" xml:space="preserve">OAuth-клиент выбран. Можно открыть вход Google.</system:String>
+    <system:String x:Key="UiPreviousSettingsUnavailableSelectTheOriginalOauth" xml:space="preserve">Прежние настройки недоступны. Выберите исходный OAuth JSON.</system:String>
+    <system:String x:Key="UiUsingTheExistingOauthClientYouCan" xml:space="preserve">Используется прежний OAuth-клиент. Повторно выбирать JSON не нужно.</system:String>
+    <system:String x:Key="UiCouldNotReadOauthJsonSelectA" xml:space="preserve">Не удалось прочитать OAuth JSON. Выберите файл клиента Desktop app.</system:String>
+    <system:String x:Key="UiFinishSigningInAndGrantAccessIn" xml:space="preserve">Завершите вход и подтвердите разрешение в браузере. Ожидание — до 5 минут.</system:String>
+    <system:String x:Key="UiConnectionIncompleteCheckYourOauthClientAccount" xml:space="preserve">Подключение не завершено. Проверьте OAuth-клиент, разрешение аккаунту и доступ к Google.</system:String>
+    <system:String x:Key="UiSignInThroughYourBrowserAndAllow" xml:space="preserve">Войдите через браузер и подтвердите доступ к папке Google Drive с ID {0}. Папка должна быть доступна этому OAuth-приложению.</system:String>
+    <system:String x:Key="UiOff2" xml:space="preserve">Выключен</system:String>
+    <system:String x:Key="UiLoading" xml:space="preserve">Загрузка…</system:String>
+    <system:String x:Key="UiStart" xml:space="preserve">Начало:</system:String>
+    <system:String x:Key="UiAtStartup" xml:space="preserve">При запуске</system:String>
+    <system:String x:Key="UiSaved" xml:space="preserve">Сохранено ·</system:String>
+    <system:String x:Key="UiNeverRun" xml:space="preserve">Не запускалось</system:String>
+    <system:String x:Key="UiFinish" xml:space="preserve">Завершение:</system:String>
+    <system:String x:Key="UiCheckSchedule" xml:space="preserve">Проверьте план</system:String>
+    <system:String x:Key="UiRedelivered" xml:space="preserve">Доставлено повторно</system:String>
+    <system:String x:Key="UiHistoryUnavailable" xml:space="preserve">История ещё недоступна.</system:String>
+    <system:String x:Key="UiDeliveryUnconfirmed" xml:space="preserve">Доставка не подтверждена</system:String>
+    <system:String x:Key="UiLoadingRunHistory" xml:space="preserve">Загружается история запусков.</system:String>
+    <system:String x:Key="UiLastCompletedRunWithConfirmedDelivery" xml:space="preserve">Последний завершённый запуск с подтверждённой доставкой ·</system:String>
+    <system:String x:Key="UiRedelivered2" xml:space="preserve">· Повторная доставка {0:dd.MM.yyyy HH:mm:ss}</system:String>
+    <system:String x:Key="UiCheckWhetherTheFileStillExistsUnder" xml:space="preserve">Наличие файла сейчас можно проверить в разделе «Резервные копии».</system:String>
+    <system:String x:Key="UiRetryFailed" xml:space="preserve">· Ошибка повтора {0:dd.MM HH:mm}: {1}</system:String>
+    <system:String x:Key="UiNoHistoryForThisJobCreateA" xml:space="preserve">Для этого задания нет записей в истории. Создайте пробную копию, чтобы проверить настройки.</system:String>
+    <system:String x:Key="UiPartialOf" xml:space="preserve">Частично · {0} из {1}</system:String>
+    <system:String x:Key="UiCannotReadHistoryRefreshRunHistoryPrevious" xml:space="preserve">Не удалось прочитать историю. Обновите её в разделе «История запусков»; прежний результат не подтверждён.</system:String>
+    <system:String x:Key="UiNoConfirmedDeliveriesForThisSourceOlder" xml:space="preserve">В истории нет подтверждённой доставки для текущего источника. Прежние копии доступны в разделе «Резервные копии».</system:String>
+    <system:String x:Key="UiScheduledStarted" xml:space="preserve">План · {0:dd.MM.yyyy HH:mm:ss}  Фактическое начало · {1:dd.MM.yyyy HH:mm:ss}</system:String>
+    <system:String x:Key="UiSelectAJobAndClickDetailsFor" xml:space="preserve">Выберите задание и нажмите «Подробнее», чтобы открыть последний запуск. Проверка запуска не заменяет пробное восстановление базы.</system:String>
+    <system:String x:Key="UiBackupFromConfirmedInAllLocationsAfter" xml:space="preserve">Копия от {0:dd.MM.yyyy HH:mm:ss} подтверждена во всех хранилищах после повтора {1:dd.MM.yyyy HH:mm:ss}.</system:String>
+    <system:String x:Key="UiDetailsCopiedPasteThemIntoYourError" xml:space="preserve">Сведения скопированы. Их можно вставить в сообщение об ошибке.</system:String>
+    <system:String x:Key="UiClipboardBusyTryAgainOrSelectThe" xml:space="preserve">Буфер обмена занят. Повторите копирование или выделите сведения вручную.</system:String>
+    <system:String x:Key="UiAgentMessage" xml:space="preserve">Сообщение агента:</system:String>
+    <system:String x:Key="UiStoppingBackup" xml:space="preserve">Копирование останавливается…</system:String>
+    <system:String x:Key="UiAgentConnectingToServer" xml:space="preserve">Агент подключается к серверу…</system:String>
+    <system:String x:Key="UiLatestAgentMessage" xml:space="preserve">Последнее сообщение агента:</system:String>
+    <system:String x:Key="UiYouCanRunJobsManually" xml:space="preserve">Задания можно запускать вручную.</system:String>
+    <system:String x:Key="UiJobExecutionUnconfirmed" xml:space="preserve">Работа заданий пока не подтверждена.</system:String>
+    <system:String x:Key="UiEnablingAutomaticBackups" xml:space="preserve">Автоматическое копирование включается…</system:String>
+    <system:String x:Key="UiWaitingForInitialServerConfiguration" xml:space="preserve">Ожидается первая конфигурация с сервера.</system:String>
+    <system:String x:Key="UiOneTimeBackupRunningSchedulingDisabled" xml:space="preserve">Идёт разовая копия. Расписание не включено.</system:String>
+    <system:String x:Key="UiSchedulingWorksWhileSpBackupRuns" xml:space="preserve">Расписание работает, пока запущена программа.</system:String>
+    <system:String x:Key="UiProfileBusySchedulingUnconfirmed" xml:space="preserve">Профиль занят. Работа расписания пока не подтверждена.</system:String>
+    <system:String x:Key="UiCouldNotCheckStartupAtWindowsSign" xml:space="preserve">Не удалось проверить автозапуск при входе в Windows.</system:String>
+    <system:String x:Key="UiTheServiceRunsServerJobsAfterThe" xml:space="preserve">Служба выполняет задания с сервера после закрытия окна.</system:String>
+    <system:String x:Key="UiServiceRunningWaitingForTheAgentTo" xml:space="preserve">Служба запущена, но агент ещё не подтвердил готовность.</system:String>
+    <system:String x:Key="UiCannotCheckServiceOpenBackgroundSettings" xml:space="preserve">Не удалось проверить службу. Откройте «Фоновая работа».</system:String>
+    <system:String x:Key="UiJobsAtSystemStartup" xml:space="preserve">При запуске системы: {0} заданий.</system:String>
+    <system:String x:Key="UiJobsWithSchedulingDisabled" xml:space="preserve">Расписания заданий выключены: {0}.</system:String>
+    <system:String x:Key="UiRevisionNoJobsAssignedYet" xml:space="preserve">Ревизия {0}: сервер ещё не назначил заданий.</system:String>
+    <system:String x:Key="UiRestartTheServiceInBackgroundSettings" xml:space="preserve">Повторный запуск службы доступен в разделе «Фоновая работа».</system:String>
+    <system:String x:Key="UiAdditionalStartupJobs" xml:space="preserve">При запуске системы: ещё {0} заданий.</system:String>
+    <system:String x:Key="UiTheBackgroundAgentRunsServerJobsAfter" xml:space="preserve">Фоновый агент выполняет задания с сервера после закрытия окна.</system:String>
+    <system:String x:Key="UiCannotCheckAgentSchedulingUnconfirmed" xml:space="preserve">Не удалось проверить агент. Работа расписания не подтверждена.</system:String>
+    <system:String x:Key="UiReviewSettingsConnections" xml:space="preserve">Настройки требуют внимания. Откройте «Настройки → Подключения».</system:String>
+    <system:String x:Key="UiCannotCheckAgentJobExecutionUnconfirmed" xml:space="preserve">Не удалось проверить агент. Работа заданий пока не подтверждена.</system:String>
+    <system:String x:Key="UiTheServiceRunsBeforeWindowsSignIn" xml:space="preserve">Служба работает до входа в Windows и после закрытия программы.</system:String>
+    <system:String x:Key="UiAgentRunningInAnotherModeStopAnd" xml:space="preserve">Работает агент с другим режимом. Остановите и включите его снова.</system:String>
+    <system:String x:Key="UiServiceConfiguredForAnotherProfileCheckBackground" xml:space="preserve">Служба настроена для другого профиля. Проверьте «Фоновая работа».</system:String>
+    <system:String x:Key="UiAgentStoppedWithAnErrorCheckHistory" xml:space="preserve">Агент остановлен с ошибкой. Откройте историю и включите его снова.</system:String>
+    <system:String x:Key="UiReviewSchedulesJobsWithErrors" xml:space="preserve">Проверьте расписание: {0} заданий с ошибкой.</system:String>
+    <system:String x:Key="UiTheAgentKeepsRunningAfterTheWindow" xml:space="preserve">Фоновый агент работает после закрытия окна. Автозапуск при входе включён.</system:String>
+    <system:String x:Key="UiTheAgentKeepsRunningAfterTheWindow2" xml:space="preserve">Фоновый агент работает после закрытия окна. Автозапуск этой копии выключен.</system:String>
+    <system:String x:Key="UiScheduled2" xml:space="preserve">По расписанию: {0:dd.MM HH:mm} — {1}</system:String>
+    <system:String x:Key="UiTheAgentKeepsRunningAfterTheWindow3" xml:space="preserve">Фоновый агент работает после закрытия окна. Автозапуск проверить не удалось.</system:String>
+    <system:String x:Key="UiActiveMonitorsPollingRequiresARunningAgent" xml:space="preserve">Наблюдений включено: {0}. Для опроса нужен работающий агент или служба.</system:String>
+    <system:String x:Key="UiServerModeConfiguredEnableAutomaticBackupsIn" xml:space="preserve">Серверный режим настроен. Включите автоматическое копирование в «Фоновой работе».</system:String>
+    <system:String x:Key="UiExitingStopsSchedulingMinimizingToTheTray" xml:space="preserve">При полном выходе расписание остановится. Сворачивание в трей его не выключает.</system:String>
+    <system:String x:Key="UiSchedulingWorksWhileSpBackupRunsClosing" xml:space="preserve">Расписание работает, пока запущена программа. Закрытие окна сворачивает её в трей.</system:String>
+    <system:String x:Key="UiRevisionJobsEditSettingsOnTheServer" xml:space="preserve">Ревизия {0} · заданий: {1}. Настройки меняются в панели сервера.</system:String>
+    <system:String x:Key="UiAfterRestartTheAgentStartsWhenThis" xml:space="preserve">После перезагрузки агент запустится при входе этого пользователя. До входа нужна служба Windows.</system:String>
+    <system:String x:Key="UiRestartTheAgentAfterRebootEnableStartup" xml:space="preserve">После перезагрузки агент нужно включить снова. Для запуска при входе настройте автозапуск; до входа — службу Windows.</system:String>
+    <system:String x:Key="UiLocalTimeThePcMustBeOn" xml:space="preserve">Время местное. Компьютер должен быть включён и не спать. Это план запуска, а не проверка доступа к источникам и хранилищам.</system:String>
+    <system:String x:Key="UiLowSpace" xml:space="preserve">Мало места.</system:String>
+    <system:String x:Key="UiRetryDelivery2" xml:space="preserve">Повторная доставка</system:String>
+    <system:String x:Key="UiFindingAVerifiedBackup" xml:space="preserve">Поиск проверенной копии…</system:String>
+    <system:String x:Key="UiFreeSpaceMb" xml:space="preserve">Свободно {0} МБ.</system:String>
+    <system:String x:Key="UiRefreshHistoryAndCatalog" xml:space="preserve">Обновите историю и каталог.</system:String>
+    <system:String x:Key="UiInsufficientDataForAnEstimate" xml:space="preserve">Пока нет данных для прогноза.</system:String>
+    <system:String x:Key="UiCheckTheServerConnection" xml:space="preserve">Проверьте подключение к серверу.</system:String>
+    <system:String x:Key="UiStorageDetailsUnavailable" xml:space="preserve">Сведения о хранилищах недоступны.</system:String>
+    <system:String x:Key="UiDeliveryRetryIncomplete" xml:space="preserve">Повторная доставка не завершена.</system:String>
+    <system:String x:Key="UiNoBackupsForThisJobInThe" xml:space="preserve">В каталоге нет копий этого задания.</system:String>
+    <system:String x:Key="UiCheckingFreeSpace" xml:space="preserve">Получение сведений о свободном месте…</system:String>
+    <system:String x:Key="UiRetryingDeliveryAndVerifyingArchives" xml:space="preserve">Повторная доставка и проверка архивов…</system:String>
+    <system:String x:Key="UiWaitingForTheServiceToReportDelivery" xml:space="preserve">Ожидание результата доставки от службы…</system:String>
+    <system:String x:Key="UiStorageQuotaUnavailable" xml:space="preserve">Квота этого хранилища не предоставляется.</system:String>
+    <system:String x:Key="UiSettingsChangedRefreshJobs" xml:space="preserve">Настройки изменились. Обновите список заданий.</system:String>
+    <system:String x:Key="UiAgentModeChangedRefreshJobs" xml:space="preserve">Режим агента изменился. Обновите список заданий.</system:String>
+    <system:String x:Key="UiVerificationResultChangedSelectTheBackupAgain" xml:space="preserve">Результат проверки изменился. Выберите копию заново.</system:String>
+    <system:String x:Key="UiFreeSpaceUnknownCheckFolderAccess" xml:space="preserve">Свободное место неизвестно. Проверьте доступ к папке.</system:String>
+    <system:String x:Key="UiRetryStoppedConfirmedBackupsRetained" xml:space="preserve">Повтор остановлен. Уже подтверждённые копии сохранены.</system:String>
+    <system:String x:Key="UiCouldNotDetermineCapacityCheckStoragePath" xml:space="preserve">Не удалось получить объём. Проверьте путь и доступ к хранилищу.</system:String>
+    <system:String x:Key="UiStoppedWaitingTheAcceptedCommandSResult" xml:space="preserve">Ожидание завершено. Результат принятой команды появится в истории.</system:String>
+    <system:String x:Key="UiCannotIdentifyAVerifiedBackupCheckSource" xml:space="preserve">Не удалось определить проверенную копию. Проверьте доступ к источнику.</system:String>
+    <system:String x:Key="UiVerificationDataUnavailableRefreshTheBackupList" xml:space="preserve">Сведения о проверенных копиях недоступны. Обновите список резервных копий.</system:String>
+    <system:String x:Key="UiEstimateForThisJobExcludesCleanupAnd" xml:space="preserve">Оценка для этого задания без очистки и других записей. Квота службы может отличаться.</system:String>
+    <system:String x:Key="UiVerifiedBackupSelectedExtractToANew" xml:space="preserve">Выбрана проверенная копия. Для подтверждения восстановления извлеките данные в новую папку.</system:String>
+    <system:String x:Key="UiThisUsesTheOriginalArchiveAllowDisk" xml:space="preserve">Будет использован архив этого запуска. Для временного файла потребуется место на диске.</system:String>
+    <system:String x:Key="UiRetryDeliveryOfFrom" xml:space="preserve">Повторить доставку копии «{0}» от {1:dd.MM.yyyy HH:mm:ss}?</system:String>
+    <system:String x:Key="UiNoCompleteVerifiedRecoveryPointForThis" xml:space="preserve">Нет проверенной точки без пропусков для текущего источника. Откройте «Резервные копии» и проверьте целостность.</system:String>
+    <system:String x:Key="UiEstimatedCapacityMoreBackupsBasedOnThe" xml:space="preserve">Примерное число новых копий — {0}. Расчёт по среднему размеру (копий в выборке — {1}).</system:String>
+    <system:String x:Key="UiLatestVerifiedBackupFromIntegrityChecked" xml:space="preserve">Последняя проверенная копия от {0:dd.MM.yyyy HH:mm:ss} · целостность проверена {1:dd.MM.yyyy HH:mm}.</system:String>
+    <system:String x:Key="UiDone" xml:space="preserve">Готово</system:String>
+    <system:String x:Key="UiCanceled" xml:space="preserve">Отменено</system:String>
+    <system:String x:Key="UiArchiving" xml:space="preserve">Архивация</system:String>
+    <system:String x:Key="UiNetworkFolder" xml:space="preserve">сетевая папка</system:String>
+    <system:String x:Key="UiRemoteGateway" xml:space="preserve">удалённый шлюз</system:String>
+    <system:String x:Key="UiLocalDrive" xml:space="preserve">локальный диск</system:String>
+    <system:String x:Key="UiCurrentStage" xml:space="preserve">(текущий этап)</system:String>
+    <system:String x:Key="UiArchivingFiles" xml:space="preserve">Архивация файлов</system:String>
+    <system:String x:Key="UiWaitingToSend" xml:space="preserve">Ожидание отправки</system:String>
+    <system:String x:Key="UiConnectingToSource" xml:space="preserve">Подключение к источнику</system:String>
+    <system:String x:Key="UiListingFiles" xml:space="preserve">Получение списка файлов</system:String>
+    <system:String x:Key="UiConnectingToStorage" xml:space="preserve">Подключение к хранилищу</system:String>
+    <system:String x:Key="UiCopyingToStorage" xml:space="preserve">Копирование в хранилище</system:String>
+    <system:String x:Key="UiStorage2" xml:space="preserve">Хранилище {0} ·</system:String>
+    <system:String x:Key="UiArchivingCurrentFile" xml:space="preserve">Архивация текущего файла</system:String>
+    <system:String x:Key="UiDownloadingCurrentFile" xml:space="preserve">Скачивание текущего файла</system:String>
+    <system:String x:Key="UiVerifyingBackupContents" xml:space="preserve">Проверка содержимого копии</system:String>
+    <system:String x:Key="UiRetrievingBackupFromSource" xml:space="preserve">Получение копии из источника</system:String>
+    <system:String x:Key="UiDownloadingAndArchivingFiles" xml:space="preserve">Скачивание и архивация файлов</system:String>
+    <system:String x:Key="UiCompletedWithDeliveryErrors" xml:space="preserve">Завершено с ошибками доставки</system:String>
+    <system:String x:Key="UiReconnectingToStorage" xml:space="preserve">Повтор подключения к хранилищу</system:String>
+    <system:String x:Key="UiCheckingAndRemovingOldBackups" xml:space="preserve">Проверка и удаление старых копий</system:String>
+    <system:String x:Key="UiProcessingFilesByCount" xml:space="preserve">Обработка файлов (по числу файлов)</system:String>
+    <system:String x:Key="UiPreparingTemporaryFolderAndStorage" xml:space="preserve">Подготовка временной папки и хранилища</system:String>
+    <system:String x:Key="UiFailedSeeJobResult" xml:space="preserve">Ошибка — подробности в результате задания</system:String>
+    <system:String x:Key="UiCompact" xml:space="preserve">Кратко</system:String>
+    <system:String x:Key="UiIssues" xml:space="preserve">Проблемы</system:String>
+    <system:String x:Key="UiBackups" xml:space="preserve">· копий:</system:String>
+    <system:String x:Key="UiDelivered" xml:space="preserve">Доставлено</system:String>
+    <system:String x:Key="UiExpand" xml:space="preserve">Развернуть</system:String>
+    <system:String x:Key="UiUnconfirmed" xml:space="preserve">Не подтверждено</system:String>
+    <system:String x:Key="UiSelectAJob" xml:space="preserve">Выберите задание.</system:String>
+    <system:String x:Key="UiWithWarnings" xml:space="preserve">С предупреждениями</system:String>
+    <system:String x:Key="UiCurrentSettings" xml:space="preserve">Текущие настройки</system:String>
+    <system:String x:Key="UiCheckTheRunLog" xml:space="preserve">Проверьте журнал запуска.</system:String>
+    <system:String x:Key="UiSameAsPrimaryStorage" xml:space="preserve">· как в основном хранилище</system:String>
+    <system:String x:Key="UiBackupCreatedWhileTheDatabaseWasOpen" xml:space="preserve">Копия создана при открытой базе</system:String>
+    <system:String x:Key="UiAnotherSystemCreatesTheseBackups" xml:space="preserve">Внешние копии создаёт другая система.</system:String>
+    <system:String x:Key="UiConfirmedOf" xml:space="preserve">{0:dd.MM HH:mm} · {1} · Подтверждено {2} из {3}</system:String>
+    <system:String x:Key="UiOverview" xml:space="preserve">Обзор</system:String>
+    <system:String x:Key="UiAllDates" xml:space="preserve">Все даты</system:String>
+    <system:String x:Key="UiAllJobs2" xml:space="preserve">Все задания</system:String>
+    <system:String x:Key="UiArchivedAndOther" xml:space="preserve">Архив и прочие</system:String>
+    <system:String x:Key="UiCleanupErrors" xml:space="preserve">Ошибки очистки:</system:String>
+    <system:String x:Key="UiConfirmBackupCleanup" xml:space="preserve">Подтвердить очистку копий</system:String>
+    <system:String x:Key="UiVerificationResultsUnavailable" xml:space="preserve">· Результаты проверок недоступны</system:String>
+    <system:String x:Key="UiArchivesDeleted" xml:space="preserve">Удалено архивов: {0}.</system:String>
+    <system:String x:Key="UiShowingOfBackups" xml:space="preserve">Показано копий: {0} из {1}</system:String>
+    <system:String x:Key="UiCleanupStoppedCheckRemainingBackups" xml:space="preserve">Очистка остановлена. Проверьте оставшиеся копии.</system:String>
+    <system:String x:Key="UiNoBackupsYetCreateOneUnderJobs" xml:space="preserve">Копий пока нет. Создайте первую копию в разделе «Задания».</system:String>
+    <system:String x:Key="UiNoMatchingBackupsTotal" xml:space="preserve">Копий по выбранным условиям нет · Всего: {0}</system:String>
+    <system:String x:Key="UiNoProtectedPointCanBeRemovedUnder" xml:space="preserve">Нет защищённой точки, которую можно удалить по текущему лимиту. Основы используемых цепочек сохраняются.</system:String>
+    <system:String x:Key="UiTheLatestBackupOfThisSourceIn" xml:space="preserve">В этом хранилище последняя копия источника содержит 0 файлов.{0}{1}</system:String>
+    <system:String x:Key="UiApplyTheNormalRetentionLimitHereThe" xml:space="preserve">Применить обычный лимит хранения в этом назначении? Защищённая точка и другие архивы сверх лимита могут быть удалены безвозвратно.</system:String>
+    <system:String x:Key="UiProtectedPointFrom" xml:space="preserve">Защищённая точка от {0:dd.MM.yyyy HH:mm}{1}{2}{3}{4}</system:String>
+    <system:String x:Key="UiJob2" xml:space="preserve">Задание:</system:String>
+    <system:String x:Key="UiBackup3" xml:space="preserve">Копия:</system:String>
+    <system:String x:Key="UiCreated2" xml:space="preserve">Создана:</system:String>
+    <system:String x:Key="UiUnknown2" xml:space="preserve">не определён</system:String>
+    <system:String x:Key="UiVerificationFailed" xml:space="preserve">Ошибка проверки.</system:String>
+    <system:String x:Key="UiBackupVerificationCanceled" xml:space="preserve">Проверка копий отменена:</system:String>
+    <system:String x:Key="UiCanceledOrUnchecked" xml:space="preserve">Отменено или не проверено.</system:String>
+    <system:String x:Key="UiSizeAndSha256Match" xml:space="preserve">Размер и SHA-256 совпадают.</system:String>
+    <system:String x:Key="UiCheckingLatestBackups" xml:space="preserve">Проверяются последние копии:</system:String>
+    <system:String x:Key="UiNoRegisteredBackup" xml:space="preserve">Нет зарегистрированной копии.</system:String>
+    <system:String x:Key="UiBackupsNotVerified" xml:space="preserve">Проверка копий не выполнена:</system:String>
+    <system:String x:Key="UiIncompleteBackups" xml:space="preserve">· Неполных копий: {0}</system:String>
+    <system:String x:Key="UiNoVerificationResults" xml:space="preserve">Результаты проверки копий не получены:</system:String>
+    <system:String x:Key="UiLocationsWithAnEarlierVersion" xml:space="preserve">· Хранилищ с предыдущей версией: {0}</system:String>
+    <system:String x:Key="UiCheckedInTheDesktopAppBy" xml:space="preserve">Проверка из окна программы. Пользователь:</system:String>
+    <system:String x:Key="UiAllLatestBackupsVerified" xml:space="preserve">Все последние копии проверены: {0} — {1}</system:String>
+    <system:String x:Key="UiLatestBackupsVerifiedOf" xml:space="preserve">Проверено последних копий: {0} из {1} — {2}</system:String>
+    <system:String x:Key="UiEarlierVersionVerifiedAnotherLocationHasA" xml:space="preserve">Проверена предыдущая версия. В другом назначении зарегистрирован более новый снимок.</system:String>
+    <system:String x:Key="UiAllArchivesInTheChainVerifiedSize" xml:space="preserve">Проверены все архивы файловой цепочки: {0}. Размер и SHA-256 совпадают.</system:String>
+    <system:String x:Key="UiCheckCanceledSomeBackupsMayHaveBeen" xml:space="preserve">Проверка отменена. Часть копий могла быть прочитана; целостность остальных не подтверждена.</system:String>
+    <system:String x:Key="UiVerifyingSizeAndSha256OfThe" xml:space="preserve">Для каждого хранилища проверяется размер и SHA-256 последней зарегистрированной копии. База не копируется.</system:String>
+    <system:String x:Key="UiOnlyTheLatestRegisteredBackupsInCurrent" xml:space="preserve">Проверены только последние зарегистрированные копии в текущих хранилищах. Проверка не изменяет файлы, каталог, историю запусков или правила хранения. Совпадение SHA-256 не заменяет пробное восстановление базы.</system:String>
+    <system:String x:Key="UiLocationsVerifiedMissingErrorsCanceled" xml:space="preserve">Хранилищ в задании: {0}. Проверено: {1}. Нет копии: {2}. Ошибок: {3}. Отменено: {4}.</system:String>
+    <system:String x:Key="UiBackupSaved" xml:space="preserve">Копия сохранена:</system:String>
+    <system:String x:Key="UiAllFiles" xml:space="preserve">Все файлы (*.*)|*.*</system:String>
+    <system:String x:Key="UiBackupNotSaved" xml:space="preserve">Копия не сохранена:</system:String>
+    <system:String x:Key="UiSaveBackupToThisComputer" xml:space="preserve">Сохранить резервную копию на компьютер</system:String>
+    <system:String x:Key="UiSaveCanceledNoFinalFileCreated" xml:space="preserve">Сохранение отменено. Готовый файл не создан.</system:String>
+    <system:String x:Key="UiBackupSavedSizeAndSha256Match" xml:space="preserve">Копия сохранена, размер и SHA-256 совпадают:</system:String>
+    <system:String x:Key="UiSavingAndVerifyingSizeAndSha256" xml:space="preserve">Сохраняется копия с проверкой размера и SHA-256:</system:String>
+    <system:String x:Key="UiTestDatabaseRecoverySeparately" xml:space="preserve">. Проверка не заменяет пробное восстановление базы.</system:String>
+    <system:String x:Key="UiJobSettingsUnavailableCannotSaveBackup" xml:space="preserve">Настройки задания недоступны. Сохранить копию нельзя.</system:String>
+    <system:String x:Key="UiClickRestoreFilesToCheckContents" xml:space="preserve">. Проверьте содержимое кнопкой «Восстановить файлы…».</system:String>
+    <system:String x:Key="UiArchiveRemainsEncryptedPasswordRequiredForExtraction" xml:space="preserve">. Архив остаётся зашифрованным; для распаковки нужен пароль.</system:String>
+    <system:String x:Key="UiSaveIncrementalArchiveRecoveryRequiresTheFull" xml:space="preserve">Сохранить инкрементный архив — для восстановления нужна вся цепочка</system:String>
+    <system:String x:Key="UiIncrementalArchiveRecoveryRequiresTheFullChain" xml:space="preserve">. Это архив изменений. Для восстановления нужна вся цепочка с полной основой (архивов: {0}).</system:String>
+    <system:String x:Key="UiFileSaved" xml:space="preserve">Файл сохранён</system:String>
+    <system:String x:Key="UiVerifyingSha256" xml:space="preserve">Проверка SHA-256</system:String>
+    <system:String x:Key="UiCopyingFile" xml:space="preserve">Копирование файла</system:String>
+    <system:String x:Key="UiConnectingToStorage2" xml:space="preserve">Подключение к хранилищу…</system:String>
+    <system:String x:Key="UiSavingFinalFile" xml:space="preserve">Сохранение готового файла</system:String>
+    <system:String x:Key="UiCancelingWaitingForTransferToStopAnd" xml:space="preserve">Отмена: ожидается остановка передачи и удаление временного файла ·</system:String>
+    <system:String x:Key="UiOf" xml:space="preserve">· {0} из {1}</system:String>
+    <system:String x:Key="UiChainUnavailable" xml:space="preserve">Цепочка недоступна.</system:String>
+    <system:String x:Key="UiOpenPreviousLocation" xml:space="preserve">Открыть прежнее хранилище</system:String>
+    <system:String x:Key="UiCouldNotPrepareRecovery" xml:space="preserve">Не удалось подготовить восстановление.</system:String>
+    <system:String x:Key="UiThisBackupIsInAPreviousLocation" xml:space="preserve">Эта копия находится в прежнем хранилище:</system:String>
+    <system:String x:Key="UiCannotRestoreMissingArchive" xml:space="preserve">Восстановление невозможно. Не найден архив:</system:String>
+    <system:String x:Key="UiRecoveryCanCombineArchivesFromSeveralLocations" xml:space="preserve">Цепочку можно собрать из нескольких хранилищ.</system:String>
+    <system:String x:Key="UiCannotRestoreSomeChainArchivesAreMissing" xml:space="preserve">Восстановление невозможно. Не найдены все архивы цепочки.</system:String>
+    <system:String x:Key="UiSpBackupWillReadArchivesAsThe" xml:space="preserve">SP Backup прочитает архивы с доступом текущего пользователя Windows. Настройки задания сохранятся.</system:String>
+    <system:String x:Key="UiAllArchivesFoundInCatalogClickVerify" xml:space="preserve">В каталоге найдены все архивы ({0}). Для проверки файлов нажмите «Проверить целостность».</system:String>
+    <system:String x:Key="UiCouldNotOpenLogs" xml:space="preserve">Не удалось открыть логи:</system:String>
+    <system:String x:Key="UiDiagnosticsZipZipZip" xml:space="preserve">Диагностика ZIP (*.zip)|*.zip</system:String>
+    <system:String x:Key="UiSaveDiagnosticsForAnalysis" xml:space="preserve">Сохранить диагностику для анализа</system:String>
+    <system:String x:Key="UiCouldNotSaveDiagnostics" xml:space="preserve">Не удалось сохранить диагностику:</system:String>
+    <system:String x:Key="UiNoLogsLoggingStatusIncludedInZip" xml:space="preserve">Логов нет: сведения о состоянии записи включены в ZIP.</system:String>
+    <system:String x:Key="UiSkippedUnavailableOrIncompleteRecords" xml:space="preserve">Пропущено недоступных или неполных записей: {0}.</system:String>
+    <system:String x:Key="UiCollectingLogsAndApplicationDetailsBackupsAnd" xml:space="preserve">Собираются логи и сведения о программе. Копии и настройки не изменяются.</system:String>
+    <system:String x:Key="UiDiagnosticsReadySendTheZipWithThe" xml:space="preserve">Архив диагностики готов. Отправьте ZIP вместе с примерным временем проблемы.</system:String>
+    <system:String x:Key="UiLogFolderNotCreatedYetSaveDiagnostics" xml:space="preserve">Папка логов ещё не создана. Сохраните диагностику для проверки состояния записи.</system:String>
+    <system:String x:Key="UiDiagnosticsSavedEventsLogFilesRunsSend" xml:space="preserve">Диагностика сохранена: {0}&#10;Событий: {1}; файлов логов: {2}; запусков: {3}. Отправьте этот ZIP для анализа.</system:String>
+    <system:String x:Key="UiCopy" xml:space="preserve">— копия</system:String>
+    <system:String x:Key="UiReview" xml:space="preserve">Проверка</system:String>
+    <system:String x:Key="UiDelivered2" xml:space="preserve">доставлено</system:String>
+    <system:String x:Key="UiScheduled3" xml:space="preserve">По расписанию:</system:String>
+    <system:String x:Key="UiSourceCheck" xml:space="preserve">Проверка источника</system:String>
+    <system:String x:Key="UiLastDelivery" xml:space="preserve">Последняя доставка</system:String>
+    <system:String x:Key="UiLastRun2" xml:space="preserve">Последний запуск ·</system:String>
+    <system:String x:Key="UiChangesNotSaved" xml:space="preserve">Изменения не сохранены.</system:String>
+    <system:String x:Key="UiIncrementalFull" xml:space="preserve">Инкрементная · Полная:</system:String>
+    <system:String x:Key="UiVerifyLatestBackups" xml:space="preserve">Проверка последних копий</system:String>
+    <system:String x:Key="UiDeliveryUnconfirmed2" xml:space="preserve">доставка не подтверждена</system:String>
+    <system:String x:Key="UiSettingsCopiedFrom" xml:space="preserve">Настройки перенесены из «</system:String>
+    <system:String x:Key="UiFullBackupEveryRun" xml:space="preserve">Полная при каждом запуске</system:String>
+    <system:String x:Key="UiEnterThePostgresqlHost" xml:space="preserve">Укажите сервер PostgreSQL.</system:String>
+    <system:String x:Key="UiCouldNotOpenBackup" xml:space="preserve">Не удалось открыть копию:</system:String>
+    <system:String x:Key="UiCheckTheJobSchedule" xml:space="preserve">Проверьте расписание задания.</system:String>
+    <system:String x:Key="UiLocalAccessRequired" xml:space="preserve">Требуется локальный доступ.</system:String>
+    <system:String x:Key="UiEnterTheFull1CDatabasePath" xml:space="preserve">Укажите полный путь к базе 1С.</system:String>
+    <system:String x:Key="UiCouldNotOpenResult" xml:space="preserve">Не удалось открыть результат:</system:String>
+    <system:String x:Key="UiEnterThePostgresqlUser" xml:space="preserve">Укажите пользователя PostgreSQL.</system:String>
+    <system:String x:Key="UiAutomaticPollingDisabled" xml:space="preserve">Автоматический опрос выключен.</system:String>
+    <system:String x:Key="UiSelectASourceFileOrFolder" xml:space="preserve">Выберите исходный файл или папку.</system:String>
+    <system:String x:Key="UiEnterTheWebdavFolderHttpsUrl" xml:space="preserve">Укажите HTTPS-адрес папки WebDAV.</system:String>
+    <system:String x:Key="UiEnterTheSqlServerHostOrInstance" xml:space="preserve">Укажите сервер или экземпляр MS SQL.</system:String>
+    <system:String x:Key="UiEnterADelayOf11440Minutes" xml:space="preserve">Укажите опоздание от 1 до 1440 минут.</system:String>
+    <system:String x:Key="UiEnter1365ArchivesPerChain" xml:space="preserve">Укажите от 1 до 365 архивов в цепочке.</system:String>
+    <system:String x:Key="UiEnableAutomaticBackups" xml:space="preserve">· включите автоматическое копирование</system:String>
+    <system:String x:Key="UiOrOnTheNextRunIfMissed" xml:space="preserve">; при пропуске — при ближайшем запуске</system:String>
+    <system:String x:Key="UiKeepAtLeastOneBackup" xml:space="preserve">Укажите число хранимых копий: минимум 1.</system:String>
+    <system:String x:Key="UiStepOf" xml:space="preserve">Шаг {0} из {1}   ·</system:String>
+    <system:String x:Key="UiEnterANameSuchAsAccounting" xml:space="preserve">Введите название, например «Бухгалтерия».</system:String>
+    <system:String x:Key="UiWebdavTimeoutMustBe11440Minutes" xml:space="preserve">Время ожидания WebDAV: от 1 до 1440 минут.</system:String>
+    <system:String x:Key="UiEnableZipCompressionToUseAPassword" xml:space="preserve">Для защиты паролем включите архивацию в ZIP.</system:String>
+    <system:String x:Key="UiEnterAWholeNumberOfMinutesFor" xml:space="preserve">Время ожидания должно быть целым числом минут.</system:String>
+    <system:String x:Key="UiSelectA1CDatabaseFolderOrEnter" xml:space="preserve">Выберите папку базы 1С или введите имя базы SQL.</system:String>
+    <system:String x:Key="UiSelectAFileOrFolderOrEnter" xml:space="preserve">Выберите файл или папку либо укажите полный путь.</system:String>
+    <system:String x:Key="UiPostgresqlPortMustBe165535" xml:space="preserve">Порт PostgreSQL должен быть числом от 1 до 65535.</system:String>
+    <system:String x:Key="UiEnter1365ArchivesPerIncrementalChain" xml:space="preserve">Укажите от 1 до 365 архивов в инкрементной цепочке.</system:String>
+    <system:String x:Key="UiNextRunUnknownCheckSchedule" xml:space="preserve">Ближайший запуск не определён. Проверьте расписание.</system:String>
+    <system:String x:Key="UiScheduleDisabledManualRunsAvailable" xml:space="preserve">Расписание задания выключено · ручной запуск доступен</system:String>
+    <system:String x:Key="UiReEnterCredentialsForThis1CDatabase" xml:space="preserve">Задайте пользователя и пароль для этой базы 1С заново.</system:String>
+    <system:String x:Key="UiAtSystemStartupOneAttemptAfterThe" xml:space="preserve">При загрузке системы: одна попытка после запуска агента</system:String>
+    <system:String x:Key="UiClickUsernameAndPasswordToSaveThe" xml:space="preserve">Нажмите «Логин и пароль…» и сохраните подключение WebDAV.</system:String>
+    <system:String x:Key="UiBackupCreatedWithWarningsOpenDetails" xml:space="preserve">Копия создана, есть предупреждения. Откройте «Подробнее».</system:String>
+    <system:String x:Key="UiClickSetZipPasswordAndEnterThe" xml:space="preserve">Нажмите «Задать пароль ZIP…», затем введите пароль дважды.</system:String>
+    <system:String x:Key="UiIncrementalUpToArchivesPerChain" xml:space="preserve">Инкрементная · до {0} архивов в цепочке</system:String>
+    <system:String x:Key="UiClickSetSqlServerCredentialsAndSave" xml:space="preserve">Нажмите «Задать логин и пароль MS SQL…» и сохраните данные входа.</system:String>
+    <system:String x:Key="UiAutomaticPollingEnabledKeepTheAgentOr" xml:space="preserve">Автоматический опрос включён; должен работать агент или служба.</system:String>
+    <system:String x:Key="UiSelectPgDumpExeOrEnterIts" xml:space="preserve">Выберите установленный pg_dump.exe или укажите полный путь к нему.</system:String>
+    <system:String x:Key="UiCheckWhetherTheAgentIsRunning" xml:space="preserve">· работа исполнителя пока не подтверждена; проверьте его состояние</system:String>
+    <system:String x:Key="UiSelectPgRestoreExeOrEnterIts" xml:space="preserve">Выберите установленный pg_restore.exe или укажите полный путь к нему.</system:String>
+    <system:String x:Key="UiLastRunCanceledCheckDetailsBeforeRetrying" xml:space="preserve">Последний запуск отменён. Откройте «Подробнее» перед повторным запуском.</system:String>
+    <system:String x:Key="UiLastRunInterruptedCheckDetailsBeforeRetrying" xml:space="preserve">Последний запуск прерван. Откройте «Подробнее» перед повторным запуском.</system:String>
+    <system:String x:Key="UiBackupCreatedClickOpenBackupToVerify" xml:space="preserve">Копия создана. Откройте «Открыть копию», чтобы проверить её или найти файл.</system:String>
+    <system:String x:Key="UiHistoryUnavailableOpenRunHistoryAndClick" xml:space="preserve">История запусков недоступна. Откройте «История запусков» и нажмите «Обновить».</system:String>
+    <system:String x:Key="UiBackupFailedOpenDetailsForTheReason" xml:space="preserve">Копирование завершилось с ошибкой. Откройте «Подробнее», чтобы узнать причину.</system:String>
+    <system:String x:Key="UiClickSetPostgresqlPasswordAndSaveThis" xml:space="preserve">Нажмите «Задать пароль PostgreSQL…» и сохраните пароль выбранного пользователя.</system:String>
+    <system:String x:Key="UiManualOnlyCreateBackupIsAvailableRegardless" xml:space="preserve">Запуск только вручную · кнопка «Создать копию» доступна независимо от расписания</system:String>
+    <system:String x:Key="UiNoBackupYetClickCreateBackupTo" xml:space="preserve">Первая копия ещё не создана. Нажмите «Создать копию», чтобы проверить настройки.</system:String>
+    <system:String x:Key="UiCheckingTemporaryFolderAndStorageWaitOr" xml:space="preserve">Проверяются временная папка и хранилища. Дождитесь результата или отмените проверку.</system:String>
+    <system:String x:Key="UiLatestBackupSelectedClickVerifyIntegrityTo" xml:space="preserve">Выбрана последняя копия задания. Для проверки файла нажмите «Проверить целостность».</system:String>
+    <system:String x:Key="UiEnterUniqueTimesIn24HourFormat" xml:space="preserve">Введите время в формате 23:00. Несколько запусков: 09:00, 13:00, 23:00, без повторов.</system:String>
+    <system:String x:Key="UiBackupDeliveredToAllLocationsOpenDetails" xml:space="preserve">Копия доставлена во все {0} хранилища. Откройте «Подробнее».</system:String>
+    <system:String x:Key="UiClickFindPostgresqlOnThisPcOr" xml:space="preserve">Нажмите «Найти PostgreSQL на этом компьютере» или выберите pg_dump и pg_restore вручную.</system:String>
+    <system:String x:Key="UiSelect1Cv8ExeForDtExportDatabase" xml:space="preserve">Для выгрузки .dt выберите программу 1С (1cv8.exe). Для ZIP файла базы платформа не нужна.</system:String>
+    <system:String x:Key="UiScheduleEnabledTurnOnAutomaticBackupsTo" xml:space="preserve">Расписание выбранного задания включено. Для выполнения включите автоматическое копирование.</system:String>
+    <system:String x:Key="UiEnterAFullPathSuchAsD2" xml:space="preserve">Укажите полный путь к базе, например D:\Bases\Accounting, или выберите папку кнопкой справа.</system:String>
+    <system:String x:Key="UiBackupInProgressWaitForTheResult" xml:space="preserve">Создаётся копия. Дождитесь результата; отмена доступна в программе, которая запустила копирование.</system:String>
+    <system:String x:Key="UiScheduleEnabledChangesTakeEffectWhenThe" xml:space="preserve">Расписание выбранного задания включено. Планировщик учтёт изменение при следующем обновлении заданий.</system:String>
+    <system:String x:Key="UiCheckingLatestBackupsInAllLocationsWithout" xml:space="preserve">Проверяются последние копии во всех хранилищах. База не копируется; дождитесь результата или отмените проверку.</system:String>
+    <system:String x:Key="UiCheckingTheSourceFromTheAppWithout" xml:space="preserve">Проверяется источник из окна программы. Резервная копия не создаётся; дождитесь результата или отмените проверку.</system:String>
+    <system:String x:Key="UiScheduleDisabledManualBackupsRemainAvailableAlready" xml:space="preserve">Расписание выбранного задания выключено. Ручное копирование доступно; копии, уже принятые к выполнению, не отменяются.</system:String>
+    <system:String x:Key="UiNoConfirmedPointForThisSourceAnd" xml:space="preserve">Для текущего источника и хранилищ нет подтверждённой точки. Проверьте прежние копии в списке. Создайте копию в разделе «Задания».</system:String>
+    <system:String x:Key="UiSelectADifferentSourceToFillIn" xml:space="preserve">». Выберите другой источник: название подставится автоматически. Его можно изменить вручную. Автоматические запуски новой копии задания отключены.</system:String>
+    <system:String x:Key="UiLastDeliveryOfLocations" xml:space="preserve">Последняя доставка {0:dd.MM HH:mm} · в {1} из {2} хранилищ</system:String>
+    <system:String x:Key="UiBackupDeliveredToOfLocationsOpenDetails" xml:space="preserve">Копия доставлена в {0} из {1} хранилищ. Откройте «Подробнее» для ошибок доставки.</system:String>
+    <system:String x:Key="UiAssemblingFiles" xml:space="preserve">Сборка файлов</system:String>
+    <system:String x:Key="UiRetrievingArchive" xml:space="preserve">Получение архива</system:String>
+    <system:String x:Key="UiFilesRestored" xml:space="preserve">Файлы восстановлены</system:String>
+    <system:String x:Key="UiCheckingArchiveSha256" xml:space="preserve">Проверка SHA-256 архива</system:String>
+    <system:String x:Key="UiFinalFileVerification" xml:space="preserve">Итоговая проверка файлов</system:String>
+    <system:String x:Key="UiSavingCompletedFolder" xml:space="preserve">Сохранение готовой папки</system:String>
+    <system:String x:Key="UiCouldNotRestoreFiles" xml:space="preserve">Не удалось восстановить файлы:</system:String>
+    <system:String x:Key="UiWarningSourceBackupIncomplete" xml:space="preserve">Предупреждение: исходная копия неполная.</system:String>
+    <system:String x:Key="UiFilesOf" xml:space="preserve">файлов: {0} из {1}</system:String>
+    <system:String x:Key="UiArchiveOf" xml:space="preserve">· архив {0} из {1}</system:String>
+    <system:String x:Key="UiRecoveryCanceledSourceDataAndBackupsRetained" xml:space="preserve">Восстановление отменено. Исходные данные и копии сохранены.</system:String>
+    <system:String x:Key="UiOf2" xml:space="preserve">{0} из {1}</system:String>
+    <system:String x:Key="UiJobSettingsUnavailableRefreshBackups" xml:space="preserve">Настройки задания недоступны. Обновите список резервных копий.</system:String>
+    <system:String x:Key="UiEarlierVersionsWereRestoredWhereAvailableIn" xml:space="preserve">. Если в цепочке были прежние версии этих файлов, восстановлены они.</system:String>
+    <system:String x:Key="UiFullFileBackupThisArchiveAloneIs" xml:space="preserve">Файловая копия: полная. Для восстановления достаточно этого архива.</system:String>
+    <system:String x:Key="UiCancelingRecoveryAndRemovingTemporaryFiles" xml:space="preserve">Отмена восстановления: ожидается остановка и очистка временных файлов ·</system:String>
+    <system:String x:Key="UiWarningIncompleteBackupCurrentVersionsUnavailable" xml:space="preserve">Предупреждение: исходная копия неполная. Не удалось скопировать свежие версии:</system:String>
+    <system:String x:Key="UiRestoredToANewFolderFilesArchives" xml:space="preserve">Файлы восстановлены в новую папку. Файлов: {0}; архивов: {1}.</system:String>
+    <system:String x:Key="UiVerifyingTheChainAndRestoringToA" xml:space="preserve">Проверяется цепочка и восстанавливаются файлы в новую папку. Исходные данные не изменяются.</system:String>
+    <system:String x:Key="UiFilesRestoredArchivesInChainFolder" xml:space="preserve">Восстановлено файлов: {0}; архивов в цепочке: {1}. Папка: {2}</system:String>
+    <system:String x:Key="UiIncrementalFileBackupRecoveryRequiresTheFull" xml:space="preserve">Файловая копия: инкрементная. Для восстановления нужны полная основа и все изменения в этом хранилище. Архивов в цепочке: {0}.</system:String>
+    <system:String x:Key="UiIncompleteBackupSomeCurrentFilesWereSkipped2" xml:space="preserve">Копия неполная: свежие версии некоторых файлов не скопированы. Список пропусков находится в индексе архива. Для них доступны прежние версии из цепочки, если они были скопированы ранее.</system:String>
+    <system:String x:Key="UiGotIt" xml:space="preserve">Понятно</system:String>
+    <system:String x:Key="UiFirstRun2" xml:space="preserve">Первый запуск —</system:String>
+    <system:String x:Key="UiBackupsAreVerifiedAfterDelivery" xml:space="preserve">». Копии проверяются после отправки.</system:String>
+    <system:String x:Key="UiOpenedCurrentJob" xml:space="preserve">Открыто текущее задание «{0}».</system:String>
+    <system:String x:Key="UiOpenTheCurrentJobForThisRun" xml:space="preserve">Открыть текущее задание выбранного запуска.</system:String>
+    <system:String x:Key="UiJobUnavailableHistoryRetained" xml:space="preserve">Задание сейчас недоступно; история сохранена.</system:String>
+    <system:String x:Key="UiSaveOrCancelJobChangesFirst" xml:space="preserve">Сначала сохраните или отмените настройку задания.</system:String>
+    <system:String x:Key="UiThisBackupIsNoLongerInThe" xml:space="preserve">Копия этого запуска больше не найдена в каталоге.</system:String>
+    <system:String x:Key="UiJobUnavailableRunHistoryRetained" xml:space="preserve">Задание сейчас недоступно. История запуска сохранена.</system:String>
+    <system:String x:Key="UiNoResultYetClickRefreshOrWait" xml:space="preserve">Запуск ещё не имеет результата. Нажмите «Обновить» или дождитесь завершения.</system:String>
+    <system:String x:Key="UiRunCompletionWasNotRecordedCheckStorage" xml:space="preserve">Завершение запуска не записано. Проверьте хранилища и рабочую папку перед повтором.</system:String>
+    <system:String x:Key="UiSavedToOf" xml:space="preserve">Сохранено в {0} из {1}</system:String>
+    <system:String x:Key="UiRunFailedReviewTheReasonBelowAnd" xml:space="preserve">Запуск завершился с ошибкой. Прочитайте причину ниже и проверьте настройки задания перед повтором.</system:String>
+    <system:String x:Key="UiBackupSavedToSomeLocationsCheckDelivery" xml:space="preserve">Копия сохранена в части хранилищ. Проверьте ошибки доставки ниже. Повторный запуск создаст новую копию для всех хранилищ.</system:String>
+    <system:String x:Key="UiRunSuccessfulVerifyTheFileUnderBackups" xml:space="preserve">Запуск завершён успешно. Проверка файла доступна в разделе «Резервные копии»; возможность восстановления проверяйте отдельно.</system:String>
+    <system:String x:Key="UiRunCanceledDeliveredBackupsRetainedTheWorking" xml:space="preserve">Запуск отменён. Уже доставленные копии сохранены; рабочая папка может содержать незавершённые файлы. Проверьте результат перед повтором.</system:String>
+    <system:String x:Key="UiBackupCreatedWithWarningsCheckBelowFor" xml:space="preserve">Копия создана с предупреждениями. Прочитайте их ниже: могли быть пропущены файлы или не выполнена очистка старых копий. Устраните причину и повторите копирование при необходимости.</system:String>
+    <system:String x:Key="UiCheckStorageAccessRetryDeliverySendsThe" xml:space="preserve">Проверьте доступ к хранилищам. «Повторить доставку» отправит готовую копию только туда, где доставка не подтверждена. Повторный запуск задания создаст новую копию для всех хранилищ.</system:String>
+    <system:String x:Key="UiImport" xml:space="preserve">— импорт</system:String>
+    <system:String x:Key="UiSettingsSaved" xml:space="preserve">Настройки сохранены:</system:String>
+    <system:String x:Key="UiSaveJobSettings" xml:space="preserve">Сохранить настройки задания</system:String>
+    <system:String x:Key="UiLoadJobSettings" xml:space="preserve">Загрузить настройки задания</system:String>
+    <system:String x:Key="UiReadingJobSettings" xml:space="preserve">Читаются настройки задания…</system:String>
+    <system:String x:Key="UiSavingJobSettings" xml:space="preserve">Сохраняются настройки задания…</system:String>
+    <system:String x:Key="UiJobSettingsJsonJson" xml:space="preserve">Настройки задания (*.json)|*.json</system:String>
+    <system:String x:Key="UiCouldNotSaveJobSettings" xml:space="preserve">Не удалось сохранить настройки задания:</system:String>
+    <system:String x:Key="UiCouldNotLoadJobSettings" xml:space="preserve">Не удалось загрузить настройки задания:</system:String>
+    <system:String x:Key="UiSelectAFolderOutsideTheApplicationProfile" xml:space="preserve">Выберите папку вне рабочего профиля приложения.</system:String>
+    <system:String x:Key="UiReviewTheImportedJobInTheWizard" xml:space="preserve">Проверьте импортированное задание в мастере. Изменения ещё не сохранены.</system:String>
+    <system:String x:Key="UiPasswordsAreExcludedReEnterThemOn" xml:space="preserve">. Значения паролей в файл не записываются; на другом компьютере задайте их заново.</system:String>
+    <system:String x:Key="UiArchivePasswordUnavailableSetItAgainUnder" xml:space="preserve">Пароль архива недоступен: задайте его заново на шаге «Хранилища» или явно выключите шифрование.</system:String>
+    <system:String x:Key="UiSettingsLoadedIntoANewUnsavedJob" xml:space="preserve">Настройки загружены в новое задание и ещё не сохранены. Проверьте пути и учётные данные. Автоматические запуски отключены.</system:String>
+    <system:String x:Key="UiModeNotApplied" xml:space="preserve">Режим не применён:</system:String>
+    <system:String x:Key="UiCouldNotReadConnection" xml:space="preserve">Не удалось прочитать подключение</system:String>
+    <system:String x:Key="UiSelectAJobSource" xml:space="preserve">Выберите, откуда получать задания.</system:String>
+    <system:String x:Key="UiApplyAgentSettingsFirst" xml:space="preserve">Сначала примените настройки агента.</system:String>
+    <system:String x:Key="UiConnectToTheServerUsingAnInvitation" xml:space="preserve">Сначала подключитесь к серверу по приглашению.</system:String>
+    <system:String x:Key="UiEnterAWholeNumberOfSecondsFor" xml:space="preserve">Укажите целое число секунд для интервала связи.</system:String>
+    <system:String x:Key="UiModeSavedCouldNotLoadJobs" xml:space="preserve">Режим сохранён, но задания не удалось загрузить:</system:String>
+    <system:String x:Key="UiModeSavedTheAgentUsesJobsFrom" xml:space="preserve">Режим сохранён. Агент использует задания с этого компьютера.</system:String>
+    <system:String x:Key="UiModeSavedEnableSchedulingInBackgroundSettings" xml:space="preserve">Режим сохранён. Включите расписание в «Фоновой работе» для выполнения серверных заданий.</system:String>
+    <system:String x:Key="UiStopAutomaticBackupsAndWaitForOperations" xml:space="preserve">Сначала остановите автоматическую работу и дождитесь окончания операций. Затем примените режим.</system:String>
+    <system:String x:Key="UiFtpUsername" xml:space="preserve">Логин FTP</system:String>
+    <system:String x:Key="UiNasUsername" xml:space="preserve">Логин NAS</system:String>
+    <system:String x:Key="UiWebdavUsername" xml:space="preserve">Логин WebDAV</system:String>
+    <system:String x:Key="UiBackupFolder2" xml:space="preserve">Папка копий:</system:String>
+    <system:String x:Key="UiAccessVerified" xml:space="preserve">Доступ проверен</system:String>
+    <system:String x:Key="UiDesktopApp" xml:space="preserve">Окно программы:</system:String>
+    <system:String x:Key="UiPostgresqlPassword" xml:space="preserve">Пароль PostgreSQL</system:String>
+    <system:String x:Key="UiUnencryptedFtp" xml:space="preserve">FTP без шифрования</system:String>
+    <system:String x:Key="UiConfirmPassword2" xml:space="preserve">Подтвердить пароль</system:String>
+    <system:String x:Key="UiConfirmAccess" xml:space="preserve">Подтвердить доступ</system:String>
+    <system:String x:Key="UiBackgroundAgent" xml:space="preserve">Фоновый исполнитель:</system:String>
+    <system:String x:Key="UiPostgresqlUser" xml:space="preserve">Пользователь PostgreSQL</system:String>
+    <system:String x:Key="UiAccessSetupCanceled" xml:space="preserve">Настройка доступа отменена.</system:String>
+    <system:String x:Key="UiZipPasswordForNewArchives" xml:space="preserve">Пароль ZIP для новых архивов</system:String>
+    <system:String x:Key="UiCheckFtpAddressInThePlan" xml:space="preserve">Проверьте адрес FTP в плане.</system:String>
+    <system:String x:Key="UiWindowsServiceAccount" xml:space="preserve">учётная запись службы Windows</system:String>
+    <system:String x:Key="UiWebdavStorage" xml:space="preserve">WebDAV — хранилище {0}</system:String>
+    <system:String x:Key="UiConfigureServerJobAccess" xml:space="preserve">Настроить доступ серверного задания</system:String>
+    <system:String x:Key="UiAccessCheckFailed" xml:space="preserve">Проверка доступа завершилась ошибкой</system:String>
+    <system:String x:Key="UiNetworkLoginStorage" xml:space="preserve">Сетевой вход — хранилище {0}</system:String>
+    <system:String x:Key="UiExplicitTlsForLoginAndFileTransfer" xml:space="preserve">Явный TLS для входа и передачи файлов.</system:String>
+    <system:String x:Key="UiEnterTheAppPasswordForThisFolder" xml:space="preserve">Введите пароль приложения для этой папки.</system:String>
+    <system:String x:Key="UiFtpSendsPasswordsAndDataWithoutEncryption" xml:space="preserve">FTP передаёт пароль и данные без шифрования.</system:String>
+    <system:String x:Key="UiJobSource2" xml:space="preserve">Задание: {0}&#10;Источник: {1}</system:String>
+    <system:String x:Key="UiInstallMatchingPgDumpAndPgRestore" xml:space="preserve">Установите комплект pg_dump и pg_restore на агенте.</system:String>
+    <system:String x:Key="UiStorage3" xml:space="preserve">Хранилище {0} · {1}</system:String>
+    <system:String x:Key="UiNoChecksYetForTheseSettingsIn" xml:space="preserve">Для текущих настроек в этом сеансе ещё нет результата проверки.</system:String>
+    <system:String x:Key="UiAccessSavedRefreshJobsToSeeResults" xml:space="preserve">Доступ сохранён. Обновите список заданий, чтобы увидеть результат.</system:String>
+    <system:String x:Key="UiClickCheckStorageToTestAccessAs" xml:space="preserve">Нажмите «Проверить хранилища», чтобы проверить доступ от имени {0}.</system:String>
+    <system:String x:Key="UiStartTheServiceAndClickCheckStorage" xml:space="preserve">Для проверки под учётной записью службы запустите её и нажмите «Проверить хранилища».</system:String>
+    <system:String x:Key="UiRunAsChangesApplyOnTheNext" xml:space="preserve">Исполнитель: {0}. Новые параметры будут использованы со следующего запуска.</system:String>
+    <system:String x:Key="UiCouldNotSaveCredentialsCheckServiceSettings" xml:space="preserve">Не удалось сохранить доступ. Проверьте настройки службы и повторите настройку выбранного задания.</system:String>
+    <system:String x:Key="UiServerJobSourceOrStorageChangedRefresh" xml:space="preserve">В серверном задании изменились источник или хранилища. Обновите задания и настройте доступ заново.</system:String>
+    <system:String x:Key="UiAccessSavedAtChangesApplyOnThe" xml:space="preserve">Доступ сохранён в {0:HH:mm:ss}. Новые параметры будут использованы со следующего запуска.</system:String>
+    <system:String x:Key="UiLeaveBlankIfTheCertificateIsAlready" xml:space="preserve">{0}. Оставьте путь пустым, если сертификат уже есть в профиле исполнителя. Службе нужен доступ на чтение файла.</system:String>
+    <system:String x:Key="UiCredentialsWillBeSavedLocallyAfterAll" xml:space="preserve">Доступ сохранится на этом компьютере после подтверждения всех окон. Запущенное копирование продолжится со своими настройками.</system:String>
+    <system:String x:Key="UiJobThePasswordAppliesToNewArchives" xml:space="preserve">Задание «{0}». Пароль применяется к новым архивам после подтверждения всех окон. Ранее созданные архивы открываются со своими паролями.</system:String>
+    <system:String x:Key="UiRunningInApp" xml:space="preserve">— выполняется в окне</system:String>
+    <system:String x:Key="UiManualRuns2" xml:space="preserve">Ручные запуски: {0}</system:String>
+    <system:String x:Key="UiAcceptedByAgentAwaitingResult" xml:space="preserve">— принято агентом, ожидается итог</system:String>
+    <system:String x:Key="UiJobUnavailableInCurrentList" xml:space="preserve">Задание недоступно в текущем списке</system:String>
+    <system:String x:Key="UiCheckingManualQueue" xml:space="preserve">Проверяется очередь ручных запусков…</system:String>
+    <system:String x:Key="UiQueuedInApp" xml:space="preserve">— принято окном, ожидает выполнения</system:String>
+    <system:String x:Key="UiShowingFirst20RequestsTotal" xml:space="preserve">Показаны первые 20 запросов. Всего:</system:String>
+    <system:String x:Key="UiSentToAgentAwaitingConfirmation" xml:space="preserve">— отправлено агенту, ожидается подтверждение</system:String>
+    <system:String x:Key="UiAcknowledgmentUnavailableCheckHistoryBeforeRetrying" xml:space="preserve">— подтверждение недоступно; проверьте историю перед повтором</system:String>
+    <system:String x:Key="UiRecoveringAgentAcknowledgmentsRetryUnavailableForNow" xml:space="preserve">Восстанавливаются подтверждения агента. Повторный запуск пока недоступен.</system:String>
+    <system:String x:Key="UiOnlyManualRequestsKnownToThisWindow" xml:space="preserve">Это ручные запросы, известные этому окну. Здесь не показана полная очередь расписания. Порядок строк не означает порядок выполнения. Перед повторным запуском проверьте историю.</system:String>
+    <system:String x:Key="UiCheckNow" xml:space="preserve">Проверить сейчас</system:String>
+    <system:String x:Key="UiManualRequestSentToAgent" xml:space="preserve">Ручной запуск передан агенту:</system:String>
+    <system:String x:Key="UiCouldNotStartJob" xml:space="preserve">Не удалось запустить задание:</system:String>
+    <system:String x:Key="UiManualRunQueued" xml:space="preserve">Ручной запуск добавлен в очередь:</system:String>
+    <system:String x:Key="UiWaitForAgentSettingsToLoad" xml:space="preserve">Дождитесь загрузки настроек агента.</system:String>
+    <system:String x:Key="UiWaitForTheBackgroundAgentToStart" xml:space="preserve">Дождитесь запуска фонового исполнителя.</system:String>
+    <system:String x:Key="UiSelectABackupJobInTheTable" xml:space="preserve">Выберите задание резервного копирования в таблице.</system:String>
+    <system:String x:Key="UiWaitForTheCheckOrCancelIt" xml:space="preserve">Дождитесь проверки или отмените её, затем создайте копию.</system:String>
+    <system:String x:Key="UiWaitForTheCurrentAgentOperationTo" xml:space="preserve">Дождитесь завершения текущей операции управления агентом.</system:String>
+    <system:String x:Key="UiTheJobWillWaitIfABackup" xml:space="preserve">. Если копирование уже идёт, задание дождётся своей очереди.</system:String>
+    <system:String x:Key="UiConfirmationBelongsToAnotherJobOrAgent" xml:space="preserve">Подтверждение относится к другому сеансу агента или заданию.</system:String>
+    <system:String x:Key="UiSendingManualRequestToAgentWaitFor" xml:space="preserve">Запрос ручного запуска передаётся агенту. Дождитесь подтверждения.</system:String>
+    <system:String x:Key="UiManualRunFinishedSeeHistoryForResults" xml:space="preserve">Попытка ручного копирования завершена. Результат доступен в истории.</system:String>
+    <system:String x:Key="UiCheckAgentSettingsUnderSettingsConnections" xml:space="preserve">Настройки агента требуют внимания. Откройте «Настройки → Подключения».</system:String>
+    <system:String x:Key="UiSaveOrCloseTheWizardThenSelect" xml:space="preserve">Сохраните или закройте мастер задания, затем выберите задание в списке.</system:String>
+    <system:String x:Key="UiAgentSessionEndedCheckHistoryBeforeRetrying" xml:space="preserve">Сеанс агента завершён. Проверьте историю перед повторным ручным запуском.</system:String>
+    <system:String x:Key="UiCheckingTheManualQueueWaitBeforeStarting" xml:space="preserve">Проверяется очередь ручных запусков. До завершения проверки запуск недоступен.</system:String>
+    <system:String x:Key="UiManualRunAlreadyAcceptedYouCanQueue" xml:space="preserve">Ручной запуск этого задания уже принят. Другие задания можно добавить в очередь.</system:String>
+    <system:String x:Key="UiClickEnableAutomaticallyToRunServerJobs" xml:space="preserve">Нажмите «Включить автоматически», чтобы запускать серверные задания через агента.</system:String>
+    <system:String x:Key="UiReadExternalBackupHistoryForThisDatabase" xml:space="preserve">Прочитать журнал внешних копий выбранной базы. Новая резервная копия не создаётся.</system:String>
+    <system:String x:Key="UiEnableAutomaticBackupsFirstServerJobsRun" xml:space="preserve">Сначала включите автоматическую работу агента. Серверные задания выполняются через него.</system:String>
+    <system:String x:Key="UiWaitForAgentReadinessUpdateAndRestart" xml:space="preserve">Дождитесь готовности агента. Если используется старая версия, обновите и перезапустите агент.</system:String>
+    <system:String x:Key="UiCouldNotReadAcknowledgmentCheckHistoryBefore" xml:space="preserve">Не удалось прочитать подтверждение ручного запуска. Проверьте историю перед повторным запуском.</system:String>
+    <system:String x:Key="UiTheBackgroundAgentAlreadyMonitorsThisSource" xml:space="preserve">Наблюдение уже выполняется фоновым агентом. Откройте «Подробнее» для просмотра; для ручной проверки остановите агент.</system:String>
+    <system:String x:Key="UiRunTheSavedJobManuallyIfBusy" xml:space="preserve">Выполнить сохранённое задание вручную. Если копирование уже идёт, задание дождётся своей очереди. Расписание продолжит работать.</system:String>
+    <system:String x:Key="UiPasswordSavedCheckStorageUnderTheActual" xml:space="preserve">Пароль сохранён. Проверьте хранилище под фактическим исполнителем.</system:String>
+    <system:String x:Key="UiCouldNotChangePolling" xml:space="preserve">Не удалось изменить опрос:</system:String>
+    <system:String x:Key="UiDeleteMonitoringJob" xml:space="preserve">Удалить задание наблюдения «</system:String>
+    <system:String x:Key="UiCouldNotDeleteJob" xml:space="preserve">Не удалось удалить задание:</system:String>
+    <system:String x:Key="UiSavedSettingsUnchanged" xml:space="preserve">. Сохранённые настройки не изменены.</system:String>
+    <system:String x:Key="UiHistoryAndExternalBackupsWillRemain" xml:space="preserve">»? История и внешние копии сохранятся.</system:String>
+    <system:String x:Key="UiCouldNotRefreshMonitoringJobs" xml:space="preserve">Не удалось обновить задания наблюдения:</system:String>
+    <system:String x:Key="UiPollingDisabledHistoryRetained" xml:space="preserve">Опрос задания выключен. История сохранена.</system:String>
+    <system:String x:Key="UiPollingEnabledAgentOrServiceMustBe" xml:space="preserve">Опрос задания включён. Для выполнения должен работать агент или служба.</system:String>
+    <system:String x:Key="UiMonitoringJobDeletedHistoryRetainedAPoll" xml:space="preserve">Задание наблюдения удалено. История сохранена; уже начатый опрос может завершиться.</system:String>
+    <system:String x:Key="UiCustomDatabase" xml:space="preserve">Своя база</system:String>
+    <system:String x:Key="UiLoadingDatabases" xml:space="preserve">Загрузка баз…</system:String>
+    <system:String x:Key="UiFindingPlatform" xml:space="preserve">Поиск платформы…</system:String>
+    <system:String x:Key="UiWillUse" xml:space="preserve">Будет использована:</system:String>
+    <system:String x:Key="UiSomeListsAreUnavailable" xml:space="preserve">Часть списков недоступна.</system:String>
+    <system:String x:Key="UiForServerDatabasesCreateASqlJob" xml:space="preserve">Серверные базы: создайте задание SQL.</system:String>
+    <system:String x:Key="UiNoDatabasesFoundEnterFolderManually" xml:space="preserve">Базы не найдены. Укажите папку вручную.</system:String>
+    <system:String x:Key="UiListUnavailableEnterFolderManually" xml:space="preserve">Список недоступен. Укажите папку вручную.</system:String>
+    <system:String x:Key="Ui1CDatabase" xml:space="preserve">База 1С:</system:String>
+    <system:String x:Key="UiChange1CCredentials" xml:space="preserve">Изменить доступ к базе 1С…</system:String>
+    <system:String x:Key="UiCredentialsChangedInDraft" xml:space="preserve">Доступ изменён в черновике.</system:String>
+    <system:String x:Key="Ui1CInfobaseAccess" xml:space="preserve">Доступ к информационной базе 1С</system:String>
+    <system:String x:Key="UiSet1CCredentials" xml:space="preserve">Задать пользователя и пароль 1С…</system:String>
+    <system:String x:Key="UiInfobaseUser" xml:space="preserve">Пользователь информационной базы</system:String>
+    <system:String x:Key="UiEnterTheFull1CDatabasePathFirst" xml:space="preserve">Сначала укажите полный путь к базе 1С.</system:String>
+    <system:String x:Key="UiPasswordSetADtExportWillConfirm" xml:space="preserve">Пароль задан. Вход подтверждается выгрузкой DT.</system:String>
+    <system:String x:Key="UiInfobaseUser2" xml:space="preserve">Пользователь информационной базы: {0}.</system:String>
+    <system:String x:Key="UiReEnterCredentialsForThisDatabase" xml:space="preserve">Задайте пользователя и пароль для этой базы заново.</system:String>
+    <system:String x:Key="UiNoCredentialsDatabasesWithoutUsersDoNot" xml:space="preserve">Доступ не задан. Для базы без пользователей реквизиты не требуются.</system:String>
+    <system:String x:Key="UiSpecifyA1CUserWithExportRights" xml:space="preserve">Укажите пользователя 1С с правом выгрузки. Доступ применяется после сохранения задания. Вход подтверждается выгрузкой DT.</system:String>
+    <system:String x:Key="UiPasswordNotSet" xml:space="preserve">Пароль не задан.</system:String>
+    <system:String x:Key="UiPasswordChangedInDraft" xml:space="preserve">Пароль изменён в черновике.</system:String>
+    <system:String x:Key="UiEnterAPostgresqlPortFrom1To" xml:space="preserve">Укажите порт PostgreSQL от 1 до 65535.</system:String>
+    <system:String x:Key="UiPasswordSavedTestTheConnectionSeparately" xml:space="preserve">Пароль сохранён. Подключение проверяется отдельно.</system:String>
+    <system:String x:Key="UiPostgresqlServerDatabase" xml:space="preserve">Сервер PostgreSQL: {0} · база: {1}</system:String>
+    <system:String x:Key="UiConnectionChangedSetAPasswordForThis" xml:space="preserve">Подключение изменено. Задайте пароль для этого сервера и пользователя.</system:String>
+    <system:String x:Key="UiSaveTheJobToApplyThePassword" xml:space="preserve">Пароль применяется после сохранения задания. Затем нажмите «Проверить источник» от имени нужного исполнителя.</system:String>
+    <system:String x:Key="UiSelectedTools" xml:space="preserve">Выбраны утилиты:</system:String>
+    <system:String x:Key="UiCouldNotFindTools" xml:space="preserve">Не удалось найти утилиты:</system:String>
+    <system:String x:Key="UiSelectFilesManuallyBelow" xml:space="preserve">Выберите файлы вручную ниже.</system:String>
+    <system:String x:Key="UiUseAVersionAtLeastAsRecent" xml:space="preserve">. Их версия должна быть не старше сервера базы.</system:String>
+    <system:String x:Key="UiLookingForPostgresqlOnThisPc" xml:space="preserve">Ищем установленный PostgreSQL на этом компьютере…</system:String>
+    <system:String x:Key="UiFindInstalledToolsOrSelectFilesManually" xml:space="preserve">Можно найти установленные утилиты или выбрать файлы вручную ниже.</system:String>
+    <system:String x:Key="UiCheckSourceAlsoRequiresPsqlExeIn" xml:space="preserve">Для кнопки «Проверить источник» нужен также psql.exe в этой папке.</system:String>
+    <system:String x:Key="UiPathsEditedDuringSearchYourValuesWere" xml:space="preserve">Пути изменены во время поиска. Ваши значения сохранены; повторите поиск при необходимости.</system:String>
+    <system:String x:Key="UiSearchFinishedAfterYouChangedStepsPaths" xml:space="preserve">Поиск завершился после перехода на другой шаг. Пути не изменены; при необходимости повторите поиск на шаге источника.</system:String>
+    <system:String x:Key="UiToolsNotFoundInstallPostgresqlClientTools" xml:space="preserve">Утилиты не найдены. Установите клиентские утилиты PostgreSQL на этот компьютер или выберите pg_dump.exe и pg_restore.exe вручную. Введённые пути не изменены.</system:String>
+    <system:String x:Key="UiReportSaved" xml:space="preserve">Отчёт сохранён:</system:String>
+    <system:String x:Key="UiSaveVerificationReport" xml:space="preserve">Сохранить отчёт проверки</system:String>
+    <system:String x:Key="UiCouldNotSaveReport" xml:space="preserve">Не удалось сохранить отчёт:</system:String>
+    <system:String x:Key="UiTextReportTxtTxt" xml:space="preserve">Текстовый отчёт (*.txt)|*.txt</system:String>
+    <system:String x:Key="UiReviewContentsBeforeSharing" xml:space="preserve">. Перед отправкой проверьте его содержимое.</system:String>
+    <system:String x:Key="UiReportClearedJobsHistoryAndBackupsRetained" xml:space="preserve">Отчёт проверки очищен. Задания, история и резервные копии сохранены.</system:String>
+    <system:String x:Key="UiFileAlreadyExistsChooseAnotherNameExisting" xml:space="preserve">Файл уже существует. Выберите новое имя; существующие файлы не заменяются.</system:String>
+    <system:String x:Key="UiClipboardBusyRetryOrSelectTheReport" xml:space="preserve">Буфер обмена занят. Повторите копирование или выделите текст отчёта вручную.</system:String>
+    <system:String x:Key="UiReportCopiedReviewPathsAndUsernameBefore" xml:space="preserve">Отчёт скопирован. Перед отправкой проверьте пути и имя пользователя в тексте.</system:String>
+    <system:String x:Key="UiReportContainsPathsAndTheBackupAccount" xml:space="preserve">Отчёт содержит пути и имя пользователя исполнителя. Перед отправкой проверьте его содержимое.</system:String>
+    <system:String x:Key="UiDesktopUser" xml:space="preserve">Пользователь окна:</system:String>
+    <system:String x:Key="UiNoCheckResult" xml:space="preserve">Итог проверки не получен.</system:String>
+    <system:String x:Key="UiRunACheckFirst" xml:space="preserve">Сначала выполните проверку.</system:String>
+    <system:String x:Key="UiCheckPassed" xml:space="preserve">Проверка завершена успешно.</system:String>
+    <system:String x:Key="UiCheckedInDesktopApp" xml:space="preserve">Проверка из окна программы.</system:String>
+    <system:String x:Key="UiCheckFailed" xml:space="preserve">Проверка завершена с ошибкой.</system:String>
+    <system:String x:Key="UiCheckCompletedWithWarnings" xml:space="preserve">Проверка завершена с замечаниями.</system:String>
+    <system:String x:Key="UiResultAppliesAtTheTimeChecked" xml:space="preserve">Результат относится к моменту проверки.</system:String>
+    <system:String x:Key="UiSettingsChangedRepeatTheCheck" xml:space="preserve">Настройки изменились — повторите проверку.</system:String>
+    <system:String x:Key="UiResultForPreviousSettings" xml:space="preserve">Результат относится к прежним настройкам:</system:String>
+    <system:String x:Key="UiCheckCanceledFullScopeUnconfirmed" xml:space="preserve">Проверка отменена: весь объём не подтверждён.</system:String>
+    <system:String x:Key="UiWaitForTheCurrentAgentOperation" xml:space="preserve">Дождитесь завершения текущей операции агента.</system:String>
+    <system:String x:Key="UiCheckInProgressFinalReportPending" xml:space="preserve">Проверка выполняется. Итоговый отчёт ещё не готов.</system:String>
+    <system:String x:Key="UiWaitForTheCurrentCheckOrCancel" xml:space="preserve">Дождитесь текущей проверки или отмените её кнопкой отмены.</system:String>
+    <system:String x:Key="UiRequestSentToAgentNoFinalReport" xml:space="preserve">Запрос направлялся агенту; итоговый отчёт исполнителя не получен.</system:String>
+    <system:String x:Key="UiExternalBackupMonitoringUseCheckNowOr" xml:space="preserve">Это наблюдение за внешними копиями. Используйте «Проверить сейчас» или «Подробнее».</system:String>
+    <system:String x:Key="UiJobSettingsChangedAfterVerificationCheckAgain" xml:space="preserve">Настройки задания изменились после проверки. Выполните проверку заново перед использованием результата.</system:String>
+    <system:String x:Key="UiReviewJobSettingsAndRetryForUnclear" xml:space="preserve">Проверьте параметры задания и повторите проверку. При непонятной ошибке сохраните диагностику в настройках.</system:String>
+    <system:String x:Key="UiOpenKit" xml:space="preserve">Открыть комплект…</system:String>
+    <system:String x:Key="UiSaveKit" xml:space="preserve">Сохранить комплект</system:String>
+    <system:String x:Key="UiKitSaved" xml:space="preserve">Комплект сохранён:</system:String>
+    <system:String x:Key="UiKitNotSaved" xml:space="preserve">Комплект не сохранён:</system:String>
+    <system:String x:Key="UiKitSaveCanceled" xml:space="preserve">Сохранение комплекта отменено.</system:String>
+    <system:String x:Key="UiKitRecoveryCanceled" xml:space="preserve">Восстановление комплекта отменено.</system:String>
+    <system:String x:Key="UiCouldNotRestoreKit" xml:space="preserve">Не удалось восстановить комплект:</system:String>
+    <system:String x:Key="UiSaveKitForSelectedBackup" xml:space="preserve">Сохранить комплект выбранной копии…</system:String>
+    <system:String x:Key="UiSelectRecoveryJsonFromTheKit" xml:space="preserve">Выберите файл recovery.json из комплекта.</system:String>
+    <system:String x:Key="UiOpenRecoveryKitManifest" xml:space="preserve">Откройте описание комплекта восстановления</system:String>
+    <system:String x:Key="UiSpBackupKitManifestRecoveryJson" xml:space="preserve">Описание комплекта SP Backup|recovery.json</system:String>
+    <system:String x:Key="UiSelectARecoveryKitFolder" xml:space="preserve">Выберите папку для комплекта восстановления</system:String>
+    <system:String x:Key="UiSavingAndVerifyingRecoveryArchives" xml:space="preserve">Сохраняются и проверяются архивы комплекта…</system:String>
+    <system:String x:Key="UiRecoveryRequiresTheArchivePassword" xml:space="preserve">. Для восстановления понадобится пароль архива.</system:String>
+    <system:String x:Key="UiFilesMissingCurrentVersions" xml:space="preserve">· Файлов с пропущенной новой версией: {0}.</system:String>
+    <system:String x:Key="UiTheKitRequiresAdditionalStorageLocationsAllow" xml:space="preserve">Для комплекта нужны дополнительные хранилища. Разрешить их чтение?</system:String>
+    <system:String x:Key="UiFilesRestoredFromKitFolder" xml:space="preserve">Из комплекта восстановлено файлов: {0}. Папка: {1}</system:String>
+    <system:String x:Key="UiIfAnArchiveIsUnavailableAllowReading" xml:space="preserve">Если нужный архив недоступен, разрешить прочитать ту же версию в другом хранилище задания?</system:String>
+    <system:String x:Key="UiReadArchivesFromPreviousLocationAsThe" xml:space="preserve">Прочитать архивы из прежнего хранилища {0} с доступом текущего пользователя Windows?</system:String>
+    <system:String x:Key="UiHubDisabled" xml:space="preserve">Узел выключен.</system:String>
+    <system:String x:Key="UiImportHubJson2" xml:space="preserve">Импортировать hub.json</system:String>
+    <system:String x:Key="UiConnectStorageGateway" xml:space="preserve">Подключить шлюз хранилища</system:String>
+    <system:String x:Key="UiHubEnabledOnLocalPort" xml:space="preserve">Узел включён на локальном порту</system:String>
+    <system:String x:Key="UiPublicHubSettingsJsonJson" xml:space="preserve">Настройки публичного узла (*.json)|*.json</system:String>
+    <system:String x:Key="UiHubEnabledLocalPort" xml:space="preserve">Узел включён в настройках · локальный порт</system:String>
+    <system:String x:Key="UiCouldNotReadPublicHubSettings" xml:space="preserve">Не удалось прочитать настройки публичного узла.</system:String>
+    <system:String x:Key="UiCouldNotImportPublicHubSettings" xml:space="preserve">Не удалось импортировать настройки публичного узла.</system:String>
+    <system:String x:Key="UiCouldNotDisableHubCheckProfileAccess" xml:space="preserve">Не удалось выключить узел. Проверьте доступ к профилю.</system:String>
+    <system:String x:Key="UiServeOverHttpsUsingCaddyIisOr" xml:space="preserve">. Публикация HTTPS выполняется через Caddy / IIS / Apache.</system:String>
+    <system:String x:Key="UiDisablingPublicHubGatewayConnectionsWillClose" xml:space="preserve">Публичный узел выключается. Соединения шлюзов будут закрыты.</system:String>
+    <system:String x:Key="UiSeeHelpStorageBridgeTxtInThe" xml:space="preserve">Инструкция находится в Help/storage-bridge.txt в папке программы.</system:String>
+    <system:String x:Key="UiPublishViaCaddyIisOrApacheWith" xml:space="preserve">. Опубликуйте его через Caddy, IIS или Apache с HTTPS и WebSocket.</system:String>
+    <system:String x:Key="UiGatewayDisconnectedImportClientPairingJsonFrom" xml:space="preserve">Шлюз не подключён. Импортируйте client-pairing.json из настройки контейнера.</system:String>
+    <system:String x:Key="UiCouldNotImportGatewayConnectionCheckFile" xml:space="preserve">Не удалось импортировать подключение шлюза. Проверьте файл и доступ к защищённому хранилищу Windows.</system:String>
+    <system:String x:Key="UiGatewayConnectedSetAnArchivePasswordKeep" xml:space="preserve">Шлюз подключён. Задайте пароль архива. Файл client-pairing.json содержит секреты — храните его защищённо.</system:String>
+    <system:String x:Key="UiBackup4" xml:space="preserve">Копия ·</system:String>
+    <system:String x:Key="UiOriginalError" xml:space="preserve">Исходная ошибка ·</system:String>
+    <system:String x:Key="UiRunResult2" xml:space="preserve">Результат запуска —</system:String>
+    <system:String x:Key="UiMissedRun" xml:space="preserve">Пропущенный запуск ·</system:String>
+    <system:String x:Key="UiLocalTime" xml:space="preserve">Время на этом компьютере:</system:String>
+    <system:String x:Key="UiJobScheduleDisabled" xml:space="preserve">Расписание задания выключено</system:String>
+    <system:String x:Key="UiHowToRunAManualJob" xml:space="preserve">Ручное задание — как запускать</system:String>
+    <system:String x:Key="UiLateRunScheduled" xml:space="preserve">Назначен запуск с опозданием ·</system:String>
+    <system:String x:Key="UiServerDefinedTimeZone" xml:space="preserve">Пояс расписания задан сервером:</system:String>
+    <system:String x:Key="UiMissedRunDetailsUnavailable" xml:space="preserve">Сведения о пропущенных запусках недоступны.</system:String>
+    <system:String x:Key="UiStartingAgentPleaseWait" xml:space="preserve">Исполнитель запускается. Дождитесь готовности.</system:String>
+    <system:String x:Key="UiAgentStoppingRunsUnconfirmed" xml:space="preserve">Исполнитель останавливается. Запуски пока не подтверждены.</system:String>
+    <system:String x:Key="UiOneTimeBackupRunningScheduledOperationRemains" xml:space="preserve">Идёт разовая копия. Это не подтверждает работу расписания.</system:String>
+    <system:String x:Key="UiScheduleUsesThisPcSWindowsTime" xml:space="preserve">Расписание использует часовой пояс Windows этого компьютера.</system:String>
+    <system:String x:Key="UiAgentRunningInAnotherModeStopAnd2" xml:space="preserve">Работает агент другого режима. Остановите его и включите снова.</system:String>
+    <system:String x:Key="UiWindowsServiceRunsBeforeSignIn" xml:space="preserve">Исполнитель: служба Windows. Работа возможна до входа пользователя.</system:String>
+    <system:String x:Key="UiDesktopAppExitingStopsScheduling" xml:space="preserve">Исполнитель: окно программы. Полный выход останавливает расписание.</system:String>
+    <system:String x:Key="UiAutomaticBackupsDisabledClickEnableAutomaticallyTo" xml:space="preserve">Автоматический исполнитель выключен. Для расписания нажмите «Включить автоматически».</system:String>
+    <system:String x:Key="UiBackgroundAgentAfterRebootSignInOr" xml:space="preserve">Исполнитель: фоновый агент. После перезагрузки нужен вход пользователя или служба Windows.</system:String>
+    <system:String x:Key="UiAutomaticOperationUnconfirmedCheckAgentStatusIn" xml:space="preserve">Работа автоматического исполнителя пока не подтверждена. Проверьте его состояние в настройках.</system:String>
+    <system:String x:Key="UiKeepTheComputerOnAndAwakeA" xml:space="preserve">Компьютер должен быть включён и не спать. Занятый исполнитель может начать копию позже планового времени. Результат проверяйте в истории.</system:String>
+    <system:String x:Key="UiServerDisconnected" xml:space="preserve">Сервер не подключён</system:String>
+    <system:String x:Key="UiChangeConnection" xml:space="preserve">Сменить подключение…</system:String>
+    <system:String x:Key="UiDownloadsDisabled" xml:space="preserve">Скачивание запрещено.</system:String>
+    <system:String x:Key="UiServerRespondedAndIsReady" xml:space="preserve">Сервер ответил и готов.</system:String>
+    <system:String x:Key="UiFileBackupDownloads" xml:space="preserve">Скачивание файловых копий</system:String>
+    <system:String x:Key="UiServerTimedOut" xml:space="preserve">Сервер не ответил вовремя.</system:String>
+    <system:String x:Key="UiConnectionNeedsAttention" xml:space="preserve">Подключение требует внимания:</system:String>
+    <system:String x:Key="UiCheckingServerResponseFromApp" xml:space="preserve">Проверяем ответ сервера из окна…</system:String>
+    <system:String x:Key="UiCouldNotReadMonitoringSettings" xml:space="preserve">Не прочитаны настройки мониторинга.</system:String>
+    <system:String x:Key="UiWaitForOperationsToFinishFirst" xml:space="preserve">Сначала дождитесь окончания операций.</system:String>
+    <system:String x:Key="UiNoSuccessfulResponseToTheAppYet" xml:space="preserve">Успешный ответ из окна ещё не получен.</system:String>
+    <system:String x:Key="UiWaitingForStatusDeliveryResult" xml:space="preserve">Ожидается результат отправки состояния.</system:String>
+    <system:String x:Key="UiDisableBackupDownloadsViaServer" xml:space="preserve">Запретить скачивание копий через сервер</system:String>
+    <system:String x:Key="UiClickApplyModeAfterCorrectingSettings" xml:space="preserve">Нажмите «Применить режим» после исправления.</system:String>
+    <system:String x:Key="UiServerRespondedReadinessUnconfirmed" xml:space="preserve">Сервер ответил, но готовность не подтверждена.</system:String>
+    <system:String x:Key="UiCheckServerAddressAndCertificateSettings" xml:space="preserve">Проверьте адрес сервера и настройки сертификата.</system:String>
+    <system:String x:Key="UiConnectionChangedCheckServerSettings" xml:space="preserve">Подключение изменилось. Проверьте настройки сервера.</system:String>
+    <system:String x:Key="UiCouldNotSendFromAppHistoryStored" xml:space="preserve">Отправка из окна не удалась. История хранится локально.</system:String>
+    <system:String x:Key="UiAppCheckAt" xml:space="preserve">Проверка из окна в {0:dd.MM HH:mm}. {1}</system:String>
+    <system:String x:Key="UiLastSentByApp" xml:space="preserve">Последняя отправка из окна: {0:dd.MM HH:mm}.</system:String>
+    <system:String x:Key="UiMonitoringDisabledRevokeAccessInTheServer" xml:space="preserve">Мониторинг отключён. Доступ можно отозвать в панели сервера.</system:String>
+    <system:String x:Key="UiLastSuccessfulResponseToApp" xml:space="preserve">Последний успешный ответ из окна: {0:dd.MM HH:mm}.</system:String>
+    <system:String x:Key="UiNoHttpsResponseCheckNetworkAddressAnd" xml:space="preserve">Нет ответа по HTTPS. Проверьте сеть, адрес и сертификат сервера.</system:String>
+    <system:String x:Key="UiDownloadsEnabledForThisServerTheBackground" xml:space="preserve">Скачивание разрешено для этого сервера. Комплекты подготавливает фоновый агент.</system:String>
+    <system:String x:Key="UiServerConnectedChooseAJobSourceAnd" xml:space="preserve">Сервер подключён. Выберите, откуда получать задания, и нажмите «Применить режим».</system:String>
+    <system:String x:Key="UiWaitForOperationsToFinishAndStop" xml:space="preserve">Дождитесь окончания операций и остановите серверный агент перед сменой подключения.</system:String>
+    <system:String x:Key="UiSelectJobsOnThisComputerAndClick" xml:space="preserve">Сначала выберите «Задания на этом компьютере» и нажмите «Применить режим». Затем отключите сервер.</system:String>
+    <system:String x:Key="UiTheBackgroundAgentCanSendRegisteredFile" xml:space="preserve">Фоновый агент сможет передавать этому серверу зарегистрированные файловые копии. Доступ к скачиванию назначает администратор сервера.</system:String>
+    <system:String x:Key="UiService" xml:space="preserve">Служба:</system:String>
+    <system:String x:Key="UiServiceControl" xml:space="preserve">Управление службой:</system:String>
+    <system:String x:Key="UiServiceNotInstalled" xml:space="preserve">Служба не установлена.</system:String>
+    <system:String x:Key="UiEnterYourWindowsPasswordInsteadOfYour" xml:space="preserve">Введите пароль Windows, а не PIN.</system:String>
+    <system:String x:Key="UiCouldNotStartServiceInstallation" xml:space="preserve">Не удалось запустить установку службы.</system:String>
+    <system:String x:Key="UiListUnavailableEnterANameManually" xml:space="preserve">Список недоступен. Имя можно ввести вручную.</system:String>
+    <system:String x:Key="UiServiceControlsUnavailableInTestProfile" xml:space="preserve">Управление службой недоступно в тестовом профиле.</system:String>
+    <system:String x:Key="UiUseTheWindowsInstallerToInstallThe" xml:space="preserve">Для установки службы используйте установщик Windows.</system:String>
+    <system:String x:Key="UiInstallSpBackupWithTheWindowsInstaller" xml:space="preserve">Для службы установите программу установщиком Windows.</system:String>
+    <system:String x:Key="UiSavedUserUnavailableEnterNameManually" xml:space="preserve">Сохранённый пользователь недоступен. Укажите имя вручную.</system:String>
+    <system:String x:Key="UiServiceInstalledForADifferentApplicationFolder" xml:space="preserve">Служба установлена для другой папки программы или профиля.</system:String>
+    <system:String x:Key="UiServiceFinishingAnOperationWaitUntilIt" xml:space="preserve">Служба ещё завершает операцию. Дождитесь остановки и повторите действие.</system:String>
+    <system:String x:Key="UiLocalUsersListedEnterADomainAccount" xml:space="preserve">Список содержит локальных пользователей. Доменное имя можно ввести вручную.</system:String>
+    <system:String x:Key="UiStopAutomaticBackupsAndWaitForAll" xml:space="preserve">Сначала остановите автоматическое копирование и дождитесь окончания операций.</system:String>
+    <system:String x:Key="UiFile2" xml:space="preserve">Файл:</system:String>
+    <system:String x:Key="UiGuideFileNotFound" xml:space="preserve">Файл инструкции не найден.</system:String>
+    <system:String x:Key="UiCouldNotOpenGuide" xml:space="preserve">Не удалось открыть инструкцию:</system:String>
+    <system:String x:Key="UiSource2" xml:space="preserve">Источник:</system:String>
+    <system:String x:Key="UiSourceAccessible" xml:space="preserve">Источник доступен</system:String>
+    <system:String x:Key="UiResultAsOf" xml:space="preserve">Результат на</system:String>
+    <system:String x:Key="UiCheckingSource" xml:space="preserve">Проверяется источник:</system:String>
+    <system:String x:Key="UiSourceCheckCanceled" xml:space="preserve">Проверка источника отменена</system:String>
+    <system:String x:Key="UiSourceCheckFailed" xml:space="preserve">Источник не прошёл проверку</system:String>
+    <system:String x:Key="UiSourceCheckCanceled2" xml:space="preserve">Проверка источника отменена:</system:String>
+    <system:String x:Key="UiSourceCheckIncomplete" xml:space="preserve">Проверка источника не выполнена:</system:String>
+    <system:String x:Key="UiFolderAndDtExportSettingsVerified" xml:space="preserve">Папка и параметры выгрузки DT проверены</system:String>
+    <system:String x:Key="UiBackupsHistoryAndRetentionRulesRemainUnchanged" xml:space="preserve">. Копии, история и правила хранения не изменялись.</system:String>
+    <system:String x:Key="UiCheckedByAgentAccount" xml:space="preserve">Проверка через агента. Пользователь исполнителя:</system:String>
+    <system:String x:Key="UiCheckCanceledOnlyPartOfTheSource" xml:space="preserve">Проверка отменена. Часть источника могла быть проверена; доступ ко всему источнику не подтверждён.</system:String>
+    <system:String x:Key="UiCheckingAsTheDesktopUserWithoutCreating" xml:space="preserve">Проверка выполняется из окна программы, от его пользователя. Копия не создаётся, платформа 1С не запускается.</system:String>
+    <system:String x:Key="UiAccessVerifiedForThisAgentAccountAt" xml:space="preserve">Доступ проверен от указанного пользователя агента в момент проверки. Это не подтверждает создание и восстановление копии.</system:String>
+    <system:String x:Key="UiSendingRequestToTheRunningAgentThe" xml:space="preserve">Запрос передаётся работающему агенту. Источник проверяется от его пользователя; расписание продолжит работать. Копия не создаётся.</system:String>
+    <system:String x:Key="UiWindowsServiceAccessUnconfirmedRunTheFirst" xml:space="preserve">Доступ службы Windows этим результатом не подтверждён. Первую копию выполните через того исполнителя, который будет работать автоматически.</system:String>
+    <system:String x:Key="UiSqlServerUsername" xml:space="preserve">Логин MS SQL</system:String>
+    <system:String x:Key="UiSqlServerHost" xml:space="preserve">Сервер MS SQL:</system:String>
+    <system:String x:Key="UiNoCredentialsYet" xml:space="preserve">Логин и пароль ещё не заданы.</system:String>
+    <system:String x:Key="UiSqlServerLogin" xml:space="preserve">Логин MS SQL: {0}.</system:String>
+    <system:String x:Key="UiCredentialsChangedInDraft2" xml:space="preserve">Данные входа изменены в черновике.</system:String>
+    <system:String x:Key="UiServiceAccount" xml:space="preserve">Учётная запись службы: {0}.</system:String>
+    <system:String x:Key="UiEnterASqlServerHostOrInstance" xml:space="preserve">Сначала укажите сервер или экземпляр MS SQL.</system:String>
+    <system:String x:Key="UiThisServerUsesASqlServerAccount" xml:space="preserve">Для этого сервера используется учётная запись MS SQL.</system:String>
+    <system:String x:Key="UiTheReportIdentifiesTheActualAccountUsed" xml:space="preserve">В отчёте проверки будет указан фактический исполнитель.</system:String>
+    <system:String x:Key="UiServerChangedSetCredentialsForTheNew" xml:space="preserve">Сервер изменён. Задайте логин и пароль для нового сервера.</system:String>
+    <system:String x:Key="UiPasswordSavedCheckSourceAfterSavingThe" xml:space="preserve">Пароль сохранён. Проверьте источник после сохранения задания.</system:String>
+    <system:String x:Key="UiSetTheServiceAccountUnderSettingsBackground" xml:space="preserve">Учётная запись службы задаётся в «Настройки → Фоновая работа».</system:String>
+    <system:String x:Key="UiPasswordStoredInWindowsSaveTheJob" xml:space="preserve">Пароль хранится в Windows. Доступ применяется после сохранения задания. Затем нажмите «Проверить источник».</system:String>
+    <system:String x:Key="UiDesktopAndBackgroundAgentRunsUse" xml:space="preserve">При запуске из окна или через фоновый агент используется {0}\{1}.</system:String>
+    <system:String x:Key="UiUpTo8StorageLocationsIncludingPrimary" xml:space="preserve">Можно указать не более 8 хранилищ, включая основное.</system:String>
+    <system:String x:Key="UiS" xml:space="preserve">с</system:String>
+    <system:String x:Key="UiApp" xml:space="preserve">окно</system:String>
+    <system:String x:Key="UiAgent" xml:space="preserve">агент</system:String>
+    <system:String x:Key="UiStage" xml:space="preserve">Этап:</system:String>
+    <system:String x:Key="UiFinished3" xml:space="preserve">· окончание:</system:String>
+    <system:String x:Key="UiUser2" xml:space="preserve">Пользователь:</system:String>
+    <system:String x:Key="UiDuration" xml:space="preserve">· длительность:</system:String>
+    <system:String x:Key="UiTemporaryFolder" xml:space="preserve">Временная папка:</system:String>
+    <system:String x:Key="UiCheckCanceled" xml:space="preserve">Проверка отменена:</system:String>
+    <system:String x:Key="UiCheckingStorage" xml:space="preserve">Проверяются хранилища:</system:String>
+    <system:String x:Key="UiStorageUnchecked" xml:space="preserve">Хранилища не проверены.</system:String>
+    <system:String x:Key="UiCheckIncomplete" xml:space="preserve">Проверка не выполнена:</system:String>
+    <system:String x:Key="UiAllStorageAccessible" xml:space="preserve">Все хранилища доступны (</system:String>
+    <system:String x:Key="UiTemporaryFolderError" xml:space="preserve">Ошибка временной папки:</system:String>
+    <system:String x:Key="UiStoppedWaitingForVerification" xml:space="preserve">Ожидание проверки отменено:</system:String>
+    <system:String x:Key="UiCheckedByRunningAgent" xml:space="preserve">Проверка через работающего агента.</system:String>
+    <system:String x:Key="UiAgentDidNotReportCheckTime" xml:space="preserve">Время проверки не получено от исполнителя.</system:String>
+    <system:String x:Key="UiWriteReadAndDeleteVerifiedFreeSpace" xml:space="preserve">Запись, чтение и удаление проверены.&#10;Свободное место:</system:String>
+    <system:String x:Key="UiTemporaryFileWriteAndReadVerifiedFree" xml:space="preserve">Запись и чтение временного файла проверены.&#10;Свободное место:</system:String>
+    <system:String x:Key="UiStorageVerifiedOf" xml:space="preserve">Проверено хранилищ: {0} из {1} — {2}</system:String>
+    <system:String x:Key="UiCheckCanceledSomeOperationsMayHaveCompleted" xml:space="preserve">Проверка отменена. Часть операций могла быть выполнена; полный доступ к хранилищам не подтверждён.</system:String>
+    <system:String x:Key="UiTheDesktopAppChecksTheTemporaryFolder" xml:space="preserve">Проверка выполняется из окна программы: временная папка и запись, чтение и удаление тестового файла.</system:String>
+    <system:String x:Key="UiCheckCanceledOnlyLocationsListedAsSuccessful" xml:space="preserve">Проверка отменена. Успешные результаты относятся только к перечисленным хранилищам; остальные не подтверждены.</system:String>
+    <system:String x:Key="UiWindowsServicePermissionsMayDifferStartThe" xml:space="preserve">Доступ службы Windows может отличаться. Для проверки её доступа запустите службу и нажмите эту кнопку ещё раз.</system:String>
+    <system:String x:Key="UiTheRunningAgentWillCheckTheTemporary" xml:space="preserve">Запрос передаётся работающему агенту. Будут проверены временная папка и доступ к хранилищам от его пользователя.</system:String>
+    <system:String x:Key="UiCheckTheSpecifiedTestFileAutomaticCleanup" xml:space="preserve">Проверьте указанный тестовый файл: автоматическая очистка не завершилась. Не удаляйте резервные копии ради повторной проверки.</system:String>
+    <system:String x:Key="UiStoppedWaitingTheAgentMayStillBe" xml:space="preserve">Ожидание отменено. Исполнитель может ещё убирать свои тестовые файлы. Проверьте его состояние перед повтором; расписание продолжает работать.</system:String>
+    <system:String x:Key="UiAccessCheckOnlyFreeSpaceMayChange" xml:space="preserve">Это проверка доступа. Свободное место может измениться; размер будущего архива заранее неизвестен. Создание копии базы проверяется отдельным запуском.</system:String>
+    <system:String x:Key="UiCouldNotSaveTheme" xml:space="preserve">Не удалось сохранить тему:</system:String>
+    <system:String x:Key="UiOpenSpBackup" xml:space="preserve">Открыть SP Backup</system:String>
+    <system:String x:Key="UiSpBackupIsRunningInTheTray" xml:space="preserve">SP Backup работает в трее</system:String>
+    <system:String x:Key="UiSpBackupBackupInProgress" xml:space="preserve">SP Backup — создаётся копия</system:String>
+    <system:String x:Key="UiSpBackupStopping" xml:space="preserve">SP Backup — останавливается…</system:String>
+    <system:String x:Key="UiExitSpBackupCompletely" xml:space="preserve">Полностью выйти из программы?</system:String>
+    <system:String x:Key="UiFullStopUnconfirmed" xml:space="preserve">Полная остановка не подтверждена:</system:String>
+    <system:String x:Key="UiAgentAndSchedulingWillContinue" xml:space="preserve">Расписание и агент продолжат работать.</system:String>
+    <system:String x:Key="UiStopAutomaticBackups2" xml:space="preserve">Остановить автоматическое копирование?</system:String>
+    <system:String x:Key="UiCouldNotStopCurrentJob" xml:space="preserve">Не удалось остановить текущее задание:</system:String>
+    <system:String x:Key="UiStoppingAutomaticBackups" xml:space="preserve">Останавливается автоматическое копирование…</system:String>
+    <system:String x:Key="UiSpBackupAutomaticBackupsOn" xml:space="preserve">SP Backup — автоматическое копирование включено</system:String>
+    <system:String x:Key="UiSpBackupAutomaticBackupsOff" xml:space="preserve">SP Backup — автоматическое копирование выключено</system:String>
+    <system:String x:Key="UiWaitForServiceInstallationOrRemovalTo" xml:space="preserve">Дождитесь завершения установки или удаления службы.</system:String>
+    <system:String x:Key="UiBackupStoppedProfileReleased" xml:space="preserve">Копирование остановлено. Рабочий профиль освобождён.</system:String>
+    <system:String x:Key="UiSpBackupAgentBusySchedulingUnconfirmed" xml:space="preserve">SP Backup — исполнитель занят; расписание не подтверждено</system:String>
+    <system:String x:Key="UiCurrentOperationsWillBeCanceledSchedulingWill" xml:space="preserve">Текущие операции будут отменены. Задания по расписанию остановятся.</system:String>
+    <system:String x:Key="UiSelectedJobAlreadyFinishedTheNextJob" xml:space="preserve">Выбранное задание уже завершилось. Следующее задание не остановлено.</system:String>
+    <system:String x:Key="UiExitingStoppingBackupsAndRecordingResults" xml:space="preserve">Полный выход: останавливается копирование и записываются результаты…</system:String>
+    <system:String x:Key="UiUpdateAndRestartTheAgentToStop" xml:space="preserve">Для остановки только текущего задания обновите и перезапустите агент.</system:String>
+    <system:String x:Key="UiWaitForCompletionOrStopTheBackup" xml:space="preserve">Дождитесь завершения операции или остановите копирование перед закрытием.</system:String>
+    <system:String x:Key="UiRequestedCancellationOfCurrentJobAgentAnd" xml:space="preserve">Запрошена остановка текущего задания. Агент и расписание продолжат работать.</system:String>
+    <system:String x:Key="UiABackgroundJobMayBeInterruptedNo" xml:space="preserve">Фоновое задание может быть прервано. Новые запуски по расписанию прекратятся.</system:String>
+    <system:String x:Key="UiAgentStillStartingCheckItsStatusAnd" xml:space="preserve">Запуск агента ещё не завершён. Проверьте его состояние и повторите остановку.</system:String>
+    <system:String x:Key="UiCloseSettingsOrMonitoringFirstThenRetry" xml:space="preserve">Сначала закройте окно настроек или мониторинга, затем повторите остановку из трея.</system:String>
+    <system:String x:Key="UiChooseExitCompletelyFromTheTrayMenu" xml:space="preserve">Чтобы остановить агент и закрыть программу, выберите «Выйти полностью» в меню значка.</system:String>
+    <system:String x:Key="UiOperationStillFinishingSpBackupRemainsIn" xml:space="preserve">Текущая операция ещё завершается. Программа остаётся в трее; дождитесь записи результата и повторите выход.</system:String>
+    <system:String x:Key="UiCannotShowTrayIconWindowWillRemain" xml:space="preserve">Не удалось показать значок в трее. Окно останется открытым; фоновый агент можно остановить кнопкой «Остановить».</system:String>
+    <system:String x:Key="UiOf3" xml:space="preserve">из</system:String>
+    <system:String x:Key="UiVersion" xml:space="preserve">Версия</system:String>
+    <system:String x:Key="UiCheck2" xml:space="preserve">проверка</system:String>
+    <system:String x:Key="UiDownload" xml:space="preserve">загрузка</system:String>
+    <system:String x:Key="UiAttempt" xml:space="preserve">: попытка</system:String>
+    <system:String x:Key="UiDownloading" xml:space="preserve">Скачивание</system:String>
+    <system:String x:Key="UiCurrentVersion" xml:space="preserve">Текущая версия:</system:String>
+    <system:String x:Key="UiAvailableVersion" xml:space="preserve">Доступна версия</system:String>
+    <system:String x:Key="UiUpdateSpBackup" xml:space="preserve">Обновление SP Backup</system:String>
+    <system:String x:Key="UiDownloadCanceled" xml:space="preserve">Скачивание отменено.</system:String>
+    <system:String x:Key="UiCheckingForUpdates" xml:space="preserve">Проверка новых версий…</system:String>
+    <system:String x:Key="UiUpdateUnavailable" xml:space="preserve">Обновление недоступно:</system:String>
+    <system:String x:Key="UiTokenRemovedFromWindows" xml:space="preserve">Токен удалён из Windows.</system:String>
+    <system:String x:Key="UiTokenSavedInWindows" xml:space="preserve">Токен сохранён в Windows.</system:String>
+    <system:String x:Key="UiUpdateNotInstalled" xml:space="preserve">Обновление не установлено:</system:String>
+    <system:String x:Key="UiCouldNotOpenBrowser" xml:space="preserve">Не удалось открыть браузер:</system:String>
+    <system:String x:Key="UiCouldNotSaveCredentials" xml:space="preserve">Не удалось сохранить доступ:</system:String>
+    <system:String x:Key="UiYouHaveTheLatestVersion" xml:space="preserve">Установлена актуальная версия.</system:String>
+    <system:String x:Key="UiUpdateSettingsSaved" xml:space="preserve">Настройки обновлений сохранены.</system:String>
+    <system:String x:Key="UiConnectionInterruptedRetrying" xml:space="preserve">Соединение прервалось. Повторная</system:String>
+    <system:String x:Key="UiLatestUpdateNotInstalled" xml:space="preserve">Последнее обновление не установлено:</system:String>
+    <system:String x:Key="UiLastInstalledUpdate" xml:space="preserve">. Последняя установка через обновление:</system:String>
+    <system:String x:Key="UiCouldNotLoadUpdateSettings" xml:space="preserve">Не удалось загрузить настройки обновлений:</system:String>
+    <system:String x:Key="UiCouldNotSaveUpdateSettings" xml:space="preserve">Не удалось сохранить настройки обновлений:</system:String>
+    <system:String x:Key="UiTokenSavedSecurelyInWindows" xml:space="preserve">Токен сохранён в защищённом хранилище Windows.</system:String>
+    <system:String x:Key="UiUpdateThePortableEditionManuallyFromThe" xml:space="preserve">Переносную версию обновите вручную из ZIP релиза.</system:String>
+    <system:String x:Key="UiDownloadedAndVerifiedInstallationStartsOnFull" xml:space="preserve">скачана и проверена. Установится при «Выйти полностью».</system:String>
+    <system:String x:Key="UiTokenMissingPrivateRepositoriesRequireOne" xml:space="preserve">Токен не сохранён. Для закрытого репозитория он необходим.</system:String>
+    <system:String x:Key="UiCheckOrDownloadCanceledOrTimedOut" xml:space="preserve">Проверка или скачивание отменены либо истекло время ожидания.</system:String>
+    <system:String x:Key="UiAutomaticUpdatesEnabledInstallationStartsOnFull" xml:space="preserve">Автообновление включено: установка при полном выходе после остановки агента.</system:String>
+    <system:String x:Key="UiSaveOrDiscardChangesAndCloseOther" xml:space="preserve">Сохраните или отмените изменения и закройте дополнительные окна перед обновлением.</system:String>
+    <system:String x:Key="UiAutomaticUpdatesRequireAnInstalledCopyUpdate2" xml:space="preserve">Автообновление доступно для установленной программы. Переносную версию обновите вручную из ZIP релиза.</system:String>
+    <system:String x:Key="UiSpBackupWillStopTheAgentAnd" xml:space="preserve">Программа остановит агент и перезапустится после установки. Выполняемая копия будет отменена. Задания и готовые копии сохранятся. Обновить?</system:String>
+    <system:String x:Key="UiCouldNotSaveCheckResult" xml:space="preserve">Результат проверки не сохранён:</system:String>
+    <system:String x:Key="UiWebdavFolder" xml:space="preserve">Папка WebDAV:</system:String>
+    <system:String x:Key="UiChangeCredentials" xml:space="preserve">Изменить доступ…</system:String>
+    <system:String x:Key="UiWebdavFolderAccess" xml:space="preserve">Доступ к папке WebDAV</system:String>
+    <system:String x:Key="UiFolderCredentialsMissing" xml:space="preserve">Доступ к папке не задан.</system:String>
+    <system:String x:Key="UiUsername2" xml:space="preserve">Логин: {0}.</system:String>
+    <system:String x:Key="UiAddressChangedSetCredentialsForTheNew" xml:space="preserve">Адрес изменён. Задайте доступ к новой папке.</system:String>
+    <system:String x:Key="UiCredentialsSavedCheckSource" xml:space="preserve">Учётные данные сохранены. Проверьте источник.</system:String>
+    <system:String x:Key="UiEnterTheWebdavFolderHttpsUrlWithout" xml:space="preserve">Укажите HTTPS-адрес папки WebDAV без логина, пароля, параметров и фрагмента.</system:String>
+    <system:String x:Key="UiUseAnAppPasswordIfRequiredBy" xml:space="preserve">Используйте пароль приложения, если его требует облако. Доступ применяется после сохранения задания. Затем нажмите «Проверить источник».</system:String>
+    <system:String x:Key="UiFolder" xml:space="preserve">Папка…</system:String>
+    <system:String x:Key="UiAgent2" xml:space="preserve">Агент:</system:String>
+    <system:String x:Key="UiArchived" xml:space="preserve">(архив)</system:String>
+    <system:String x:Key="UiDatabaseFolder" xml:space="preserve">Папка базы</system:String>
+    <system:String x:Key="UiAllFiles2" xml:space="preserve">Все файлы|*.*</system:String>
+    <system:String x:Key="UiComment" xml:space="preserve">Комментарий:</system:String>
+    <system:String x:Key="UiEnablePolling" xml:space="preserve">Включить опрос</system:String>
+    <system:String x:Key="UiChangeSource" xml:space="preserve">Смена источника</system:String>
+    <system:String x:Key="UiDatabaseName" xml:space="preserve">Имя базы данных</system:String>
+    <system:String x:Key="UiDisablePolling" xml:space="preserve">Выключить опрос</system:String>
+    <system:String x:Key="UiStillRunning" xml:space="preserve">ещё выполняется</system:String>
+    <system:String x:Key="UiSelectFolder" xml:space="preserve">Выберите каталог</system:String>
+    <system:String x:Key="UiStartupErrors" xml:space="preserve">Ошибки запуска:</system:String>
+    <system:String x:Key="UiWarnings2" xml:space="preserve">Предупреждения:</system:String>
+    <system:String x:Key="UiIncompleteBackup" xml:space="preserve">Неполная копия ·</system:String>
+    <system:String x:Key="UiNoJobsFound" xml:space="preserve">Задания не найдены</system:String>
+    <system:String x:Key="UiFolderUnavailable" xml:space="preserve">Папка недоступна:</system:String>
+    <system:String x:Key="UiWorkingDirectory2" xml:space="preserve">Рабочий каталог:</system:String>
+    <system:String x:Key="UiInstalledVersion" xml:space="preserve">Установлена версия</system:String>
+    <system:String x:Key="UiDatabaseFolderOrFile" xml:space="preserve">Папка или файл базы</system:String>
+    <system:String x:Key="UiDeleteMonitor" xml:space="preserve">Удалить наблюдение…</system:String>
+    <system:String x:Key="UiStopWaiting" xml:space="preserve">Прекратить ожидание</system:String>
+    <system:String x:Key="UiStopDelivery" xml:space="preserve">Остановить доставку</system:String>
+    <system:String x:Key="UiDatabaseFileExtracted" xml:space="preserve">Файл базы извлечён:</system:String>
+    <system:String x:Key="UiSaveThisArchive" xml:space="preserve">Сохранить этот архив…</system:String>
+    <system:String x:Key="UiNoServerJobs" xml:space="preserve">Нет серверных заданий</system:String>
+    <system:String x:Key="UiFullBackup1Archive" xml:space="preserve">Полная копия · 1 архив</system:String>
+    <system:String x:Key="UiVerificationFailed2" xml:space="preserve">Проверка не пройдена:</system:String>
+    <system:String x:Key="UiSourceFileOrFolder" xml:space="preserve">Исходный файл или папка</system:String>
+    <system:String x:Key="UiCannotRun" xml:space="preserve">Исполнение недоступно:</system:String>
+    <system:String x:Key="UiProgramsExeExe" xml:space="preserve">Программы (*.exe)|*.exe</system:String>
+    <system:String x:Key="UiSchedulerStopped" xml:space="preserve">Планировщик остановлен.</system:String>
+    <system:String x:Key="UiWebdavFolderHttpsUrl" xml:space="preserve">HTTPS-адрес папки WebDAV</system:String>
+    <system:String x:Key="UiExportRunHistory" xml:space="preserve">Экспорт истории запусков</system:String>
+    <system:String x:Key="UiHistoryExported" xml:space="preserve">История экспортирована:</system:String>
+    <system:String x:Key="UiSqlMonitoringAndImport" xml:space="preserve">Наблюдение SQL и импорт ▾</system:String>
+    <system:String x:Key="UiSelectExecutable" xml:space="preserve">Выберите исполняемый файл</system:String>
+    <system:String x:Key="UiCouldNotSelectPath" xml:space="preserve">Не удалось выбрать путь:</system:String>
+    <system:String x:Key="UiDeliveryByLocation" xml:space="preserve">Доставка по хранилищам:</system:String>
+    <system:String x:Key="UiCannotExtractDatabase" xml:space="preserve">Не удалось извлечь базу:</system:String>
+    <system:String x:Key="UiCannotOpenFolder" xml:space="preserve">Не удалось открыть папку:</system:String>
+    <system:String x:Key="UiConfirmBackupDeletion" xml:space="preserve">Подтвердите удаление копий</system:String>
+    <system:String x:Key="UiEnableJobSchedule" xml:space="preserve">Включить расписание задания</system:String>
+    <system:String x:Key="UiSelect1Cv81CdDatabaseFile" xml:space="preserve">Выберите файл базы 1Cv8.1CD</system:String>
+    <system:String x:Key="UiJsonLogJsonJson" xml:space="preserve">Журнал JSON (*.json)|*.json</system:String>
+    <system:String x:Key="UiCreatingBackup2" xml:space="preserve">Создаётся резервная копия:</system:String>
+    <system:String x:Key="UiDisableJobSchedule" xml:space="preserve">Выключить расписание задания</system:String>
+    <system:String x:Key="UiCouldNotStartAgent" xml:space="preserve">Не удалось запустить агент:</system:String>
+    <system:String x:Key="UiCouldNotStopAgent" xml:space="preserve">Не удалось остановить агент:</system:String>
+    <system:String x:Key="UiSelectFileToBackUp" xml:space="preserve">Выберите файл для копирования</system:String>
+    <system:String x:Key="UiCouldNotRefreshHistory" xml:space="preserve">Не удалось обновить историю:</system:String>
+    <system:String x:Key="UiCheckingSizeAndSha256" xml:space="preserve">Проверяется размер и SHA256:</system:String>
+    <system:String x:Key="UiSetTheArchivePasswordFirst" xml:space="preserve">Сначала задайте пароль архива.</system:String>
+    <system:String x:Key="UiSelectATemporaryFolderOnTheHard" xml:space="preserve">Выберите временную папку на HDD</system:String>
+    <system:String x:Key="UiBackup5" xml:space="preserve">Копия: {0}</system:String>
+    <system:String x:Key="UiExistingBackupsWillRemain" xml:space="preserve">Уже записанные копии сохранятся.</system:String>
+    <system:String x:Key="UiCouldNotEnableStartup" xml:space="preserve">Не удалось включить автозапуск:</system:String>
+    <system:String x:Key="UiCouldNotChangeStartupSettings" xml:space="preserve">Не удалось изменить автозапуск:</system:String>
+    <system:String x:Key="Ui1CDatabaseFile1Cv81Cd1Cv81Cd" xml:space="preserve">Файл базы 1С (1Cv8.1CD)|1Cv8.1CD</system:String>
+    <system:String x:Key="UiCouldNotReadStartupSettings" xml:space="preserve">Не удалось прочитать автозапуск:</system:String>
+    <system:String x:Key="UiThenClickApplyMode" xml:space="preserve">Затем нажмите «Применить режим».</system:String>
+    <system:String x:Key="UiCouldNotCreateAgentProcess" xml:space="preserve">Не удалось создать процесс агента.</system:String>
+    <system:String x:Key="UiCouldNotOpenWorkingFolder" xml:space="preserve">Не удалось открыть рабочую папку:</system:String>
+    <system:String x:Key="UiSchedulerStoppedWithAnError" xml:space="preserve">Планировщик остановлен с ошибкой:</system:String>
+    <system:String x:Key="UiCouldNotExportHistory" xml:space="preserve">Не удалось экспортировать историю:</system:String>
+    <system:String x:Key="UiCannotReadBackupLog" xml:space="preserve">Не удалось прочитать журнал копий:</system:String>
+    <system:String x:Key="UiCannotReadArchivedJobs" xml:space="preserve">Не удалось прочитать архив заданий.</system:String>
+    <system:String x:Key="UiEnterAWholeNumberForTheFtp" xml:space="preserve">Укажите целое число в поле порта FTP.</system:String>
+    <system:String x:Key="UiUsingSavedSettings" xml:space="preserve">. Используются сохранённые настройки.</system:String>
+    <system:String x:Key="UiStartWithATestBackupOfA" xml:space="preserve">Начните с пробной копии обычной папки.</system:String>
+    <system:String x:Key="UiSizeAndSha256MatchTheLog" xml:space="preserve">Размер и SHA256 совпадают с журналом:</system:String>
+    <system:String x:Key="UiStopBackgroundBackupsFirst" xml:space="preserve">Сначала остановите фоновое копирование.</system:String>
+    <system:String x:Key="UiMonitors" xml:space="preserve">· Наблюдений: {0}</system:String>
+    <system:String x:Key="UiSelectAllAndClearTheSearchField" xml:space="preserve">Выберите «Все» и очистите строку поиска.</system:String>
+    <system:String x:Key="UiConfigureServerConnection" xml:space="preserve">Серверное подключение требует настройки:</system:String>
+    <system:String x:Key="UiEnterAWholeNumberOfMinutesFor2" xml:space="preserve">Укажите целое число минут ожидания выгрузки.</system:String>
+    <system:String x:Key="UiAskTheBackgroundAgentToRetryDelivery" xml:space="preserve">Передать повторную доставку фоновому агенту.</system:String>
+    <system:String x:Key="UiEnterAWholeNumberOfMinutesFor3" xml:space="preserve">Укажите целое число минут ожидания SQL-копии.</system:String>
+    <system:String x:Key="UiWaitForTheCurrentDesktopOperation" xml:space="preserve">Дождитесь завершения текущей операции в окне.</system:String>
+    <system:String x:Key="UiServerManagesThisJobSSettings" xml:space="preserve">Настройки этого задания управляются сервером.</system:String>
+    <system:String x:Key="UiExtractionCanceledOriginalArchiveRetained" xml:space="preserve">Извлечение отменено. Исходный архив сохранён.</system:String>
+    <system:String x:Key="UiCouldNotRunOrRecordResult" xml:space="preserve">Не удалось выполнить или записать результат:</system:String>
+    <system:String x:Key="UiArchiveUnavailableJobRemainsInList" xml:space="preserve">Задание оставлено в списке. Архив недоступен.</system:String>
+    <system:String x:Key="UiSettingsChangedRetryArchiving" xml:space="preserve">Настройки изменились. Повторите архивирование.</system:String>
+    <system:String x:Key="UiRestoreToANewSubfolder" xml:space="preserve">Восстановить выбранную копию в новый подкаталог.</system:String>
+    <system:String x:Key="UiTheServiceWillFinishTheAcceptedCommand" xml:space="preserve">Принятую команду служба завершит самостоятельно.</system:String>
+    <system:String x:Key="UiPrimaryBackupSizeBytes" xml:space="preserve">Размер основной копии: {0} байт</system:String>
+    <system:String x:Key="UiCancelingCheckWaitForTestFileCleanup" xml:space="preserve">Отмена проверки. Дождитесь очистки тестовых файлов.</system:String>
+    <system:String x:Key="UiSaveTheJobOrCloseTheEditor" xml:space="preserve">Сначала сохраните задание или закройте его редактор.</system:String>
+    <system:String x:Key="UiJobSettingsUnavailableCannotVerifyBackup" xml:space="preserve">Настройки задания недоступны. Проверить копию нельзя.</system:String>
+    <system:String x:Key="UiCannotEditSettingsInTheCurrentAgent" xml:space="preserve">Изменение настроек недоступно в текущем режиме агента.</system:String>
+    <system:String x:Key="UiStoppingOperationWaitForTheResultTo" xml:space="preserve">Останавливается операция. Дождитесь записи результата.</system:String>
+    <system:String x:Key="UiJobUnavailable" xml:space="preserve">Задание недоступно ({0})</system:String>
+    <system:String x:Key="UiWaitForTheCurrentDesktopAction" xml:space="preserve">Дождитесь завершения текущего действия в окне программы.</system:String>
+    <system:String x:Key="UiJobDeletedBackupsDeleted" xml:space="preserve">Задание «{0}» удалено. Копий удалено: {1}.</system:String>
+    <system:String x:Key="UiAgentStopRequestedWaitForCompletion" xml:space="preserve">Запрошена остановка агента. Дождитесь завершения операции.</system:String>
+    <system:String x:Key="UiEnterThePathTo1Cv8ExeAnd" xml:space="preserve">Укажите путь к 1cv8.exe и сохраните задание перед запуском.</system:String>
+    <system:String x:Key="UiEnterWholeNumbersForThePostgresqlPort" xml:space="preserve">Укажите целые числа для порта и времени ожидания PostgreSQL.</system:String>
+    <system:String x:Key="UiCheckingSizeAndSha256OfAll" xml:space="preserve">Проверяется размер и SHA-256 всех архивов файловой цепочки:</system:String>
+    <system:String x:Key="UiNoServerJobsAssignedAddThemIn" xml:space="preserve">Сервер ещё не назначил заданий. Добавьте их в панели сервера.</system:String>
+    <system:String x:Key="UiJobResult" xml:space="preserve">Задание: {0}&#10;Результат: {1}</system:String>
+    <system:String x:Key="UiStarted2" xml:space="preserve">Начало: {0:dd.MM.yyyy HH:mm:ss}</system:String>
+    <system:String x:Key="UiStopBackgroundOperationToRestoreThisBackup" xml:space="preserve">Остановите фоновую работу, чтобы восстановить выбранную копию.</system:String>
+    <system:String x:Key="UiWorkingFolderRunId" xml:space="preserve">Рабочая папка: {0}&#10;ID запуска: {1}</system:String>
+    <system:String x:Key="UiAssignedJobsWillAppearAfterReceivingServer" xml:space="preserve">Назначенные задания появятся после получения настроек с сервера.</system:String>
+    <system:String x:Key="UiVerifyingArchiveAndExtractingDatabaseToA" xml:space="preserve">Проверяется архив и извлекается файл базы в новую папку внутри:</system:String>
+    <system:String x:Key="UiWaitForTheBackgroundAgentInServer" xml:space="preserve">Дождитесь готовности фонового агента в режиме «Задания с сервера».</system:String>
+    <system:String x:Key="UiAgentWillStartWhenThisUserSigns" xml:space="preserve">Агент будет запускаться при входе текущего пользователя в Windows.</system:String>
+    <system:String x:Key="UiCannotReadHistoryClickRefreshToRetry" xml:space="preserve">Не удалось прочитать историю. Нажмите «Обновить», чтобы повторить.</system:String>
+    <system:String x:Key="UiCreateYourFirstJobChooseADatabase" xml:space="preserve">Начните с первого задания: выберите базу, папку копий и расписание.</system:String>
+    <system:String x:Key="UiWaitForAgentReadinessThenSaveAgain" xml:space="preserve">Дождитесь готовности работающего исполнителя и повторите сохранение.</system:String>
+    <system:String x:Key="UiAlsoCopyToOtherLocations" xml:space="preserve">Копировать также в другие хранилища ({0})</system:String>
+    <system:String x:Key="UiStopAutomaticBackupsToVerifyLatestBackups" xml:space="preserve">Остановите автоматическое копирование, чтобы проверить последние копии.</system:String>
+    <system:String x:Key="UiStoppingSchedulerAndCancelingTheCurrentScheduled" xml:space="preserve">Планировщик останавливается; текущая автоматическая операция отменяется.</system:String>
+    <system:String x:Key="UiIncrementalBackupArchivesNeededForRecovery" xml:space="preserve">Инкрементная копия · архивов для восстановления: {0}</system:String>
+    <system:String x:Key="UiChangeZipPasswordAndNetworkCredentialsFor" xml:space="preserve">Изменить пароль ZIP и сетевой вход для следующего запуска выбранного задания.</system:String>
+    <system:String x:Key="UiCouldNotReadSettingsSavingDisabledTo" xml:space="preserve">Не удалось прочитать настройки. Сохранение отключено, чтобы не затереть файл:</system:String>
+    <system:String x:Key="UiBackgroundAgentExitedWithCodeCheckMode" xml:space="preserve">Фоновый агент завершился с кодом {0}. Проверьте режим и настройки заданий.</system:String>
+    <system:String x:Key="UiStopAutomaticBackupsAndRetryDeletion" xml:space="preserve">Чтобы удалить копии, остановите автоматическое копирование и повторите действие.</system:String>
+    <system:String x:Key="UiJobRemovedBackupsAvailableForRecovery" xml:space="preserve">Задание «{0}» удалено из списка. Копии доступны для восстановления.</system:String>
+    <system:String x:Key="UiJobDeletedBackupsDeletedCleanupStopped" xml:space="preserve">Задание удалено. Копий удалено: {0}. Очистка остановлена: {1}</system:String>
+    <system:String x:Key="UiWorkingFolderUnavailableTemporaryFilesAreRemoved" xml:space="preserve">Рабочая папка недоступна. После успешного копирования временные файлы удаляются:</system:String>
+    <system:String x:Key="UiCancelingVerificationWaitForReadsToStop" xml:space="preserve">Отмена проверки копий. Дождитесь остановки чтения и очистки временных файлов FTP.</system:String>
+    <system:String x:Key="UiAddThisFolderAsASeparateFile" xml:space="preserve">. Добавьте эту папку как отдельную файловую базу в списке 1С и проверьте её работу.</system:String>
+    <system:String x:Key="UiSchedulerChecksEvery30SecondsWhileThe" xml:space="preserve">Планировщик работает, пока программа открыта. Проверка расписания каждые 30 секунд.</system:String>
+    <system:String x:Key="UiStopAutomaticBackupsToSaveTheSelected" xml:space="preserve">Остановите автоматическое копирование, чтобы сохранить выбранную копию на компьютер.</system:String>
+    <system:String x:Key="UiAgentMissingFromTheApplicationFolderUse" xml:space="preserve">Фоновый агент не найден рядом с приложением. Используйте полный дистрибутив Windows.</system:String>
+    <system:String x:Key="UiManualJobOpenScheduleToEnableAutomatic" xml:space="preserve">Это ручное задание. Чтобы настроить автоматический запуск, откройте шаг «Расписание».</system:String>
+    <system:String x:Key="UiEnter148UniqueTimesInHh" xml:space="preserve">Укажите от 1 до 48 уникальных времён в формате чч:мм через запятую и целое число копий.</system:String>
+    <system:String x:Key="UiAgentRunningInAnotherModeStopIt" xml:space="preserve">Работает агент другого режима. Остановите его и включите исполнителя выбранного режима.</system:String>
+    <system:String x:Key="UiStopDesktopSchedulingToCheckTheSource" xml:space="preserve">Остановите расписание окна, чтобы проверить источник, или используйте работающую службу.</system:String>
+    <system:String x:Key="UiConnectionConfiguredClickEnableAutomaticallyToFetch" xml:space="preserve">Подключение настроено. Нажмите «Включить автоматически»: агент получит задания с сервера.</system:String>
+    <system:String x:Key="UiNewPasswordSavedInWindowsSaveThe" xml:space="preserve">Новый пароль сохранён в Windows. Сохраните задание, чтобы использовать его для новых копий.</system:String>
+    <system:String x:Key="UiServerJobsReceivedRunThemManuallyHere" xml:space="preserve">Задания получены с сервера. Их можно запускать вручную; настройки меняются в панели сервера.</system:String>
+    <system:String x:Key="UiServiceUsesAnotherProfileStopOrRemove" xml:space="preserve">Служба относится к другому профилю. Остановите или удалите её перед запуском другого агента.</system:String>
+    <system:String x:Key="UiSelectAFolderOutsideTheApplicationProfile2" xml:space="preserve">Выберите папку вне рабочего профиля приложения, чтобы не перезаписать его настройки или журналы.</system:String>
+    <system:String x:Key="UiSendTheExistingBackupOnlyToUnconfirmed" xml:space="preserve">Доставить существующую копию только в неподтверждённые хранилища, без повторного запуска задания.</system:String>
+    <system:String x:Key="UiStartupEnabledAgentStartsAtNextWindows" xml:space="preserve">Автозапуск включён. Агент запустится при следующем входе в Windows. Задание нужно сохранить отдельно.</system:String>
+    <system:String x:Key="UiStartupDisabledClickStopAgentToStop" xml:space="preserve">Автозапуск этой программы выключен. Уже работающий агент можно остановить кнопкой «Остановить агент».</system:String>
+    <system:String x:Key="UiFilesAreCopiedIndividuallyWithoutAServer" xml:space="preserve">Копируются файлы выбранной папки, без единого снимка сервера. Избегайте изменений во время копирования.</system:String>
+    <system:String x:Key="UiCheckStorageAsTheDesktopUserUse" xml:space="preserve">Проверить хранилища от пользователя окна программы. Доступ службы проверяется через работающего агента.</system:String>
+    <system:String x:Key="UiChangePollingForThisMonitoringJobAgent" xml:space="preserve">Изменить автоматический опрос выбранного задания наблюдения. Для опроса должен работать агент или служба.</system:String>
+    <system:String x:Key="UiCheckSourceAsTheRunningAgentWithout" xml:space="preserve">Проверить источник через работающего агента, под его пользователем. Копия не создаётся; расписание продолжит работать.</system:String>
+    <system:String x:Key="UiSetCredentialsWhileTheAgentRunsChanges" xml:space="preserve">Логин и пароль можно задать при работающем агенте. Действующее задание изменится только после сохранения его настроек.</system:String>
+    <system:String x:Key="UiTheRunningServiceCannotApplySettingsReinstall" xml:space="preserve">Версия работающей службы не поддерживает применение настроек. Установите службу из той же новой сборки, что и программа.</system:String>
+    <system:String x:Key="UiPermanentlyDeleteRegisteredBackupsForRunHistory" xml:space="preserve">Удалить зарегистрированные копии задания «{0}» без возможности восстановления? История запусков сохранится.</system:String>
+    <system:String x:Key="UiSetCredentialsWhileTheAgentRunsSave" xml:space="preserve">Логин и пароль можно задать при работающем агенте. Сохраните задание: актуальная служба применит настройки без остановки.</system:String>
+    <system:String x:Key="UiAgentWillStartWhenThisUserSigns2" xml:space="preserve">Агент будет запускаться при входе текущего пользователя в Windows. После переноса папки программы сохраните настройку заново.</system:String>
+    <system:String x:Key="UiSetAPasswordWhileTheAgentRuns" xml:space="preserve">Новый пароль можно задать при работающем агенте. Он применяется после сохранения задания; прежние копии сохраняют свой пароль.</system:String>
+    <system:String x:Key="UiCheckStorageAsTheRunningAgentScheduling" xml:space="preserve">Проверить хранилища через работающего агента, под его пользователем. Расписание продолжит работать; резервная копия не создаётся.</system:String>
+    <system:String x:Key="UiCheckSizeAndSha256OfThe" xml:space="preserve">Проверить размер и SHA-256 последней зарегистрированной копии в каждом хранилище задания. База и сохранённые копии не изменяются.</system:String>
+    <system:String x:Key="UiWaitForAgentReadinessIfChecksRequire" xml:space="preserve">Дождитесь готовности исполнителя. Если он не поддерживает проверку без остановки расписания, обновите и перезапустите агент/службу.</system:String>
+    <system:String x:Key="UiTotalScheduled" xml:space="preserve">Всего: {0} · По расписанию: {1}</system:String>
+    <system:String x:Key="UiUpdateAndRestartTheAgentOrService" xml:space="preserve">Этот исполнитель пока не поддерживает проверку источника. Обновите и перезапустите агент/службу; результат окна не заменяет доступ службы.</system:String>
+    <system:String x:Key="UiJobSavedCheckSourceAndStorageThen" xml:space="preserve">Задание сохранено. Проверьте источник и хранилища, затем создайте пробную копию. Пошаговая инструкция: меню «Ещё → Первый запуск задания…».</system:String>
+    <system:String x:Key="UiDownloadFromFtpOrCopyALocal" xml:space="preserve">Скачать копию с FTP или скопировать локальный / сетевой файл в выбранную папку. Размер и SHA-256 проверяются; существующие файлы не перезаписываются.</system:String>
+    <system:String x:Key="UiChangesOnlyRecoveryRequiresTheFullBase" xml:space="preserve">Это только изменения: для восстановления нужны полная основа и все предшествующие архивы. Кнопка «Восстановить файлы…» собирает цепочку автоматически.</system:String>
+    <system:String x:Key="UiFileChainVerifiedArchivesSizeAndSha" xml:space="preserve">Файловая цепочка проверена: архивов {0}, размер и SHA-256 совпадают. {1} · {2}. Для проверки содержимого используйте «Восстановить файлы…».</system:String>
+    <system:String x:Key="UiCheckTheDatabaseFileOrSqlConnection" xml:space="preserve">Проверка из окна программы, от его пользователя. Доступ службы этим не подтверждается. Проверить файл базы или SQL-подключение без создания резервной копии. Для PostgreSQL нужен psql рядом с pg_dump.</system:String>
+    <system:String x:Key="UiSizeBytesEncryptionSha256" xml:space="preserve">{0}&#10;{1}&#10;Размер: {2} байт&#10;Шифрование: {3}&#10;SHA256: {4}&#10;{5}&#10;{6}</system:String>
+    <system:String x:Key="UiSourceChangedPreviousNewCreateASeparate" xml:space="preserve">Источник «{0}» изменён.&#10;Было: {1}&#10;Стало: {2}&#10;&#10;Создать отдельное задание с выключенным расписанием?&#10;«Нет» изменит существующее задание. Старые копии останутся в журнале.</system:String>
+    <system:String x:Key="UiChangeOnlyThisJobSScheduleChanges" xml:space="preserve">Изменить расписание только выбранного задания. Планировщик учтёт изменение при следующем обновлении заданий. Копии, уже принятые к выполнению, не отменяются. Для выполнения расписания включите автоматическое копирование.</system:String>
+    <system:String x:Key="UiExpired" xml:space="preserve">Срок истёк</system:String>
+    <system:String x:Key="UiSending" xml:space="preserve">Отправляется</system:String>
+    <system:String x:Key="UiPreviousChannel" xml:space="preserve">Прежний канал</system:String>
+    <system:String x:Key="UiQueueEmpty2" xml:space="preserve">Очередь пуста.</system:String>
+    <system:String x:Key="UiAwaitingRetry" xml:space="preserve">Ожидает повтора</system:String>
+    <system:String x:Key="UiOutcomeUnknown" xml:space="preserve">Исход неизвестен</system:String>
+    <system:String x:Key="UiAcceptedByService" xml:space="preserve">Принято сервисом</system:String>
+    <system:String x:Key="UiActionRequired" xml:space="preserve">Требуется действие</system:String>
+    <system:String x:Key="UiCancelSelectedDelivery" xml:space="preserve">Отменить выбранную доставку?</system:String>
+    <system:String x:Key="UiSelectedDeliveryCanceled" xml:space="preserve">Выбранная доставка отменена.</system:String>
+    <system:String x:Key="UiSelectedDeliveryQueuedForRetry" xml:space="preserve">Выбранная доставка поставлена на повтор.</system:String>
+    <system:String x:Key="UiRetry2" xml:space="preserve">Повтор {0:dd.MM HH:mm:ss}</system:String>
+    <system:String x:Key="UiAccepted" xml:space="preserve">Принято {0:dd.MM HH:mm:ss}</system:String>
+    <system:String x:Key="UiMessageMayAlreadyHaveBeenAcceptedRetry" xml:space="preserve">Сообщение могло быть принято. Повторить доставку с риском дубля?</system:String>
+    <system:String x:Key="UiRunFinished" xml:space="preserve">Завершение запуска {0:dd.MM HH:mm}</system:String>
+    <system:String x:Key="UiCannotReadQueueCheckProfileAccessAnd" xml:space="preserve">Не удалось прочитать очередь. Проверьте доступ к профилю и обновите список.</system:String>
+    <system:String x:Key="UiCannotChangeDeliveryCheckQueueAccessAnd" xml:space="preserve">Не удалось изменить доставку. Проверьте доступ к очереди и обновите список.</system:String>
+    <system:String x:Key="UiPendingDeliveriesShowingOf" xml:space="preserve">Незавершённых доставок: {0} · показано: {1}–{2} из {3}</system:String>
+    <system:String x:Key="UiInstructions" xml:space="preserve">Инструкция:</system:String>
+    <system:String x:Key="UiChangeChannel" xml:space="preserve">Изменение канала</system:String>
+    <system:String x:Key="UiWaitingForBackgroundAgent" xml:space="preserve">Ожидание ответа фонового агента…</system:String>
+    <system:String x:Key="UiSpBackupTestNotificationConnectionConfigured" xml:space="preserve">SP Backup: тестовое оповещение. Подключение настроено.</system:String>
+    <system:String x:Key="UiEnterADifferentBotTokenOrClear" xml:space="preserve">Введите токен другого бота или снимите отметку о замене.</system:String>
+    <system:String x:Key="UiChannelChangedBeforeTestSaveSettingsAnd" xml:space="preserve">Канал изменился до теста. Сохраните настройки и повторите.</system:String>
+    <system:String x:Key="UiSavedAppAndAgentWillApplySettings" xml:space="preserve">Сохранено. Программа и агент применят настройки автоматически.</system:String>
+    <system:String x:Key="UiEnableTheChannelAndSaveChangesBefore" xml:space="preserve">Включите канал и сохраните изменения перед тестом через агент.</system:String>
+    <system:String x:Key="UiCannotReadNotificationSettingsSavingDisabled" xml:space="preserve">Не удалось прочитать настройки оповещений. Сохранение отключено.</system:String>
+    <system:String x:Key="UiCannotRetrieveBackgroundAgentResultCheckProfile" xml:space="preserve">Не удалось получить результат фонового агента. Проверьте доступ к профилю.</system:String>
+    <system:String x:Key="UiCouldNotSaveSettingsOrTokenCheck" xml:space="preserve">Не удалось сохранить настройки или токен. Проверьте доступ к профилю Windows.</system:String>
+    <system:String x:Key="UiServiceAcceptedTheTestCheckYourChat" xml:space="preserve">Сервис принял тестовое сообщение. Проверьте его в чате и сохраните настройки.</system:String>
+    <system:String x:Key="UiServiceAcceptedTheTestFromBackgroundAgent" xml:space="preserve">Сервис принял тест от фонового агента (PID {0}). Проверьте чат.</system:String>
+    <system:String x:Key="UiTestFailedCheckNotificationsAndWindowsProfile" xml:space="preserve">Не удалось выполнить тест. Проверьте настройки оповещений и доступ к профилю Windows.</system:String>
+    <system:String x:Key="UiPendingMessagesForPreviousChannelsWillBe" xml:space="preserve">Ожидающие сообщения для прежних каналов ({0}) будут отменены. Продолжить?</system:String>
+    <system:String x:Key="UiSelectRecoveryFolder" xml:space="preserve">Выберите папку для восстановления</system:String>
+    <system:String x:Key="UiIncompleteBackupSomeFilesHaveEarlierVersions" xml:space="preserve">Копия с пропусками. Для некоторых файлов доступна прежняя версия.</system:String>
+    <system:String x:Key="UiBackupFromArchives" xml:space="preserve">Копия от {0:dd.MM.yyyy HH:mm} · архивов: {1}</system:String>
+    <system:String x:Key="UiFile3" xml:space="preserve">Файл</system:String>
+    <system:String x:Key="UiEarlierFileVersion" xml:space="preserve">Прежняя версия файла</system:String>
+    <system:String x:Key="UiFolderAndAllContents" xml:space="preserve">Папка со всем содержимым</system:String>
+    <system:String x:Key="UiSelected" xml:space="preserve">Выбрано: {0}</system:String>
+    <system:String x:Key="UiError3" xml:space="preserve">Ошибка.</system:String>
+    <system:String x:Key="UiWarning" xml:space="preserve">Внимание.</system:String>
+    <system:String x:Key="UiCode" xml:space="preserve">Код {0}.</system:String>
+    <system:String x:Key="UiStorage4" xml:space="preserve">Хранилище №{0}.</system:String>
+    <system:String x:Key="UiWarningSourceBackupContainsOmissions" xml:space="preserve">Внимание: в исходной копии есть пропуски.</system:String>
+    <system:String x:Key="UiFileInUseCloseItAndRetry" xml:space="preserve">Файл занят. Завершите работу с файлом и повторите копирование.</system:String>
+    <system:String x:Key="UiCheckHostAndShareAvailabilityFromThe" xml:space="preserve">Проверьте доступность узла и сетевой папки с компьютера агента.</system:String>
+    <system:String x:Key="UiCheckServerAddressAndAccountPermissionsAgainst" xml:space="preserve">Проверьте адрес сервера и права учётной записи по коду ответа HTTP.</system:String>
+    <system:String x:Key="UiFileOrFolderMissingCheckPathAnd" xml:space="preserve">Файл или папка не найдены. Проверьте путь и доступность диска для службы.</system:String>
+    <system:String x:Key="UiCheckServerNameCertificateExpirationAndIssuer" xml:space="preserve">Проверьте имя сервера, срок действия сертификата и доверие к его издателю.</system:String>
+    <system:String x:Key="UiAnotherConnectionToThisServerExistsUse" xml:space="preserve">Есть другое подключение к серверу. Согласуйте учётные данные для всех его папок.</system:String>
+    <system:String x:Key="UiFilesSkippedCheckTheListCloseAffected" xml:space="preserve">Пропущены файлы. Откройте список пропусков, освободите файлы и создайте новую копию.</system:String>
+    <system:String x:Key="UiSomeDeliveriesUnconfirmedCheckDestinationsAndAccess" xml:space="preserve">Доставка подтверждена не везде. Проверьте назначения и доступ через сервер управления.</system:String>
+    <system:String x:Key="UiCleanupIncompleteCheckDeletePermissionsAndChain" xml:space="preserve">Очистка не завершена. Проверьте права на удаление и целостность цепочки перед очисткой.</system:String>
+    <system:String x:Key="UiNetworkLoginRejectedUpdateCredentialsAndVerify" xml:space="preserve">Вход в сетевую папку отклонён. Обновите логин и пароль и проверьте доступ от имени службы.</system:String>
+    <system:String x:Key="UiAccessDeniedCheckReadAccessToSource" xml:space="preserve">Отказано в доступе. Проверьте права исполнителя на чтение источника и запись в назначение.</system:String>
+    <system:String x:Key="UiRetryDeliveryFromRunHistoryAfterChecking" xml:space="preserve">Готовую копию можно отправить повторно из истории запусков. Проверьте доступ к хранилищам.</system:String>
+    <system:String x:Key="UiInsufficientSpaceCheckQuotaWorkingFolderAnd" xml:space="preserve">Недостаточно места. Проверьте квоту, свободное место в рабочей папке и на диске назначения.</system:String>
+    <system:String x:Key="UiSomeDeliveriesUnconfirmedFixTheIssueAnd" xml:space="preserve">Доставка подтверждена не везде. Устраните причину и повторите доставку из истории запусков.</system:String>
+    <system:String x:Key="UiRedeliveryCompleteAllDestinationsConfirmedOriginalError" xml:space="preserve">Повторная доставка завершена. Все назначения подтверждены. Исходная ошибка сохранена в истории.</system:String>
+    <system:String x:Key="UiNewBackupUnconfirmedCheckSourceAndStorage" xml:space="preserve">Новая копия не подтверждена. Проверьте источник и хранилища через «Проверить» и откройте журнал.</system:String>
+    <system:String x:Key="UiConnectingToServer" xml:space="preserve">Подключение к серверу…</system:String>
+    <system:String x:Key="UiConnectionFailed" xml:space="preserve">Подключение не выполнено:</system:String>
+    <system:String x:Key="UiEnterTheInvitationCodeFromTheServer" xml:space="preserve">Введите код приглашения из панели сервера.</system:String>
+    <system:String x:Key="UiSqlServerDisableCertificateValidation" xml:space="preserve">MS SQL: отключение проверки сертификата</system:String>
+    <system:String x:Key="UiSqlServerServerControlledEncryption" xml:space="preserve">MS SQL · шифрование по требованию сервера</system:String>
+    <system:String x:Key="UiAllowConnectionsWithoutCertificateValidationForThis" xml:space="preserve">Разрешить подключение без проверки сертификата для этого задания?</system:String>
+    <system:String x:Key="UiAnImpersonatedServerCouldExposeDataAnd" xml:space="preserve">При подмене сервера злоумышленник может получить данные и учётные сведения.</system:String>
+    <system:String x:Key="UiOnlyEnableThisForAKnownServer" xml:space="preserve">Включайте эту настройку только для известного сервера в доверенной сети.</system:String>
+    <system:String x:Key="UiIfTheServerRequiresEncryptionSpBackup" xml:space="preserve">Если сервер потребует шифрование, SP Backup примет его сертификат без проверки.</system:String>
+    <system:String x:Key="UiConnectionStaysEncryptedSpBackupCannotVerify" xml:space="preserve">Соединение останется зашифрованным, но SP Backup не сможет проверить подлинность MS SQL.</system:String>
+    <system:String x:Key="UiThisPermitsServersUsingSelfSignedOr" xml:space="preserve">Это позволяет подключаться к серверу с самоподписанным или недоверенным сертификатом.</system:String>
+    <system:String x:Key="UiEncryptionWillBeUsedIfRequiredBy" xml:space="preserve">Если сервер требует шифрование, оно будет использовано. Разрешить этот режим для данного задания?</system:String>
+    <system:String x:Key="UiIfSqlServerAllowsUnencryptedConnectionsJob" xml:space="preserve">Если MS SQL допускает подключение без шифрования, трафик этого задания может передаваться открытым текстом.</system:String>
+    <system:String x:Key="UiInvalidSourceTime" xml:space="preserve">Время источника некорректно</system:String>
+    <system:String x:Key="UiSelectedState" xml:space="preserve">Выбран</system:String>
+    <system:String x:Key="UiComputerLocalTime" xml:space="preserve">Местное время компьютера</system:String>
+    <system:String x:Key="UiHubStartError">Публичный узел не запущен. Проверьте настройки и свободный локальный порт; копирование продолжается.</system:String>
 </ResourceDictionary>

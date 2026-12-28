@@ -27,8 +27,8 @@ public partial class DestinationWindow : Window
         this.credentials = credentials;
         Storage.ItemsSource = new Dictionary<StorageKind, string>
         {
-            [StorageKind.LocalDirectory] = "Локальный диск", [StorageKind.NetworkShare] = "Сетевая папка (UNC)",
-            [StorageKind.Ftp] = "FTP / FTPS", [StorageKind.GoogleDrive] = "Google Drive", [StorageKind.RemoteGateway] = "Шлюз хранилища (Proxmox)"
+            [StorageKind.LocalDirectory] = DesktopLanguage.Text("UiWizardDisk"), [StorageKind.NetworkShare] = DesktopLanguage.Text("UiWizardShare"),
+            [StorageKind.Ftp] = "FTP / FTPS", [StorageKind.GoogleDrive] = "Google Drive", [StorageKind.RemoteGateway] = DesktopLanguage.Text("UiWizardGateway")
         };
         ftpAccess = initial?.Ftp;
         googleDriveSettings = initial?.GoogleDrive;
@@ -43,7 +43,7 @@ public partial class DestinationWindow : Window
         Storage.SelectedValue = initial?.StorageKind ?? StorageKind.LocalDirectory;
         NetworkUseCredentials.IsChecked = initial?.NetworkShare is not null; UpdateNetworkStatus();
         UpdateFtpAccessStatus();
-        if (initial is not null) SaveButton.Content = "Применить";
+        if (initial is not null) SaveButton.Content = DesktopLanguage.Text("UiApply");
     }
 
     private void Storage_Changed(object sender, SelectionChangedEventArgs e)
@@ -58,21 +58,21 @@ public partial class DestinationWindow : Window
         GoogleDrivePanel.Visibility = cloud ? Visibility.Visible : Visibility.Collapsed;
         DestinationLabel.Visibility = DestinationPanel.Visibility = PathHint.Visibility = cloud || kind == StorageKind.RemoteGateway ? Visibility.Collapsed : Visibility.Visible;
         RemotePanel.Visibility = kind == StorageKind.RemoteGateway ? Visibility.Visible : Visibility.Collapsed;
-        RemoteStatus.Text = remoteGateway is null ? "Шлюз не подключён." : "Шлюз " + remoteGateway.GatewayId.ToString("N")[..8];
-        GoogleDriveStatus.Text = googleDriveSettings is null ? "Аккаунт пока не подключён." : "Подключено · папка «" + googleDriveSettings.FolderName + "».";
+        RemoteStatus.Text = remoteGateway is null ? DesktopLanguage.Text("UiGatewayDisconnected") : (DesktopLanguage.Text("UiWizardGatewayShort") + " ") + remoteGateway.GatewayId.ToString("N")[..8];
+        GoogleDriveStatus.Text = googleDriveSettings is null ? DesktopLanguage.Text("UiNoAccountConnected") : DesktopLanguage.Text("UiConnectedFolder") + googleDriveSettings.FolderName + "».";
         FtpPanel.Visibility = kind == StorageKind.Ftp ? Visibility.Visible : Visibility.Collapsed;
         BrowseButton.Visibility = kind is StorageKind.Ftp or StorageKind.GoogleDrive or StorageKind.RemoteGateway ? Visibility.Collapsed : Visibility.Visible;
         PathHint.Text = kind switch
         {
-            StorageKind.NetworkShare => @"Укажите сетевую папку: \\server\share\backups. Для NAS можно задать отдельный логин и пароль ниже.",
-            StorageKind.Ftp => "Укажите папку на FTP-сервере, например /backups. FTPS проверяет сертификат сервера.",
-            _ => @"Укажите полный путь, например D:\Backups. Папка будет создана при копировании."
+            StorageKind.NetworkShare => DesktopLanguage.Text("UiEnterANetworkPathSuchAsServer"),
+            StorageKind.Ftp => DesktopLanguage.Text("UiEnterAnFtpFolderSuchAsBackups"),
+            _ => DesktopLanguage.Text("UiEnterAFullPathSuchAsD")
         };
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Выберите папку для дополнительных копий" };
+        var dialog = new OpenFolderDialog { Title = DesktopLanguage.Text("UiSelectAnAdditionalBackupFolder") };
         if (dialog.ShowDialog(this) == true) Destination.Text = dialog.FolderName;
     }
 
@@ -86,7 +86,7 @@ public partial class DestinationWindow : Window
     {
         if (CredentialsStatus is null) return;
         var key = int.TryParse(FtpPort.Text, out var port) ? FtpKeyFor(port) : null;
-        FtpCredentialsButton.Content = key is null ? "Задать доступ FTP…" : "Изменить доступ FTP…";
+        FtpCredentialsButton.Content = key is null ? DesktopLanguage.Text("UiWizardSetFtp") : DesktopLanguage.Text("UiChangeFtpCredentials");
         CredentialsStatus.Text = FtpAccessDraft.Status(ftpAccess, key, ftpAccessEdited);
     }
 
@@ -119,7 +119,7 @@ public partial class DestinationWindow : Window
         var dialog = new GoogleDriveWindow(googleDriveFolder, googleDriveSettings?.CredentialKey) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         googleDriveSettings = dialog.Settings; googleDriveFolder = dialog.FolderId; Destination.Text = googleDriveFolder;
-        GoogleDriveStatus.Text = "Подключено · папка «" + googleDriveSettings!.FolderName + "».";
+        GoogleDriveStatus.Text = DesktopLanguage.Text("UiConnectedFolder") + googleDriveSettings!.FolderName + "».";
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -129,7 +129,7 @@ public partial class DestinationWindow : Window
         if (!string.IsNullOrWhiteSpace(KeepLast.Text))
         {
             if (!int.TryParse(KeepLast.Text.Trim(), out var count) || count < 1)
-            { Status.Text = "Укажите число хранимых копий: минимум 1, или оставьте поле пустым."; KeepLast.Focus(); return; }
+            { Status.Text = DesktopLanguage.Text("UiEnterARetentionCountOfAtLeast"); KeepLast.Focus(); return; }
             keepLast = count;
         }
         var port = 21;
@@ -139,7 +139,7 @@ public partial class DestinationWindow : Window
             if (error is not null) { Status.Text = error; return; }
             if (FtpKeyFor(port) is null)
             {
-                Status.Text = "Нажмите «Задать доступ FTP…» и введите данные для указанного сервера.";
+                Status.Text = DesktopLanguage.Text("UiEnterFtpAccess");
                 FtpCredentialsButton.BringIntoView();
                 FtpCredentialsButton.Focus();
                 return;
@@ -151,19 +151,19 @@ public partial class DestinationWindow : Window
             RemoteGateway = kind == StorageKind.RemoteGateway ? remoteGateway : null,
             Ftp = kind == StorageKind.Ftp ? new FtpSettings { Host = FtpHost.Text.Trim(), Port = port,
                 UseTls = FtpTls.IsChecked == true, CredentialKey = FtpKeyFor(port) ?? "" } : null };
-        var errors = destination.ApplyTo(new BackupJob { Name = "Хранилище", Source = "check", ArchiveCopies = true,
+        var errors = destination.ApplyTo(new BackupJob { Name = DesktopLanguage.Text("UiStorage"), Source = "check", ArchiveCopies = true,
             ArchivePasswordKey = kind == StorageKind.RemoteGateway ? "validation-only" : null }).Validate().ToList();
         if (kind is StorageKind.LocalDirectory or StorageKind.NetworkShare && !Path.IsPathFullyQualified(destination.DestinationDirectory))
-            errors.Add("Укажите полный путь к папке копий.");
+            errors.Add(DesktopLanguage.Text("UiEnterTheFullBackupFolderPath"));
         if (errors.Count != 0) { Status.Text = errors[0]; return; }
         Result = destination;
         DialogResult = true;
     }
     private async void RemoteImport_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Подключение шлюза (*.json)|*.json" };
+        var dialog = new OpenFileDialog { Filter = DesktopLanguage.Text("UiGatewayConnectionJsonJson") };
         if (dialog.ShowDialog(this) != true) return;
-        try { remoteGateway = await new WindowsRemoteGatewayConnections(DesktopPaths.DataDirectory).ImportAsync(dialog.FileName); Destination.Text = "remote"; RemoteStatus.Text = "Шлюз " + remoteGateway.GatewayId.ToString("N")[..8]; }
-        catch (Exception error) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); Status.Text = "Не удалось импортировать подключение шлюза."; }
+        try { remoteGateway = await new WindowsRemoteGatewayConnections(DesktopPaths.DataDirectory).ImportAsync(dialog.FileName); Destination.Text = "remote"; RemoteStatus.Text = (DesktopLanguage.Text("UiWizardGatewayShort") + " ") + remoteGateway.GatewayId.ToString("N")[..8]; }
+        catch (Exception error) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); Status.Text = DesktopLanguage.Text("UiCouldNotImportGatewayConnection"); }
     }
 }

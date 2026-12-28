@@ -14,7 +14,7 @@ public partial class MainWindow
     private void StorageBridgeHelp_Click(object sender, RoutedEventArgs e)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Help", "storage-bridge.txt")) { UseShellExecute = true }); }
-        catch { Status.Text = "Инструкция находится в Help/storage-bridge.txt в папке программы."; }
+        catch { Status.Text = DesktopLanguage.Text("UiSeeHelpStorageBridgeTxtInThe"); }
     }
     private async Task InitializeRemoteHubAsync()
     {
@@ -22,32 +22,32 @@ public partial class MainWindow
         {
             var path = Path.Combine(DesktopPaths.DataDirectory, "remote-hub.json");
             if (File.Exists(path))
-            { var options = await RemoteConfiguration.ReadAsync<HubOptions>(path); options.Validate(); HubStatus.Text = options.Enabled ? "Узел включён в настройках · локальный порт " + options.Port + ". Публикация HTTPS выполняется через Caddy / IIS / Apache." : "Узел выключен."; }
+            { var options = await RemoteConfiguration.ReadAsync<HubOptions>(path); options.Validate(); HubStatus.Text = options.Enabled ? (DesktopLanguage.Text("UiHubEnabledLocalPort") + " ") + options.Port + DesktopLanguage.Text("UiServeOverHttpsUsingCaddyIisOr") : DesktopLanguage.Text("UiHubDisabled"); }
         }
-        catch { HubStatus.Text = "Не удалось прочитать настройки публичного узла."; }
+        catch { HubStatus.Text = DesktopLanguage.Text("UiCouldNotReadPublicHubSettings"); }
     }
     private void UpdateRemoteGatewayStatus()
     {
-        if (RemoteGatewayStatus is not null) RemoteGatewayStatus.Text = remoteGatewaySettings is null ? "Шлюз не подключён. Импортируйте client-pairing.json из настройки контейнера."
-            : "Шлюз " + remoteGatewaySettings.GatewayId.ToString("N")[..8] + " · " + remoteGatewaySettings.Endpoint;
+        if (RemoteGatewayStatus is not null) RemoteGatewayStatus.Text = remoteGatewaySettings is null ? DesktopLanguage.Text("UiGatewayDisconnectedImportClientPairingJsonFrom")
+            : (DesktopLanguage.Text("UiWizardGatewayShort") + " ") + remoteGatewaySettings.GatewayId.ToString("N")[..8] + " · " + remoteGatewaySettings.Endpoint;
     }
     private async void RemoteGatewayImport_Click(object sender, RoutedEventArgs e)
     {
         if (!editorOpen || persisting) return;
-        var file = new OpenFileDialog { Filter = "Подключение шлюза (*.json)|*.json", Title = "Подключить шлюз хранилища" };
+        var file = new OpenFileDialog { Filter = DesktopLanguage.Text("UiGatewayConnectionJsonJson"), Title = DesktopLanguage.Text("UiConnectStorageGateway") };
         if (file.ShowDialog(this) != true) return;
         try
         {
             remoteGatewaySettings = await new WindowsRemoteGatewayConnections(DesktopPaths.DataDirectory).ImportAsync(file.FileName);
             Destination.Text = "remote"; EncryptArchive.IsChecked = true; ArchiveCopies.IsChecked = true;
             UpdateRemoteGatewayStatus(); EditorFieldChanged(sender, e);
-            Status.Text = "Шлюз подключён. Задайте пароль архива. Файл client-pairing.json содержит секреты — храните его защищённо.";
+            Status.Text = DesktopLanguage.Text("UiGatewayConnectedSetAnArchivePasswordKeep");
         }
-        catch (Exception error) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); Status.Text = "Не удалось импортировать подключение шлюза. Проверьте файл и доступ к защищённому хранилищу Windows."; }
+        catch (Exception error) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); Status.Text = DesktopLanguage.Text("UiCouldNotImportGatewayConnectionCheckFile"); }
     }
     private async void HubImport_Click(object sender, RoutedEventArgs e)
     {
-        var file = new OpenFileDialog { Filter = "Настройки публичного узла (*.json)|*.json", Title = "Импортировать hub.json" };
+        var file = new OpenFileDialog { Filter = DesktopLanguage.Text("UiPublicHubSettingsJsonJson"), Title = DesktopLanguage.Text("UiImportHubJson2") };
         if (file.ShowDialog(this) != true) return;
         try
         {
@@ -63,9 +63,9 @@ public partial class MainWindow
             var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try { await File.WriteAllTextAsync(temporary, System.Text.Json.JsonSerializer.Serialize(options, RemoteConfiguration.Json)); File.Move(temporary, target, true); }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
-            HubStatus.Text = "Узел включён на локальном порту " + options.Port + ". Опубликуйте его через Caddy, IIS или Apache с HTTPS и WebSocket.";
+            HubStatus.Text = (DesktopLanguage.Text("UiHubEnabledOnLocalPort") + " ") + options.Port + DesktopLanguage.Text("UiPublishViaCaddyIisOrApacheWith");
         }
-        catch (Exception error) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); HubStatus.Text = "Не удалось импортировать настройки публичного узла."; }
+        catch (Exception error) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error); HubStatus.Text = DesktopLanguage.Text("UiCouldNotImportPublicHubSettings"); }
     }
     private async void HubDisable_Click(object sender, RoutedEventArgs e)
     {
@@ -76,8 +76,8 @@ public partial class MainWindow
             var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try { await File.WriteAllTextAsync(temporary, System.Text.Json.JsonSerializer.Serialize(options with { Enabled = false }, RemoteConfiguration.Json)); File.Move(temporary, path, true); }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
-            HubStatus.Text = "Публичный узел выключается. Соединения шлюзов будут закрыты.";
+            HubStatus.Text = DesktopLanguage.Text("UiDisablingPublicHubGatewayConnectionsWillClose");
         }
-        catch { HubStatus.Text = "Не удалось выключить узел. Проверьте доступ к профилю."; }
+        catch { HubStatus.Text = DesktopLanguage.Text("UiCouldNotDisableHubCheckProfileAccess"); }
     }
 }

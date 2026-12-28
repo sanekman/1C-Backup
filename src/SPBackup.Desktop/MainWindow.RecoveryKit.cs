@@ -18,9 +18,9 @@ public partial class MainWindow
     {
         if (!RecoveryKitsButton.IsEnabled) return;
         var menu = new ContextMenu { PlacementTarget = RecoveryKitsButton, Placement = PlacementMode.Bottom };
-        var open = new MenuItem { Header = "Открыть комплект…" };
+        var open = new MenuItem { Header = DesktopLanguage.Text("UiOpenKit") };
         open.Click += OpenRecoveryKit_Click;
-        var create = new MenuItem { Header = "Сохранить комплект выбранной копии…", IsEnabled = RestoreFilesButton.IsEnabled };
+        var create = new MenuItem { Header = DesktopLanguage.Text("UiSaveKitForSelectedBackup"), IsEnabled = RestoreFilesButton.IsEnabled };
         create.Click += ExportRecoveryKit_Click;
         menu.Items.Add(open);
         menu.Items.Add(create);
@@ -35,13 +35,13 @@ public partial class MainWindow
         var historical = ReadFormerStorage(row.Record, job);
         if (historical is not null)
         {
-            if (MessageBox.Show(this, $"Прочитать архивы из прежнего хранилища {historical.DestinationDirectory} с доступом текущего пользователя Windows?",
-                "Сохранить комплект", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
+            if (MessageBox.Show(this, string.Format(DesktopLanguage.Text("UiReadArchivesFromPreviousLocationAsThe"), historical.DestinationDirectory),
+                DesktopLanguage.Text("UiSaveKit"), MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) return;
             job = historical;
         }
         var chain = copyRestoreChain;
         var records = copyRows.Select(copy => copy.Record).ToArray();
-        var picker = new OpenFolderDialog { Title = "Выберите папку для комплекта восстановления" };
+        var picker = new OpenFolderDialog { Title = DesktopLanguage.Text("UiSelectARecoveryKitFolder") };
         if (!(RecoveryKitExportFolderOverride?.Invoke(picker) ?? picker.ShowDialog(this) == true)) return;
         using var lease = AcquireEngineOrReport();
         if (lease is null) return;
@@ -51,7 +51,7 @@ public partial class MainWindow
         try
         {
             var progress = BeginCopyExportProgress();
-            CopyVerificationStatus.Text = "Сохраняются и проверяются архивы комплекта…";
+            CopyVerificationStatus.Text = DesktopLanguage.Text("UiSavingAndVerifyingRecoveryArchives");
             var selectedCatalog = EffectiveCatalog;
             var mixed = (chain.Count == 0 || await Task.Run(() => FirstMissingLocalArchive(chain), cancellation.Token) is not null)
                 && await Task.Run(() => TryMultiStorageChain(row.Record, job, records, checkLocalAvailability: true), cancellation.Token) is not null;
@@ -59,38 +59,38 @@ public partial class MainWindow
             if (mixed || job.StorageJobs.Count > 1)
             {
                 var decision = MessageBox.Show(this, mixed
-                        ? "Для комплекта нужны дополнительные хранилища. Разрешить их чтение?"
-                        : "Если нужный архив недоступен, разрешить прочитать ту же версию в другом хранилище задания?",
-                    "Сохранить комплект", mixed ? MessageBoxButton.OKCancel : MessageBoxButton.YesNoCancel, MessageBoxImage.Information);
+                        ? DesktopLanguage.Text("UiTheKitRequiresAdditionalStorageLocationsAllow")
+                        : DesktopLanguage.Text("UiIfAnArchiveIsUnavailableAllowReading"),
+                    DesktopLanguage.Text("UiSaveKit"), mixed ? MessageBoxButton.OKCancel : MessageBoxButton.YesNoCancel, MessageBoxImage.Information);
                 if (decision == MessageBoxResult.Cancel)
                 {
-                    CopyVerificationStatus.Text = "Сохранение комплекта отменено.";
+                    CopyVerificationStatus.Text = DesktopLanguage.Text("UiKitSaveCanceled");
                     return;
                 }
                 allowOtherDestinations = decision is MessageBoxResult.Yes or MessageBoxResult.OK;
             }
             var path = await Task.Run(() => new FileRecoveryKit(backupStorage).ExportAsync(row.Record, job, selectedCatalog,
                 picker.FolderName, allowOtherDestinations, cancellation.Token, progress));
-            CopyVerificationStatus.Text = "Комплект сохранён: " + path + (row.Record.Backup.ArchivePasswordKey is null
-                ? "" : ". Для восстановления понадобится пароль архива.");
+            CopyVerificationStatus.Text = (DesktopLanguage.Text("UiKitSaved") + " ") + path + (row.Record.Backup.ArchivePasswordKey is null
+                ? "" : DesktopLanguage.Text("UiRecoveryRequiresTheArchivePassword"));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        { CopyVerificationStatus.Text = "Сохранение комплекта отменено."; }
+        { CopyVerificationStatus.Text = DesktopLanguage.Text("UiKitSaveCanceled"); }
         catch (Exception error)
-        { CopyVerificationStatus.Text = "Комплект не сохранён: " + error.Message; }
+        { CopyVerificationStatus.Text = (DesktopLanguage.Text("UiKitNotSaved") + " ") + error.Message; }
         finally { EndCopyExportProgress(); copyVerification = null; UpdateRunControls(); }
     }
 
     private async void OpenRecoveryKit_Click(object sender, RoutedEventArgs e)
     {
         if (!RecoveryKitsButton.IsEnabled) return;
-        var picker = new OpenFileDialog { Title = "Откройте описание комплекта восстановления",
-            Filter = "Описание комплекта SP Backup|recovery.json", CheckFileExists = true };
+        var picker = new OpenFileDialog { Title = DesktopLanguage.Text("UiOpenRecoveryKitManifest"),
+            Filter = DesktopLanguage.Text("UiSpBackupKitManifestRecoveryJson"), CheckFileExists = true };
         if (!(RecoveryKitOpenFileOverride?.Invoke(picker) ?? picker.ShowDialog(this) == true)) return;
         var folder = Path.GetDirectoryName(picker.FileName);
         if (folder is null || !string.Equals(Path.GetFileName(picker.FileName), FileRecoveryKit.ManifestName, StringComparison.OrdinalIgnoreCase))
         {
-            CopyVerificationStatus.Text = "Выберите файл recovery.json из комплекта.";
+            CopyVerificationStatus.Text = DesktopLanguage.Text("UiSelectRecoveryJsonFromTheKit");
             return;
         }
         using var lease = AcquireEngineOrReport();
@@ -109,13 +109,13 @@ public partial class MainWindow
             var workRoot = EffectiveWorkDirectory;
             var result = await Task.Run(() => FileRecoveryKit.RestoreAsync(folder, parent, workRoot, dialog.ArchivePassword,
                 cancellation.Token, progress));
-            CopyVerificationStatus.Text = $"Из комплекта восстановлено файлов: {result.Files}. Папка: {result.Directory}"
-                + (result.SkippedPaths is { Count: > 0 } skipped ? $" · Файлов с пропущенной новой версией: {skipped.Count}." : "");
+            CopyVerificationStatus.Text = string.Format(DesktopLanguage.Text("UiFilesRestoredFromKitFolder"), result.Files, result.Directory)
+                + (result.SkippedPaths is { Count: > 0 } skipped ? (" " + string.Format(DesktopLanguage.Text("UiFilesMissingCurrentVersions"), skipped.Count)) : "");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        { CopyVerificationStatus.Text = "Восстановление комплекта отменено."; }
+        { CopyVerificationStatus.Text = DesktopLanguage.Text("UiKitRecoveryCanceled"); }
         catch (Exception error)
-        { CopyVerificationStatus.Text = "Не удалось восстановить комплект: " + error.Message; }
+        { CopyVerificationStatus.Text = (DesktopLanguage.Text("UiCouldNotRestoreKit") + " ") + error.Message; }
         finally { EndCopyExportProgress(); copyVerification = null; UpdateRunControls(); }
     }
 }

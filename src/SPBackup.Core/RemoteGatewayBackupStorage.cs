@@ -17,15 +17,15 @@ public sealed record RemoteGatewaySettings
             using var peer = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificate(Convert.FromBase64String(PeerCertificate));
             return [];
         }
-        catch { return ["Импортируйте файл подключения шлюза хранилища."]; }
+        catch { return [AgentText.Get("Импортируйте файл подключения шлюза хранилища.")]; }
     }
     public static Guid ObjectId(BackupJob job, StoredBackup backup)
     {
         if (job.RemoteGateway is null || !Uri.TryCreate(backup.Location, UriKind.Absolute, out var uri) || uri.Scheme != "onec-remote"
             || uri.Host != job.RemoteGateway.GatewayId.ToString("N") || uri.Port != -1 || uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-            throw new InvalidDataException("Копия не принадлежит этому шлюзу.");
+            throw new InvalidDataException(AgentText.Get("Копия не принадлежит этому шлюзу."));
         var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 2 || parts[0] != job.Id.ToString("N") || !Guid.TryParseExact(parts[1], "N", out var id)) throw new InvalidDataException("Копия не принадлежит этому заданию.");
+        if (parts.Length != 2 || parts[0] != job.Id.ToString("N") || !Guid.TryParseExact(parts[1], "N", out var id)) throw new InvalidDataException(AgentText.Get("Копия не принадлежит этому заданию."));
         return id;
     }
 }
@@ -48,6 +48,6 @@ public sealed class RemoteGatewayBackupStorage(RemoteStorageClient client) : IBa
     public async Task VerifyAsync(StoredBackup backup, BackupJob job, CancellationToken cancellationToken = default)
     {
         var value = await client.StatAsync(job.Id, RemoteGatewaySettings.ObjectId(job, backup), cancellationToken);
-        if (value.Length != backup.Length || !value.Sha256.Equals(backup.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Удалённая копия изменилась.");
+        if (value.Length != backup.Length || !value.Sha256.Equals(backup.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(AgentText.Get("Удалённая копия изменилась."));
     }
 }

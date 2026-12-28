@@ -55,7 +55,7 @@ internal sealed record PendingDelivery(string Scope, DateTimeOffset CompletedUtc
             var archive = Path.Combine(work, "archive");
             if (directory != Path.Combine(archive, run.RunId.ToString("N")) ||
                 !path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Архив не принадлежит запуску.");
+                throw new InvalidDataException(AgentText.Get("Архив не принадлежит запуску."));
             FileBackupPaths.RejectReparse(work);
             FileBackupPaths.RejectReparse(archive);
             FileBackupPaths.RejectReparse(directory);
@@ -64,7 +64,7 @@ internal sealed record PendingDelivery(string Scope, DateTimeOffset CompletedUtc
             FileBackupPaths.RejectReparse(work);
         else if (job.Kind != DatabaseKind.SqlServer || job.SqlServer is null ||
             run.PendingCleanup?.SqlSource?.Path != path || !PendingWorkCleanup.IsSqlSource(path, job.SqlServer))
-            throw new InvalidDataException("Файл не принадлежит запуску.");
+            throw new InvalidDataException(AgentText.Get("Файл не принадлежит запуску."));
 
         FileBackupPaths.RejectReparse(path);
         var lease = File.OpenRead(path);
@@ -72,7 +72,7 @@ internal sealed record PendingDelivery(string Scope, DateTimeOffset CompletedUtc
         {
             if (lease.Length != Artifact.Length || !string.Equals(Artifact.Sha256,
                 Convert.ToHexString(await SHA256.HashDataAsync(lease, token)), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Готовая копия изменилась. Размер или SHA-256 не совпадает.");
+                throw new InvalidDataException(AgentText.Get("Готовая копия изменилась. Размер или SHA-256 не совпадает."));
             return lease;
         }
         catch { lease.Dispose(); throw; }

@@ -48,7 +48,7 @@ public sealed class BackupVerificationState(string path)
         var updates = entries.ToList();
         Validate(new(1, updates));
         if (updates.Any(entry => !catalog.Any(entry.Matches)))
-            throw new InvalidDataException("Результат проверки не соответствует зарегистрированной копии.");
+            throw new InvalidDataException(AgentText.Get("Результат проверки не соответствует зарегистрированной копии."));
         await gate.WaitAsync(cancellationToken);
         try
         {
@@ -77,6 +77,6 @@ public sealed class BackupVerificationState(string path)
             || entry.CheckedUtc == default || !Enum.IsDefined(entry.Outcome) || !Enum.IsDefined(entry.Origin)
             || entry.Error is { Length: > 2048 })
             || document.Entries.Select(entry => entry.BackupId).Distinct().Count() != document.Entries.Count)
-            throw new InvalidDataException("Состояние проверок содержит некорректные или повторяющиеся записи.");
+            throw new InvalidDataException(AgentText.Get("Состояние проверок содержит некорректные или повторяющиеся записи."));
     }
 }

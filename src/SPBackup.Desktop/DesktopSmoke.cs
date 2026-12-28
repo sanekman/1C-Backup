@@ -12,6 +12,14 @@ namespace SPBackup.Desktop;
 /// <summary>Opt-in Windows CI check, isolated from the user's real profile and databases.</summary>
 internal static partial class DesktopSmoke
 {
+    // Restrict this assertion to product labels. Names, paths and external responses can be Cyrillic.
+    private static void CheckEnglishLabels(params string[] labels)
+    {
+        for (var i = 0; i < labels.Length; i++)
+            if (labels[i].Any(c => c is >= '\u0400' and <= '\u04FF'))
+                throw new InvalidOperationException($"Unexpected Cyrillic text in English label #{i}.");
+    }
+
     private static RenderTargetBitmap CaptureWindow(FrameworkElement window)
     {
         window.UpdateLayout();
@@ -330,7 +338,11 @@ internal static partial class DesktopSmoke
                 || Control<TextBlock>("PageTitle").Text != "Settings")
                 throw new InvalidOperationException("The English settings labels were not applied.");
             DesktopLanguage.Initialize();
-            if (DesktopLanguage.Preference != "en")
+            CheckEnglishLabels(window.AutomationHeading.Text, window.ServiceStatus.Text, window.HistorySummary.Text,
+                window.InstalledVersion.Text, window.AdditionalStorageOptions.Header.ToString()!,
+                OneCFileArchiveExecutor.WarningText, BackupDiskSpace.Format(123456),
+                BackupSetupGuidance.SourceExample(DatabaseKind.OneCFile));
+            if (!BackupDiskSpace.Format(123456).Contains("bytes") || DesktopLanguage.Preference != "en")
                 throw new InvalidOperationException("The display language did not persist.");
             language.SelectedValue = "ru";
             window.UpdateLayout();

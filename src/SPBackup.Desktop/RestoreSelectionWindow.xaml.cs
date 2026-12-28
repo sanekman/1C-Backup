@@ -12,7 +12,7 @@ public partial class RestoreSelectionWindow : Window
     {
         private bool isSelected = selected;
         public string Path => item.Path;
-        public string Description => item.IsDirectory ? "Папка со всем содержимым" : item.FromEarlierSnapshot ? "Прежняя версия файла" : "Файл";
+        public string Description => item.IsDirectory ? DesktopLanguage.Text("UiFolderAndAllContents") : item.FromEarlierSnapshot ? DesktopLanguage.Text("UiEarlierFileVersion") : DesktopLanguage.Text("UiFile3");
         public bool Selected
         {
             get => isSelected;
@@ -49,7 +49,7 @@ public partial class RestoreSelectionWindow : Window
     private void ChangeSelection(int delta)
     {
         selectedCount += delta;
-        SelectionCount.Text = $"Выбрано: {selectedCount}";
+        SelectionCount.Text = string.Format(DesktopLanguage.Text("UiSelected"), selectedCount);
         ApplyButton.IsEnabled = selectedCount > 0;
     }
 

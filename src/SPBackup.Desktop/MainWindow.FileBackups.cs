@@ -8,10 +8,10 @@ namespace SPBackup.Desktop;
 public partial class MainWindow
 {
     private static string FileSnapshotDetails(FileBackupSnapshot? snapshot) => snapshot is null ? "" :
-        (snapshot.IsIncomplete ? "Копия неполная: свежие версии некоторых файлов не скопированы. Список пропусков находится в индексе архива. Для них доступны прежние версии из цепочки, если они были скопированы ранее.\n" : "")
+        (snapshot.IsIncomplete ? (DesktopLanguage.Text("UiIncompleteBackupSomeCurrentFilesWereSkipped2") + "\n") : "")
         + (snapshot.IsFull
-        ? "Файловая копия: полная. Для восстановления достаточно этого архива.\n"
-        : $"Файловая копия: инкрементная. Для восстановления нужны полная основа и все изменения в этом хранилище. Архивов в цепочке: {snapshot.Depth + 1}.\n");
+        ? (DesktopLanguage.Text("UiFullFileBackupThisArchiveAloneIs") + "\n")
+        : (string.Format(DesktopLanguage.Text("UiIncrementalFileBackupRecoveryRequiresTheFull"), snapshot.Depth + 1) + "\n"));
     private DayOfWeek? SelectedFullBackupDay => FullBackupDayPicker?.SelectedValue is int day && day is >= 0 and <= 6 ? (DayOfWeek)day : null;
     private string FullBackupPlanDescription => SelectedFullBackupDay is null
         ? DesktopLanguage.Text("UiWizardChainLimit") + FullBackupEvery.Text.Trim() + DesktopLanguage.Text("UiWizardArchives")
@@ -40,29 +40,29 @@ public partial class MainWindow
         var job = historicalJob ?? RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId);
         if (job is null)
         {
-            CopyVerificationStatus.Text = "Настройки задания недоступны. Обновите список резервных копий.";
+            CopyVerificationStatus.Text = DesktopLanguage.Text("UiJobSettingsUnavailableRefreshBackups");
             return;
         }
         using var lease = AcquireEngineOrReport(); if (lease is null) { CopyVerificationStatus.Text = Status.Text; return; }
         using var cancellation = new CancellationTokenSource(); copyVerification = cancellation; UpdateRunControls();
-        CopyVerificationStatus.Text = Status.Text = "Проверяется цепочка и восстанавливаются файлы в новую папку. Исходные данные не изменяются.";
+        CopyVerificationStatus.Text = Status.Text = DesktopLanguage.Text("UiVerifyingTheChainAndRestoringToA");
         var progress = BeginFileRestoreProgress();
         try
         {
             var result = await Task.Run(() => new FileBackupRestorer(backupStorage, EffectiveCatalog, EffectiveWorkDirectory, new WindowsArchivePasswordStore())
                 .RestoreAsync(row.Record, job, parentDirectory, cancellation.Token, passwordOverride, progress, selectedPaths, allowOtherDestinations));
-            CopyVerificationStatus.Text = $"Восстановлено файлов: {result.Files}; архивов в цепочке: {result.Archives}. Папка: {result.Directory}";
-            Status.Text = $"Файлы восстановлены в новую папку. Файлов: {result.Files}; архивов: {result.Archives}.";
+            CopyVerificationStatus.Text = string.Format(DesktopLanguage.Text("UiFilesRestoredArchivesInChainFolder"), result.Files, result.Archives, result.Directory);
+            Status.Text = string.Format(DesktopLanguage.Text("UiRestoredToANewFolderFilesArchives"), result.Files, result.Archives);
             if (result.SkippedPaths is { Count: > 0 } skipped)
             {
-                CopyVerificationStatus.Text += "\nПредупреждение: исходная копия неполная. Не удалось скопировать свежие версии: " + string.Join(", ", skipped.Take(100))
-                    + ". Если в цепочке были прежние версии этих файлов, восстановлены они.";
-                Status.Text += " Предупреждение: исходная копия неполная.";
+                CopyVerificationStatus.Text += ("\n" + DesktopLanguage.Text("UiWarningIncompleteBackupCurrentVersionsUnavailable") + " ") + string.Join(", ", skipped.Take(100))
+                    + DesktopLanguage.Text("UiEarlierVersionsWereRestoredWhereAvailableIn");
+                Status.Text += (" " + DesktopLanguage.Text("UiWarningSourceBackupIncomplete"));
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        { CopyVerificationStatus.Text = Status.Text = "Восстановление отменено. Исходные данные и копии сохранены."; }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); CopyVerificationStatus.Text = Status.Text = "Не удалось восстановить файлы: " + ex.Message; }
+        { CopyVerificationStatus.Text = Status.Text = DesktopLanguage.Text("UiRecoveryCanceledSourceDataAndBackupsRetained"); }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); CopyVerificationStatus.Text = Status.Text = (DesktopLanguage.Text("UiCouldNotRestoreFiles") + " ") + ex.Message; }
         finally { EndCopyExportProgress(); copyVerification = null; UpdateRunControls(); }
     }
 
@@ -84,21 +84,21 @@ public partial class MainWindow
         var time = exportClock.Elapsed.TotalHours >= 1 ? exportClock.Elapsed.ToString(@"h\:mm\:ss") : exportClock.Elapsed.ToString(@"mm\:ss");
         var phase = value.Phase switch
         {
-            FileRestorePhase.TransferringArchive => "Получение архива",
-            FileRestorePhase.VerifyingArchive => "Проверка SHA-256 архива",
-            FileRestorePhase.ApplyingSnapshot => "Сборка файлов",
-            FileRestorePhase.VerifyingFiles => "Итоговая проверка файлов",
-            FileRestorePhase.Publishing => "Сохранение готовой папки",
-            FileRestorePhase.Completed => "Файлы восстановлены",
-            _ => "Подключение к хранилищу"
+            FileRestorePhase.TransferringArchive => DesktopLanguage.Text("UiRetrievingArchive"),
+            FileRestorePhase.VerifyingArchive => DesktopLanguage.Text("UiCheckingArchiveSha256"),
+            FileRestorePhase.ApplyingSnapshot => DesktopLanguage.Text("UiAssemblingFiles"),
+            FileRestorePhase.VerifyingFiles => DesktopLanguage.Text("UiFinalFileVerification"),
+            FileRestorePhase.Publishing => DesktopLanguage.Text("UiSavingCompletedFolder"),
+            FileRestorePhase.Completed => DesktopLanguage.Text("UiFilesRestored"),
+            _ => DesktopLanguage.Text("UiConnectingToStorage")
         };
         var filePhase = value.Phase is FileRestorePhase.ApplyingSnapshot or FileRestorePhase.VerifyingFiles;
         var bytesPhase = value.Phase is FileRestorePhase.TransferringArchive or FileRestorePhase.VerifyingArchive;
-        var units = bytesPhase ? $"{ExportSize(value.Completed)} из {ExportSize(value.Total)}"
-            : filePhase ? $"файлов: {value.Completed} из {value.Total}" : "";
+        var units = bytesPhase ? string.Format(DesktopLanguage.Text("UiOf2"), ExportSize(value.Completed), ExportSize(value.Total))
+            : filePhase ? string.Format(DesktopLanguage.Text("UiFilesOf"), value.Completed, value.Total) : "";
         var cancelled = copyVerification?.IsCancellationRequested == true;
-        CopyExportProgressLabel.Text = cancelled ? "Отмена восстановления: ожидается остановка и очистка временных файлов · " + time
-            : phase + (value.Archives > 0 ? $" · архив {value.ArchiveNumber} из {value.Archives}" : "")
+        CopyExportProgressLabel.Text = cancelled ? (DesktopLanguage.Text("UiCancelingRecoveryAndRemovingTemporaryFiles") + " ") + time
+            : phase + (value.Archives > 0 ? (" " + string.Format(DesktopLanguage.Text("UiArchiveOf"), value.ArchiveNumber, value.Archives)) : "")
                 + (units.Length > 0 ? " · " + units : "") + " · " + time;
         CopyExportProgressBar.IsIndeterminate = cancelled || value.Total == 0 || !bytesPhase && !filePhase;
         CopyExportProgressBar.Value = value.Total == 0 ? 0 : Math.Clamp((double)value.Completed / value.Total, 0, 1);

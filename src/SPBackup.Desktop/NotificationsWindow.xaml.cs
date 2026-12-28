@@ -35,7 +35,7 @@ public partial class NotificationsWindow : Window
                 MaxEnabled.IsChecked = max.Enabled; MaxRecipient.Text = max.Recipient; MaxTarget.SelectedIndex = max.MaxUser ? 1 : 0;
                 ((UIElement)SettingsTab.Content).IsEnabled = Save.IsEnabled = loaded = true;
             }
-            catch (Exception error) { Result.Text = "Не удалось прочитать настройки оповещений. Сохранение отключено."; Save.IsEnabled = false; DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning, error); }
+            catch (Exception error) { Result.Text = DesktopLanguage.Text("UiCannotReadNotificationSettingsSavingDisabled"); Save.IsEnabled = false; DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning, error); }
         };
     }
     private NotificationChannel Channel(NotificationProvider provider) => settings.Channels.FirstOrDefault(c => c.Provider == provider) ?? new() { Provider = provider };
@@ -64,7 +64,7 @@ public partial class NotificationsWindow : Window
         {
             if (TelegramNewBot.IsChecked == true && TelegramToken.Password.Length == 0 ||
                 MaxNewBot.IsChecked == true && MaxToken.Password.Length == 0)
-                throw new InvalidDataException("Введите токен другого бота или снимите отметку о замене.");
+                throw new InvalidDataException(DesktopLanguage.Text("UiEnterADifferentBotTokenOrClear"));
             var updated = new NotificationSettings { Errors = Errors.IsChecked == true, Warnings = Warnings.IsChecked == true,
                 Success = Success.IsChecked == true, Cancelled = Cancelled.IsChecked == true,
                 Channels = [Read(NotificationProvider.Telegram), Read(NotificationProvider.Max)] };
@@ -73,14 +73,14 @@ public partial class NotificationsWindow : Window
             var obsolete = settings.Channels.Where(old => old.Enabled &&
                 !updated.Channels.Any(c => c.Id == old.Id && c.Enabled)).Select(c => c.Provider).ToArray();
             if (obsolete.Length > 0 && MessageBox.Show(this,
-                $"Ожидающие сообщения для прежних каналов ({string.Join(", ", obsolete)}) будут отменены. Продолжить?",
-                "Изменение канала", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                string.Format(DesktopLanguage.Text("UiPendingMessagesForPreviousChannelsWillBe"), string.Join(", ", obsolete)),
+                DesktopLanguage.Text("UiChangeChannel"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             foreach (var channel in updated.Channels) SaveToken(channel);
             await store.SaveAsync(updated); settings = updated; TelegramToken.Clear(); MaxToken.Clear();
             TelegramNewBot.IsChecked = MaxNewBot.IsChecked = false;
-            Result.Text = "Сохранено. Программа и агент применят настройки автоматически.";
+            Result.Text = DesktopLanguage.Text("UiSavedAppAndAgentWillApplySettings");
         }
-        catch (Exception error) { Result.Text = error is InvalidDataException ? error.Message : "Не удалось сохранить настройки или токен. Проверьте доступ к профилю Windows."; DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning, error); }
+        catch (Exception error) { Result.Text = error is InvalidDataException ? error.Message : DesktopLanguage.Text("UiCouldNotSaveSettingsOrTokenCheck"); DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning, error); }
         finally { busy = false; ((UIElement)SettingsTab.Content).IsEnabled = Save.IsEnabled = loaded; }
     }
     private async void Test_Click(object sender, RoutedEventArgs e)
@@ -94,13 +94,13 @@ public partial class NotificationsWindow : Window
             var text = provider == NotificationProvider.Telegram ? TelegramToken.Password : MaxToken.Password;
             IFtpCredentialStore credentials = text.Length > 0 ? new TestCredential(text) : secrets;
             using var client = BotNotificationSender.CreateClient();
-            await new BotNotificationSender(client, credentials).SendAsync(channel, "SP Backup: тестовое оповещение. Подключение настроено.");
-            Result.Text = "Сервис принял тестовое сообщение. Проверьте его в чате и сохраните настройки.";
+            await new BotNotificationSender(client, credentials).SendAsync(channel, DesktopLanguage.Text("UiSpBackupTestNotificationConnectionConfigured"));
+            Result.Text = DesktopLanguage.Text("UiServiceAcceptedTheTestCheckYourChat");
         }
         catch (Exception error)
         {
             Result.Text = error is NotificationSendException or InvalidDataException ? error.Message
-                : "Не удалось выполнить тест. Проверьте настройки оповещений и доступ к профилю Windows.";
+                : DesktopLanguage.Text("UiTestFailedCheckNotificationsAndWindowsProfile");
             DiagnosticLog.Current.Write(DiagnosticEvent.NotificationFailed, DiagnosticLevel.Warning, error as NotificationSendException);
         }
         finally { busy = false; button.IsEnabled = true; }
@@ -114,24 +114,24 @@ public partial class NotificationsWindow : Window
         var draft = Read(provider);
         if (!saved.Enabled || draft != saved)
         {
-            Result.Text = "Включите канал и сохраните изменения перед тестом через агент.";
+            Result.Text = DesktopLanguage.Text("UiEnableTheChannelAndSaveChangesBefore");
             return;
         }
         busy = true;
         button.IsEnabled = false;
-        Result.Text = "Ожидание ответа фонового агента…";
+        Result.Text = DesktopLanguage.Text("UiWaitingForBackgroundAgent");
         try
         {
             var result = await new LocalNotificationTests(directory).TestAsync(provider);
             Result.Text = result.Outcome switch
             {
-                LocalNotificationTestOutcome.Accepted => $"Сервис принял тест от фонового агента (PID {result.ProcessId}). Проверьте чат.",
-                LocalNotificationTestOutcome.ChannelChanged => "Канал изменился до теста. Сохраните настройки и повторите.",
+                LocalNotificationTestOutcome.Accepted => string.Format(DesktopLanguage.Text("UiServiceAcceptedTheTestFromBackgroundAgent"), result.ProcessId),
+                LocalNotificationTestOutcome.ChannelChanged => DesktopLanguage.Text("UiChannelChangedBeforeTestSaveSettingsAnd"),
                 _ => new NotificationSendException(result.Failure ?? NotificationFailure.OutcomeUnknown).Message
             };
         }
         catch (InvalidOperationException error) { Result.Text = error.Message; }
-        catch (Exception) { Result.Text = "Не удалось получить результат фонового агента. Проверьте доступ к профилю."; }
+        catch (Exception) { Result.Text = DesktopLanguage.Text("UiCannotRetrieveBackgroundAgentResultCheckProfile"); }
         finally { busy = false; button.IsEnabled = true; }
     }
     private sealed class TestCredential(string value) : IFtpCredentialStore
@@ -141,6 +141,6 @@ public partial class NotificationsWindow : Window
         var uri = (string)((Button)sender).Tag == "Telegram" ? "https://core.telegram.org/bots/tutorial" : "https://dev.max.ru/docs-api/use-cases/getting-chat-id";
         var local = Path.Combine(AppContext.BaseDirectory, "Help", "notifications.txt");
         try { Process.Start(new ProcessStartInfo(File.Exists(local) ? local : uri) { UseShellExecute = true }); }
-        catch { Result.Text = "Инструкция: " + uri; }
+        catch { Result.Text = (DesktopLanguage.Text("UiInstructions") + " ") + uri; }
     }
 }

@@ -9,7 +9,7 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
 {
     public async Task<string> CreateAsync(BackupJob job, string workDirectory, CancellationToken token)
     {
-        if (job.Kind != DatabaseKind.FilesAndFolders) throw new ArgumentException("Выберите файлы и папки.");
+        if (job.Kind != DatabaseKind.FilesAndFolders) throw new ArgumentException(AgentText.Get("Выберите файлы и папки."));
         // The native executor already handles source errors without rebuilding the archive.
         if (normal is FileFolderBackupExecutor) return await normal.CreateAsync(job, workDirectory, token);
         try { return await normal.CreateAsync(job, workDirectory, token); }
@@ -57,7 +57,7 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
                         token.ThrowIfCancellationRequested();
                         pending.Push(child);
                         if (pending.Count > 2 * FileBackupManifest.MaximumItems)
-                            throw new InvalidDataException("Слишком много путей в исходной папке.");
+                            throw new InvalidDataException(AgentText.Get("Слишком много путей в исходной папке."));
                     }
                 }
                 else files.TryAdd(relative, new(path, relative));
@@ -65,7 +65,7 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
             catch (Exception ex) when (FileBackupSourceException.IsReadFailure(ex))
             { skipped.Add(relative); }
             if (files.Count > FileBackupManifest.MaximumItems || directories.Count > FileBackupManifest.MaximumItems || skipped.Count > FileBackupManifest.MaximumItems)
-                throw new InvalidDataException("Одна файловая копия поддерживает до 1000000 файлов, папок и пропусков каждого вида.");
+                throw new InvalidDataException(AgentText.Get("Одна файловая копия поддерживает до 1000000 файлов, папок и пропусков каждого вида."));
         }
         return new(files.Values.OrderBy(file => file.RelativePath, StringComparer.Ordinal).ToArray(),
             directories.Order(StringComparer.Ordinal).ToArray(), skipped.Order(StringComparer.Ordinal).ToArray());
@@ -76,14 +76,14 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
         FileBackupManifest? previous = null)
     {
         token.ThrowIfCancellationRequested();
-        if (job.Validate().Count > 0) throw new InvalidDataException("Некорректное задание.");
+        if (job.Validate().Count > 0) throw new InvalidDataException(AgentText.Get("Некорректное задание."));
         var source = Path.GetFullPath(job.Source); var isFile = File.Exists(source);
-        if (!isFile && !Directory.Exists(source)) throw new FileNotFoundException("Источник недоступен или не существует.");
+        if (!isFile && !Directory.Exists(source)) throw new FileNotFoundException(AgentText.Get("Источник недоступен или не существует."));
         if (!isFile)
         {
-            FileBackupPaths.RequireOutside(source, workDirectory, "Временная папка должна находиться вне исходной папки.");
+            FileBackupPaths.RequireOutside(source, workDirectory, AgentText.Get("Временная папка должна находиться вне исходной папки."));
             foreach (var target in job.StorageJobs.Where(target => target.StorageKind is StorageKind.LocalDirectory or StorageKind.NetworkShare))
-                FileBackupPaths.RequireOutside(source, target.DestinationDirectory, "Хранилища должны находиться вне исходной папки.");
+                FileBackupPaths.RequireOutside(source, target.DestinationDirectory, AgentText.Get("Хранилища должны находиться вне исходной папки."));
         }
         var password = await ArchivePasswords.ResolveAsync(job.ArchivePasswordKey, passwords, token);
         BackupProgressContext.Report(BackupStage.ScanningSource);
@@ -255,7 +255,7 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
                 FileOptions.Asynchronous | FileOptions.SequentialScan)), item.RelativePath, plannedLength);
         var modified = FileBackupSourceException.Read(() => File.GetLastWriteTimeUtc(item.FullPath));
         if (input.Length != plannedLength)
-            throw new FileBackupSourceException("Размер файла изменился после сканирования: " + item.RelativePath);
+            throw new FileBackupSourceException(AgentText.Get("Размер файла изменился после сканирования: ") + item.RelativePath);
         await using var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[81920]; long read = 0; int count;
@@ -267,7 +267,7 @@ public sealed class AccessibleFilesBackupExecutor(IBackupExecutor normal, IArchi
         var info = new FileInfo(item.FullPath);
         if (input.Length != plannedLength || FileBackupSourceException.Read(() => info.Length) != plannedLength
             || FileBackupSourceException.Read(() => info.LastWriteTimeUtc) != modified)
-            throw new FileBackupSourceException("Файл изменился во время копирования: " + item.RelativePath);
+            throw new FileBackupSourceException(AgentText.Get("Файл изменился во время копирования: ") + item.RelativePath);
         await output.FlushAsync(token);
         return new(item.RelativePath, plannedLength, Convert.ToHexStringLower(hash.GetHashAndReset()), new(modified));
     }

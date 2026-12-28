@@ -32,12 +32,12 @@ public partial class MainWindow
         var path = Path.Combine(AppContext.BaseDirectory, "Help", "user-guide.html");
         try
         {
-            if (!File.Exists(path)) throw new FileNotFoundException("Файл инструкции не найден.", path);
+            if (!File.Exists(path)) throw new FileNotFoundException(DesktopLanguage.Text("UiGuideFileNotFound"), path);
             var target = section is null ? path : new Uri(path).AbsoluteUri + "#section-" + section;
             if (UserGuideOpenOverride is { } open) open(target);
             else Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
         }
-        catch (Exception error) { Status.Text = "Не удалось открыть инструкцию: " + error.Message + " Файл: " + path; }
+        catch (Exception error) { Status.Text = (DesktopLanguage.Text("UiCouldNotOpenGuide") + " ") + error.Message + (" " + DesktopLanguage.Text("UiFile2") + " ") + path; }
     }
 
     private void RefreshWizardChoices()
@@ -90,12 +90,50 @@ public partial class MainWindow
         try
         {
             DesktopLanguage.Select(language);
+            var destination = Destination.Text;
             RefreshWizardChoices();
+            if (Destination.Text != destination) Destination.Text = destination;
             UpdateSchedulePreview();
             UpdateArchivePasswordStatus();
             UpdateFtpAccessStatus();
+            RefreshService();
+            ConnectServerMonitoringButton.Content = DesktopLanguage.Text(displayedServerConnection is null
+                ? "UiServerConnect" : "UiChangeConnection");
+            RecoveryKitExportButton.Content = DesktopLanguage.Text(displayedServerConnection?.AllowRecoveryKitExport == true
+                ? "UiDisableBackupDownloadsViaServer" : "UiAllowBackupDownloadsThroughTheServer");
+            if (displayedServerConnection is null) ServerAddress.Text = DesktopLanguage.Text("UiServerDisconnected");
+            UpdateOneCCredentialStatus();
+            UpdatePostgreSqlCredentialStatus();
+            UpdateWebDavCredentialStatus();
+            UpdateSqlCredentialStatus();
+            UpdateSqlAuthenticationHelp();
+            AdditionalStorageList.Items.Refresh();
+            AdditionalStorageOptions.Header = string.Format(DesktopLanguage.Text("UiAlsoCopyToOtherLocations"), additionalDestinations.Count);
+            AppVersion.ToolTip = BuildInfo.Text = ApplicationBuildInfo.SupportText;
+            InstalledVersion.Text = DesktopLanguage.Text("UiInstalledVersion") + " " + ApplicationBuildInfo.Version;
+            if (agentSettings is not null) AgentIdentity.Text = DesktopLanguage.Text("UiAgent2") + " " + agentSettings.AgentId;
+            if (updateInitialized) UpdateTokenStatus.Text = DesktopLanguage.Text(updateSettings.HasGitHubToken
+                ? "UiTokenSavedInWindows" : "UiTokenMissingPrivateRepositoriesRequireOne");
+            if (trayMenu is not null && trayMenu.Items.Count >= 5)
+            {
+                trayMenu.Items[0].Text = DesktopLanguage.Text("UiOpenSpBackup");
+                trayMenu.Items[1].Text = DesktopLanguage.Text("UiStopCurrentJob");
+                trayMenu.Items[2].Text = DesktopLanguage.Text("UiStopAutomaticBackups");
+                trayMenu.Items[4].Text = DesktopLanguage.Text("UiExitCompletely");
+            }
+            Jobs.Items.Refresh();
+            UpdateFilterLabels();
+            UpdateCopyFilterChoices();
+            ApplyCopyFilter();
             ApplyHistoryFilter();
-            if (editorOpen) SetWizardStep(wizardStep);
+            UpdateAutomationOverview();
+            UpdateRunControls();
+            UpdateSelectedJobSummary();
+            if (editorOpen)
+            {
+                EditorTitle.Text = DesktopLanguage.Text(editingId is null ? "UiWizardNew" : "UiWizardEdit");
+                SetWizardStep(wizardStep);
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

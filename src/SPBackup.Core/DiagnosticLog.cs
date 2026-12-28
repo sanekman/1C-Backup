@@ -93,12 +93,12 @@ public sealed class DiagnosticLog
         DiagnosticPolicy? policy = null)
     {
         DirectoryPath = Path.Combine(Path.GetFullPath(profileDirectory), "logs");
-        if (!Enum.IsDefined(component)) throw new ArgumentException("Неизвестный компонент диагностики.");
+        if (!Enum.IsDefined(component)) throw new ArgumentException(AgentText.Get("Неизвестный компонент диагностики."));
         this.component = component; this.version = SafeBuild(version); this.revision = SafeBuild(revision);
         this.policy = policy ?? new();
         if (this.policy.Days is < 1 or > 90 || this.policy.MaximumFileBytes is < 4096 or > 32 * 1024 * 1024
             || this.policy.MaximumTotalBytes < this.policy.MaximumFileBytes || this.policy.MaximumTotalBytes > 100 * 1024 * 1024)
-            throw new ArgumentException("Некорректные ограничения журнала диагностики.");
+            throw new ArgumentException(AgentText.Get("Некорректные ограничения журнала диагностики."));
     }
     private static string SafeBuild(string value) => value.Length is > 0 and <= 128 && value.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '.' or '-' or '+') ? value : "unknown";
     public static DiagnosticLog Start(string profileDirectory, DiagnosticComponent component, Assembly assembly)
@@ -128,7 +128,7 @@ public sealed class DiagnosticLog
                     version, revision, jobId ?? context?.JobId, runId ?? context?.RunId, sourceKind ?? context?.SourceKind,
                     storageKind, destinationIndex, outcome, values, error is null ? null : DiagnosticException.Capture(error));
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(entry, Json);
-                if (bytes.Length > 32768 || bytes.Length + 1 > policy.MaximumFileBytes) throw new InvalidDataException("Слишком большое событие диагностики.");
+                if (bytes.Length > 32768 || bytes.Length + 1 > policy.MaximumFileBytes) throw new InvalidDataException(AgentText.Get("Слишком большое событие диагностики."));
                 Directory.CreateDirectory(DirectoryPath); RequireRealDirectory(DirectoryPath);
                 var day = DateOnly.FromDateTime(entry.Utc.UtcDateTime);
                 if (currentFile is null || day != currentDay || new FileInfo(currentFile).LengthIfExists() + bytes.Length + 1 > policy.MaximumFileBytes)
@@ -138,7 +138,7 @@ public sealed class DiagnosticLog
                     CleanupCore(entry.Utc);
                 }
                 if (File.Exists(currentFile) && File.GetAttributes(currentFile).HasFlag(FileAttributes.ReparsePoint))
-                    throw new IOException("Ссылка вместо журнала диагностики.");
+                    throw new IOException(AgentText.Get("Ссылка вместо журнала диагностики."));
                 using (var file = new FileStream(currentFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
                 { file.Write(bytes); file.WriteByte((byte)'\n'); }
                 if (entry.Utc - lastCleanup > TimeSpan.FromMinutes(5)) CleanupCore(entry.Utc);
@@ -150,7 +150,7 @@ public sealed class DiagnosticLog
     internal static bool IsOwnFile(string name) => OwnName.IsMatch(name);
     internal static void RequireRealDirectory(string path)
     {
-        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Ссылка вместо каталога диагностики.");
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException(AgentText.Get("Ссылка вместо каталога диагностики."));
     }
     private void CleanupCore(DateTimeOffset now)
     {

@@ -17,7 +17,7 @@ internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalo
             try { chain = FileBackupChains.Resolve(candidate, records); break; }
             catch (InvalidDataException) { }
         }
-        if (chain is null) throw new InvalidDataException("Не найдены предшествующие архивы инкремента. Полная копия вне плана не создаётся.");
+        if (chain is null) throw new InvalidDataException(AgentText.Get("Не найдены предшествующие архивы инкремента. Полная копия вне плана не создаётся."));
         var targetIdentity = StorageAddress.Identity(target);
         if (!repairMissingFiles && chain.All(ancestor => records.Any(record => record.JobId == job.Id && record.StorageIdentity == targetIdentity
             && record.Backup.FileSnapshot?.SnapshotId == ancestor.Backup.FileSnapshot!.SnapshotId))) return 0;
@@ -36,7 +36,7 @@ internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalo
                 if (existing is not null)
                 {
                     if (existing.Backup.FileSnapshot != ancestor.Backup.FileSnapshot || existing.Backup.ArchivePasswordKey != job.ArchivePasswordKey)
-                        throw new InvalidDataException("Индекс предшествующего архива в назначении не совпадает с цепочкой.");
+                        throw new InvalidDataException(AgentText.Get("Индекс предшествующего архива в назначении не совпадает с цепочкой."));
                     if (!repairMissingFiles)
                     {
                         await storage.VerifyAsync(existing.Backup, target, token);
@@ -59,16 +59,16 @@ internal sealed class FileBackupChainRepair(IBackupStorage storage, BackupCatalo
                         var password = await ArchivePasswords.ResolveAsync(candidate.Backup.ArchivePasswordKey, passwords, token);
                         var manifest = await FileBackupZip.ReadManifestAsync(path, password, token);
                         if (manifest.GetSnapshot() != candidate.Backup.FileSnapshot)
-                            throw new InvalidDataException("Индекс предшествующего архива не совпадает с каталогом.");
+                            throw new InvalidDataException(AgentText.Get("Индекс предшествующего архива не совпадает с каталогом."));
                         source = candidate; break;
                     }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
                     { last = error; if (File.Exists(path)) File.Delete(path); }
                 }
-                if (source is null) throw new IOException("Не удалось получить проверенный предшествующий архив для назначения.", last);
+                if (source is null) throw new IOException(AgentText.Get("Не удалось получить проверенный предшествующий архив для назначения."), last);
                 var stored = await storage.StoreAsync(path, target, token);
                 if (stored.Length != source.Backup.Length || !stored.Sha256.Equals(source.Backup.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Доставленный предшествующий архив не совпадает с проверенным источником.");
+                    throw new InvalidDataException(AgentText.Get("Доставленный предшествующий архив не совпадает с проверенным источником."));
                 stored = stored with { FileSnapshot = source.Backup.FileSnapshot, ArchivePasswordKey = source.Backup.ArchivePasswordKey, RestoredBytes = source.Backup.RestoredBytes, FileCount = source.Backup.FileCount };
                 // Preserve original full-copy time: catch-up must not shift the weekly full-copy date.
                 var replacement = BackupCatalog.CreateRecord(target, stored, source.CompletedUtc) with { FileSequence = source.FileSequence };

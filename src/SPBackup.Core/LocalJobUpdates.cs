@@ -16,7 +16,7 @@ public sealed class LocalJobUpdates(string directory)
         CancellationToken token = default)
     {
         if (!state.CanUpdateLocalJobs || state.Phase != LocalAgentPhase.Running || state.ExecutionMode != AgentMode.Standalone)
-            throw new InvalidOperationException("Обновите службу вместе с программой: этот исполнитель не поддерживает применение настроек без остановки.");
+            throw new InvalidOperationException(AgentText.Get("Обновите службу вместе с программой: этот исполнитель не поддерживает применение настроек без остановки."));
         JobStore.ValidateJobs(after);
         var request = new LocalJobUpdate(Guid.NewGuid(), state.SessionId, Hash(before), Hash(after), after.ToArray());
         await new AgentJsonFile<LocalJobUpdate>(PathFor("pending", request.Id)).WriteAsync(request, token);
@@ -30,20 +30,20 @@ public sealed class LocalJobUpdates(string directory)
                 if (result is not null)
                 {
                     if (result.Id != request.Id || result.SessionId != request.SessionId || result.TargetHash != request.TargetHash)
-                        throw new InvalidDataException("Подтверждение относится к другому изменению настроек.");
+                        throw new InvalidDataException(AgentText.Get("Подтверждение относится к другому изменению настроек."));
                     if (!result.Applied) throw new IOException(result.Error == "profile_changed"
-                        ? "Задания изменились в другом окне. Перечитайте настройки и повторите изменение."
-                        : "Служба не подтвердила применение настроек. Перечитайте задания и проверьте состояние исполнителя.");
+                        ? AgentText.Get("Задания изменились в другом окне. Перечитайте настройки и повторите изменение.")
+                        : AgentText.Get("Служба не подтвердила применение настроек. Перечитайте задания и проверьте состояние исполнителя."));
                     return;
                 }
                 var live = await new LocalAgentControlStore(directory).ReadAsync(timeout.Token);
                 if (live?.SessionId != request.SessionId || live.Phase != LocalAgentPhase.Running)
-                    throw new IOException("Сеанс службы изменился. Перечитайте задания, чтобы проверить результат сохранения.");
+                    throw new IOException(AgentText.Get("Сеанс службы изменился. Перечитайте задания, чтобы проверить результат сохранения."));
                 await Task.Delay(100, timeout.Token);
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        { throw new IOException("Служба не подтвердила сохранение вовремя. Перечитайте задания перед повтором; текущая копия не прерывалась."); }
+        { throw new IOException(AgentText.Get("Служба не подтвердила сохранение вовремя. Перечитайте задания перед повтором; текущая копия не прерывалась.")); }
     }
     internal async Task ProcessAsync(Guid session, JobStore store, bool allowed, CancellationToken token)
     {

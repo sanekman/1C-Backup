@@ -24,7 +24,7 @@ public sealed class BackupAgent(AgentConfiguration configuration, string version
     public async Task<AgentConnectionResult?> ConnectOnceAsync(AgentSettings settings, DateTimeOffset now,
         bool backupExecutionAvailable = false, CancellationToken cancellationToken = default)
     {
-        if (settings.Validate().Count != 0) throw new ArgumentException("Некорректные настройки агента.", nameof(settings));
+        if (settings.Validate().Count != 0) throw new ArgumentException(AgentText.Get("Некорректные настройки агента."), nameof(settings));
         await connectionGate.WaitAsync(cancellationToken);
         try
         {

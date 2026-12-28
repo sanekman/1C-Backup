@@ -19,17 +19,17 @@ internal sealed class StoredAgentCredentialProvider : IAgentCredentialProvider
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!string.Equals(key, credentialKey, StringComparison.Ordinal))
-            throw new InvalidOperationException("Учётные данные не относятся к подключению агента.");
+            throw new InvalidOperationException(AgentText.Get("Учётные данные не относятся к подключению агента."));
         string token;
         try { token = (await store.GetAsync(key, cancellationToken)).Password; }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        { throw new OperationCanceledException("Чтение токена подключения отменено.", cancellationToken); }
+        { throw new OperationCanceledException(AgentText.Get("Чтение токена подключения отменено."), cancellationToken); }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             // A third-party credential adapter may include its secret in the exception. Do not retain it as InnerException.
-            throw new InvalidOperationException("Не удалось прочитать токен подключения агента. Проверьте подключение и экспорт учётных данных для службы.");
+            throw new InvalidOperationException(AgentText.Get("Не удалось прочитать токен подключения агента. Проверьте подключение и экспорт учётных данных для службы."));
         }
-        if (!ValidToken(token)) throw new InvalidOperationException("В хранилище нет корректного токена подключения агента. Повторите подключение к серверу.");
+        if (!ValidToken(token)) throw new InvalidOperationException(AgentText.Get("В хранилище нет корректного токена подключения агента. Повторите подключение к серверу."));
         return token;
     }
 

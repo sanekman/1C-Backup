@@ -25,7 +25,7 @@ public partial class MainWindow
             AutomaticUpdateChecks.IsChecked = updateSettings.AutomaticChecks;
             UpdateOnExit.IsChecked = updateSettings.UpdateOnExit;
             IncludePreviewUpdates.IsChecked = updateSettings.IncludePreview;
-            UpdateTokenStatus.Text = updateSettings.HasGitHubToken ? "Токен сохранён в Windows." : "Токен не сохранён. Для закрытого репозитория он необходим.";
+            UpdateTokenStatus.Text = updateSettings.HasGitHubToken ? DesktopLanguage.Text("UiTokenSavedInWindows") : DesktopLanguage.Text("UiTokenMissingPrivateRepositoriesRequireOne");
             var resultPath = Path.Combine(DesktopPaths.DataDirectory, "updates", "update-result.json");
             if (File.Exists(resultPath) && new FileInfo(resultPath).Length <= 8192)
             {
@@ -33,8 +33,8 @@ public partial class MainWindow
                 DiagnosticLog.Current.Write(DiagnosticEvent.UpdateResultLoaded, values: new(Code: result.RootElement.GetProperty("Success").GetBoolean() ? 0 : 1));
                 UpdateResultStatus.Visibility = Visibility.Visible;
                 UpdateResultStatus.Text = result.RootElement.GetProperty("Success").GetBoolean()
-                    ? "Текущая версия: " + ApplicationBuildInfo.Version + ". Последняя установка через обновление: " + result.RootElement.GetProperty("Version").GetString() + "."
-                    : "Последнее обновление не установлено: " + result.RootElement.GetProperty("Message").GetString();
+                    ? (DesktopLanguage.Text("UiCurrentVersion") + " ") + ApplicationBuildInfo.Version + (DesktopLanguage.Text("UiLastInstalledUpdate") + " ") + result.RootElement.GetProperty("Version").GetString() + "."
+                    : (DesktopLanguage.Text("UiLatestUpdateNotInstalled") + " ") + result.RootElement.GetProperty("Message").GetString();
             }
             updateInitialized = true; UpdateUpdateControls();
             if (SmokeMode) return;
@@ -42,7 +42,7 @@ public partial class MainWindow
             updateTimer.Start();
             if (updateSettings.AutomaticChecks) await CheckUpdatesAsync();
         }
-        catch (Exception error) { UpdateStatus.Text = "Не удалось загрузить настройки обновлений: " + error.Message; }
+        catch (Exception error) { UpdateStatus.Text = (DesktopLanguage.Text("UiCouldNotLoadUpdateSettings") + " ") + error.Message; }
     }
 
     private void UpdateUpdateControls()
@@ -69,15 +69,15 @@ public partial class MainWindow
             if (updateSettings.UpdateOnExit) { updateSettings = updateSettings with { AutomaticChecks = true }; AutomaticUpdateChecks.IsChecked = true; }
             await updateSettingsStore.SaveAsync(updateSettings);
             if (previous.IncludePreview != updateSettings.IncludePreview) { availableUpdate = null; preparedUpdatePath = null; }
-            UpdateStatus.Text = updateSettings.UpdateOnExit ? "Автообновление включено: установка при полном выходе после остановки агента."
-                : "Настройки обновлений сохранены.";
+            UpdateStatus.Text = updateSettings.UpdateOnExit ? DesktopLanguage.Text("UiAutomaticUpdatesEnabledInstallationStartsOnFull")
+                : DesktopLanguage.Text("UiUpdateSettingsSaved");
         }
         catch (Exception error)
         {
             updateSettings = previous;
             AutomaticUpdateChecks.IsChecked = previous.AutomaticChecks; UpdateOnExit.IsChecked = previous.UpdateOnExit;
             IncludePreviewUpdates.IsChecked = previous.IncludePreview;
-            UpdateStatus.Text = "Не удалось сохранить настройки обновлений: " + error.Message;
+            UpdateStatus.Text = (DesktopLanguage.Text("UiCouldNotSaveUpdateSettings") + " ") + error.Message;
         }
         finally { savingUpdatePreferences = false; UpdateUpdateControls(); }
         if (!SmokeMode && updateSettings.AutomaticChecks) await CheckUpdatesAsync();
@@ -92,9 +92,9 @@ public partial class MainWindow
             GitHubUpdateToken.Clear();
             updateSettings = updateSettings with { HasGitHubToken = true };
             await updateSettingsStore.SaveAsync(updateSettings);
-            UpdateTokenStatus.Text = "Токен сохранён в защищённом хранилище Windows.";
+            UpdateTokenStatus.Text = DesktopLanguage.Text("UiTokenSavedSecurelyInWindows");
         }
-        catch (Exception error) { UpdateTokenStatus.Text = "Не удалось сохранить доступ: " + error.Message; }
+        catch (Exception error) { UpdateTokenStatus.Text = (DesktopLanguage.Text("UiCouldNotSaveCredentials") + " ") + error.Message; }
         finally { GitHubUpdateToken.Clear(); savingUpdatePreferences = false; UpdateUpdateControls(); }
         if (updateSettings.HasGitHubToken) await CheckUpdatesAsync();
     }
@@ -107,7 +107,7 @@ public partial class MainWindow
             new WindowsUpdateCredentialStore().Delete();
             updateSettings = updateSettings with { HasGitHubToken = false };
             await updateSettingsStore.SaveAsync(updateSettings);
-            GitHubUpdateToken.Clear(); UpdateTokenStatus.Text = "Токен удалён из Windows.";
+            GitHubUpdateToken.Clear(); UpdateTokenStatus.Text = DesktopLanguage.Text("UiTokenRemovedFromWindows");
         }
         catch (Exception error) { UpdateTokenStatus.Text = error.Message; }
         finally { savingUpdatePreferences = false; UpdateUpdateControls(); }
@@ -121,7 +121,7 @@ public partial class MainWindow
     private void OpenUpdateWebPage(string address)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address) { UseShellExecute = true }); }
-        catch (Exception error) { UpdateStatus.Text = "Не удалось открыть браузер: " + error.Message; }
+        catch (Exception error) { UpdateStatus.Text = (DesktopLanguage.Text("UiCouldNotOpenBrowser") + " ") + error.Message; }
     }
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await CheckUpdatesAsync();
@@ -136,7 +136,7 @@ public partial class MainWindow
         try
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.UpdateCheckStarted);
-            UpdateStatus.Text = "Проверка новых версий…";
+            UpdateStatus.Text = DesktopLanguage.Text("UiCheckingForUpdates");
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromSeconds(30));
             var secret = await UpdateSecretAsync(token);
@@ -144,20 +144,20 @@ public partial class MainWindow
             if (candidate?.Manifest.Version != availableUpdate?.Manifest.Version) preparedUpdatePath = null;
             availableUpdate = candidate;
             DiagnosticLog.Current.Write(DiagnosticEvent.UpdateCheckCompleted, values: new(Count: candidate is null ? 0 : 1));
-            if (candidate is null) { UpdateStatus.Text = "Установлена актуальная версия."; return; }
-            UpdateStatus.Text = "Доступна версия " + candidate.Manifest.Version + "."
-                + (ApplicationUpdateHandoff.IsInstalled() ? "" : " Переносную версию обновите вручную из ZIP релиза.");
+            if (candidate is null) { UpdateStatus.Text = DesktopLanguage.Text("UiYouHaveTheLatestVersion"); return; }
+            UpdateStatus.Text = (DesktopLanguage.Text("UiAvailableVersion") + " ") + candidate.Manifest.Version + "."
+                + (ApplicationUpdateHandoff.IsInstalled() ? "" : (" " + DesktopLanguage.Text("UiUpdateThePortableEditionManuallyFromThe")));
             if (updateSettings.UpdateOnExit && ApplicationUpdateHandoff.IsInstalled())
             {
                 preparedUpdatePath = await DownloadUpdateAsync(client, candidate, secret, token);
-                UpdateStatus.Text = "Версия " + candidate.Manifest.Version + " скачана и проверена. Установится при «Выйти полностью».";
+                UpdateStatus.Text = (DesktopLanguage.Text("UiVersion") + " ") + candidate.Manifest.Version + (" " + DesktopLanguage.Text("UiDownloadedAndVerifiedInstallationStartsOnFull"));
             }
         }
-        catch (OperationCanceledException) { UpdateStatus.Text = "Проверка или скачивание отменены либо истекло время ожидания."; }
+        catch (OperationCanceledException) { UpdateStatus.Text = DesktopLanguage.Text("UiCheckOrDownloadCanceledOrTimedOut"); }
         catch (Exception error)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.UpdateFailed, DiagnosticLevel.Warning, error);
-            UpdateStatus.Text = "Обновление недоступно: " + error.Message;
+            UpdateStatus.Text = (DesktopLanguage.Text("UiUpdateUnavailable") + " ") + error.Message;
         }
         finally
         {
@@ -173,7 +173,7 @@ public partial class MainWindow
         {
             if (!active || !updateBusy) return;
             UpdateProgress.Value = percent;
-            UpdateStatus.Text = "Скачивание " + candidate.Manifest.Version + ": " + percent + "%";
+            UpdateStatus.Text = (DesktopLanguage.Text("UiDownloading") + " ") + candidate.Manifest.Version + ": " + percent + "%";
         });
         string path;
         try { path = await new GitHubApplicationUpdates(client).DownloadAsync(candidate, Path.Combine(DesktopPaths.DataDirectory, "updates"), secret, progress, token, UpdateRetryProgress(candidate.Manifest.Version)); }
@@ -192,18 +192,18 @@ public partial class MainWindow
     {
         if (!updateBusy) return;
         DiagnosticLog.Current.Write(DiagnosticEvent.UpdateRetrying, DiagnosticLevel.Warning, values: new(Count: notice.Attempt, Code: (int)notice.Phase));
-        UpdateStatus.Text = "Соединение прервалось. Повторная " + (notice.Phase == UpdateRequestPhase.Checking ? "проверка" : "загрузка " + version)
-            + ": попытка " + notice.Attempt + " из " + notice.TotalAttempts + ".";
+        UpdateStatus.Text = (DesktopLanguage.Text("UiConnectionInterruptedRetrying") + " ") + (notice.Phase == UpdateRequestPhase.Checking ? DesktopLanguage.Text("UiCheck2") : (DesktopLanguage.Text("UiDownload") + " ") + version)
+            + (DesktopLanguage.Text("UiAttempt") + " ") + notice.Attempt + (" " + DesktopLanguage.Text("UiOf3") + " ") + notice.TotalAttempts + ".";
     });
     private async void InstallUpdate_Click(object sender, RoutedEventArgs e)
     {
         if (updateBusy || trayStopping || availableUpdate is null) return;
         if (editorOpen || OwnedWindows.Cast<Window>().Any(window => window.IsVisible))
-        { UpdateStatus.Text = "Сохраните или отмените изменения и закройте дополнительные окна перед обновлением."; return; }
+        { UpdateStatus.Text = DesktopLanguage.Text("UiSaveOrDiscardChangesAndCloseOther"); return; }
         if (!ApplicationUpdateHandoff.IsInstalled())
-        { UpdateStatus.Text = "Автообновление доступно для установленной программы. Переносную версию обновите вручную из ZIP релиза."; return; }
-        if (MessageBox.Show(this, "Программа остановит агент и перезапустится после установки. Выполняемая копия будет отменена. Задания и готовые копии сохранятся. Обновить?",
-            "Обновление SP Backup", MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes) return;
+        { UpdateStatus.Text = DesktopLanguage.Text("UiAutomaticUpdatesRequireAnInstalledCopyUpdate2"); return; }
+        if (MessageBox.Show(this, DesktopLanguage.Text("UiSpBackupWillStopTheAgentAnd"),
+            DesktopLanguage.Text("UiUpdateSpBackup"), MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes) return;
         var candidate = availableUpdate;
         installingUpdate = true; UpdateRunControls();
         updateBusy = true; updateCancellation = new(); UpdateUpdateControls();
@@ -212,9 +212,9 @@ public partial class MainWindow
             using var client = GitHubApplicationUpdates.CreateClient();
             preparedUpdatePath = await DownloadUpdateAsync(client, candidate, await UpdateSecretAsync(updateCancellation.Token), updateCancellation.Token);
         }
-        catch (OperationCanceledException) { UpdateStatus.Text = "Скачивание отменено."; return; }
+        catch (OperationCanceledException) { UpdateStatus.Text = DesktopLanguage.Text("UiDownloadCanceled"); return; }
         catch (Exception error)
-        { DiagnosticLog.Current.Write(DiagnosticEvent.UpdateFailed, DiagnosticLevel.Warning, error); UpdateStatus.Text = "Обновление не установлено: " + error.Message; return; }
+        { DiagnosticLog.Current.Write(DiagnosticEvent.UpdateFailed, DiagnosticLevel.Warning, error); UpdateStatus.Text = (DesktopLanguage.Text("UiUpdateNotInstalled") + " ") + error.Message; return; }
         finally
         {
             updateCancellation.Dispose(); updateCancellation = null; updateBusy = false;

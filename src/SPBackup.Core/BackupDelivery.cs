@@ -23,12 +23,12 @@ public sealed class BackupDelivery(IBackupStorage storage, IArchivePasswordStore
                 return new PreparedBackup(completedBackupPath, null) { FileSnapshot = manifest.GetSnapshot(), FileCount = manifest.Files.Count, RestoredBytes = manifest.Files.Sum(file => file.Length) };
             }
             if (password is not null && !(job.Kind == DatabaseKind.OneCFile && job.OneCMethod == OneCBackupMethod.FileArchive))
-                throw new InvalidDataException("Для шифрования требуется архивация в ZIP.");
+                throw new InvalidDataException(AgentText.Get("Для шифрования требуется архивация в ZIP."));
             if (password is not null)
             {
                 using var zip = new ICSharpCode.SharpZipLib.Zip.ZipFile(completedBackupPath) { Password = password };
                 if (zip.Count != 1 || zip[0].Name != "1Cv8.1CD" || zip[0].AESKeySize != 256 || !zip[0].IsCrypted)
-                    throw new InvalidDataException("Исполнитель не создал зашифрованный ZIP файла базы.");
+                    throw new InvalidDataException(AgentText.Get("Исполнитель не создал зашифрованный ZIP файла базы."));
                 await using var content = zip.GetInputStream(0);
                 await System.Security.Cryptography.SHA256.HashDataAsync(content, cancellationToken);
             }

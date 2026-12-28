@@ -32,9 +32,9 @@ internal static class CurrentUserAgentStartup
         using var key = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true);
         var existing = key.GetValue(ValueName);
         if (existing is not null && (existing is not string command || !Commands.CanEnable(command)))
-            throw new InvalidOperationException("Автозапуск настроен для другой копии программы. Откройте её и выключите автозапуск, затем включите его здесь.");
+            throw new InvalidOperationException(DesktopLanguage.Text("UiADifferentInstallationStartsWithWindowsDisable"));
         var executable = Path.Combine(AppContext.BaseDirectory, "SPBackup.Agent.exe");
-        if (!File.Exists(executable)) throw new FileNotFoundException("Фоновый агент не найден рядом с приложением.", executable);
+        if (!File.Exists(executable)) throw new FileNotFoundException(DesktopLanguage.Text("UiBackgroundAgentMissingFromTheApplicationFolder"), executable);
         key.SetValue(ValueName, Commands.Current, RegistryValueKind.String);
     }
 }

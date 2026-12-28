@@ -12,8 +12,8 @@ public partial class RecoveryKitWindow : Window
     {
         InitializeComponent();
         encrypted = summary.Encrypted;
-        PointInfo.Text = $"Копия от {summary.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm} · архивов: {summary.Archives}"
-            + (summary.Incomplete ? "\nКопия с пропусками. Для некоторых файлов доступна прежняя версия." : "");
+        PointInfo.Text = string.Format(DesktopLanguage.Text("UiBackupFromArchives"), summary.CreatedUtc.ToLocalTime(), summary.Archives)
+            + (summary.Incomplete ? ("\n" + DesktopLanguage.Text("UiIncompleteBackupSomeFilesHaveEarlierVersions")) : "");
         PasswordFields.Visibility = encrypted ? Visibility.Visible : Visibility.Collapsed;
         Closed += (_, _) => Password.Clear();
     }
@@ -24,7 +24,7 @@ public partial class RecoveryKitWindow : Window
 
     private void Choose_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFolderDialog { Title = "Выберите папку для восстановления" };
+        var picker = new OpenFolderDialog { Title = DesktopLanguage.Text("UiSelectRecoveryFolder") };
         if (!(PickFolderOverride?.Invoke(picker) ?? picker.ShowDialog(this) == true)) return;
         RestoreParent = Destination.Text = picker.FolderName;
         Restore.IsEnabled = true;

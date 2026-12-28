@@ -18,9 +18,9 @@ internal sealed class WindowsNetworkShareStorage(FileBackupStorage files, Networ
         var separator = username.IndexOf('\\');
         if (separator >= 0) { domain = username[..separator]; username = username[(separator + 1)..]; }
         if (string.IsNullOrWhiteSpace(username) || username.Any(char.IsControl) || credential.Password.IndexOfAny(['\r', '\n', '\0']) >= 0)
-            throw new InvalidDataException("Задайте корректные логин и пароль сетевого хранилища.");
+            throw new InvalidDataException(AgentText.Get("Задайте корректные логин и пароль сетевого хранилища."));
         if (!LogonUser(username, domain, credential.Password, 9 /* NEW_CREDENTIALS */, 3 /* WINNT50 */, out var identity))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось подготовить отдельный сетевой вход.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось подготовить отдельный сетевой вход."));
         using (identity)
             return await WindowsIdentity.RunImpersonatedAsync(identity, async () =>
             {
@@ -31,8 +31,8 @@ internal sealed class WindowsNetworkShareStorage(FileBackupStorage files, Networ
                 if (result != 0)
                 {
                     var error = new Win32Exception(result);
-                    var hint = FileStorageFailures.Hint(error) ?? "Не удалось подключиться к сетевой папке. Проверьте адрес, учётные данные и разрешения на NAS.";
-                    throw new IOException(hint + $" Код Windows: {result}.", error);
+                    var hint = FileStorageFailures.Hint(error) ?? AgentText.Get("Не удалось подключиться к сетевой папке. Проверьте адрес, учётные данные и разрешения на NAS.");
+                    throw new IOException(hint + AgentText.Format(" Код Windows: {0}.", result), error);
                 }
                 token.ThrowIfCancellationRequested();
                 return await action();

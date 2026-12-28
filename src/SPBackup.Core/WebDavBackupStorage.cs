@@ -18,7 +18,7 @@ public sealed class WebDavBackupStorage : IBackupStorage
     {
         if (string.IsNullOrWhiteSpace(login.UserName) || login.UserName.Contains(':')
             || login.UserName.Any(char.IsControl) || login.Password.Any(char.IsControl))
-            throw new InvalidDataException("Некорректный вход WebDAV.");
+            throw new InvalidDataException(AgentText.Get("Некорректный вход WebDAV."));
         http = handler == null ? Client : new HttpClient(handler);
         authorization = new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(login.UserName + ":" + login.Password)));
     }
@@ -26,7 +26,7 @@ public sealed class WebDavBackupStorage : IBackupStorage
     internal static string Root(BackupJob job)
     {
         if (job.StorageKind != StorageKind.WebDav || !ManagedSecretRequirements.WebDavFolder(job.DestinationDirectory))
-            throw new InvalidDataException("Укажите HTTPS-папку WebDAV.");
+            throw new InvalidDataException(AgentText.Get("Укажите HTTPS-папку WebDAV."));
         return new Uri(job.DestinationDirectory.TrimEnd('/') + "/").AbsoluteUri;
     }
 
@@ -36,7 +36,7 @@ public sealed class WebDavBackupStorage : IBackupStorage
         if (!backup.Location.StartsWith(prefix, StringComparison.Ordinal)
             || !Guid.TryParseExact(backup.Location[prefix.Length..], "N", out var id)
             || backup.Location != prefix + id.ToString("N"))
-            throw new InvalidDataException("Копия находится вне папки WebDAV этого задания.");
+            throw new InvalidDataException(AgentText.Get("Копия находится вне папки WebDAV этого задания."));
         return backup.Location;
     }
 
@@ -47,14 +47,14 @@ public sealed class WebDavBackupStorage : IBackupStorage
         if (response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.Accepted
             && response.StatusCode != HttpStatusCode.MultiStatus) return response;
         response.Dispose();
-        if (response.StatusCode == HttpStatusCode.NotFound) throw new FileNotFoundException("Файл или папка WebDAV не найдены.");
-        throw new IOException($"WebDAV отклонил {request.Method} (HTTP {(int)response.StatusCode}). Проверьте адрес и права.");
+        if (response.StatusCode == HttpStatusCode.NotFound) throw new FileNotFoundException(AgentText.Get("Файл или папка WebDAV не найдены."));
+        throw new IOException(AgentText.Format("WebDAV отклонил {0} (HTTP {1}). Проверьте адрес и права.", request.Method, (int)response.StatusCode));
     }
 
     public async Task<StoredBackup> StoreAsync(string completedBackupPath, BackupJob job, CancellationToken cancellationToken = default)
     {
         await using var file = File.OpenRead(completedBackupPath);
-        if (file.Length == 0) throw new InvalidDataException("Нельзя передать пустую копию.");
+        if (file.Length == 0) throw new InvalidDataException(AgentText.Get("Нельзя передать пустую копию."));
         var hash = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken));
         file.Position = 0;
         var path = Root(job) + job.Id.ToString("N") + "-" + (job.Delivery?.ObjectId ?? Guid.NewGuid()).ToString("N");
@@ -99,12 +99,12 @@ public sealed class WebDavBackupStorage : IBackupStorage
         while ((count = await input.ReadAsync(buffer, timeout.Token)) != 0)
         {
             length += count;
-            if (length > backup.Length) throw new InvalidDataException("Размер копии WebDAV превышает ожидаемый.");
+            if (length > backup.Length) throw new InvalidDataException(AgentText.Get("Размер копии WebDAV превышает ожидаемый."));
             hash.AppendData(buffer, 0, count);
             await output.WriteAsync(buffer.AsMemory(0, count), timeout.Token);
         }
         if (length != backup.Length || !Convert.ToHexString(hash.GetHashAndReset()).Equals(backup.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Размер или SHA-256 копии WebDAV не совпадает с журналом.");
+            throw new InvalidDataException(AgentText.Get("Размер или SHA-256 копии WebDAV не совпадает с журналом."));
         return response.Headers.ETag;
     }
 
@@ -117,7 +117,7 @@ public sealed class WebDavBackupStorage : IBackupStorage
     public async Task DeleteAsync(StoredBackup backup, BackupJob job, CancellationToken cancellationToken = default)
     {
         var tag = await ReadAsync(backup, job, Stream.Null, cancellationToken);
-        if (tag == null || tag.IsWeak) throw new IOException("Без строгого ETag удаление копии WebDAV недоступно.");
+        if (tag == null || tag.IsWeak) throw new IOException(AgentText.Get("Без строгого ETag удаление копии WebDAV недоступно."));
         await RemoveAsync(backup.Location, tag, cancellationToken);
     }
 

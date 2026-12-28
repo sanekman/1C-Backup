@@ -22,12 +22,12 @@ public partial class MainWindow
         if (NetworkCredentialStatus is null || NetworkCredentialsButton is null) return;
         var key = networkShareSettings?.CredentialKey;
         NetworkCredentialsButton.Content = string.IsNullOrEmpty(key)
-            ? "Задать доступ к папке копий…" : "Изменить пароль…";
+            ? DesktopLanguage.Text("UiSetBackupFolderCredentials") : DesktopLanguage.Text("UiWizardChangeFtp");
         NetworkCredentialStatus.Text = NetworkUseCredentials.IsChecked != true
-            ? "Вход в папку копий от имени исполнителя. Проверьте хранилище через агент или службу."
-            : string.IsNullOrEmpty(key) ? "Отдельный доступ к папке копий не задан."
-            : networkAccessEdited ? "Доступ задан в черновике. Применится после сохранения задания."
-            : "Пароль сохранён. Проверьте хранилище под фактическим исполнителем.";
+            ? DesktopLanguage.Text("UiTheAgentUsesItsOwnAccountTest")
+            : string.IsNullOrEmpty(key) ? DesktopLanguage.Text("UiNoSeparateBackupFolderCredentials")
+            : networkAccessEdited ? DesktopLanguage.Text("UiWizardAccessEdited")
+            : DesktopLanguage.Text("UiPasswordSavedCheckStorageUnderTheActual");
     }
     private void NetworkDestination_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
@@ -48,7 +48,7 @@ public partial class MainWindow
             // A draft never changes the secret referenced by a running/saved job.
             var key = "smb-" + Guid.NewGuid().ToString("N");
             var credentials = new WindowsNetworkShareCredentialStore();
-            var dialog = new FtpCredentialsWindow(key, credentials.Save, "Доступ к папке копий на NAS") { Owner = this };
+            var dialog = new FtpCredentialsWindow(key, credentials.Save, DesktopLanguage.Text("UiNasBackupFolderCredentials")) { Owner = this };
             dialog.DescribeStorageDraft(root, credentials.TryReadUsername(networkShareSettings?.CredentialKey));
             NetworkShareCredentialsDialogOpened?.Invoke(dialog);
             if (dialog.ShowDialog() != true) return;

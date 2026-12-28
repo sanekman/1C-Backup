@@ -18,12 +18,12 @@ public partial class DestinationWindow
         if (NetworkCredentialStatus is null || NetworkCredentialsButton is null) return;
         var key = networkShareSettings?.CredentialKey;
         NetworkCredentialsButton.Content = string.IsNullOrEmpty(key)
-            ? "Задать доступ к папке копий…" : "Изменить доступ к папке копий…";
+            ? DesktopLanguage.Text("UiSetBackupFolderCredentials") : DesktopLanguage.Text("UiChangeBackupFolderCredentials");
         NetworkCredentialStatus.Text = NetworkUseCredentials.IsChecked != true
-            ? "Вход в папку копий от имени исполнителя. Проверьте хранилище через агент или службу."
-            : string.IsNullOrEmpty(key) ? "Отдельный доступ к папке копий не задан."
-            : networkAccessEdited ? "Доступ задан в черновике. Применится после сохранения задания."
-            : "Отдельный доступ задан. Проверьте хранилище под фактическим исполнителем.";
+            ? DesktopLanguage.Text("UiTheAgentUsesItsOwnAccountTest")
+            : string.IsNullOrEmpty(key) ? DesktopLanguage.Text("UiNoSeparateBackupFolderCredentials")
+            : networkAccessEdited ? DesktopLanguage.Text("UiWizardAccessEdited")
+            : DesktopLanguage.Text("UiSeparateCredentialsConfiguredTestStorageUnderThe");
     }
     private void NetworkDestination_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
@@ -39,7 +39,7 @@ public partial class DestinationWindow
             var root = NetworkShareSettings.Root(Destination.Text.Trim());
             var key = "smb-" + Guid.NewGuid().ToString("N");
             var credentials = new WindowsNetworkShareCredentialStore();
-            var dialog = new FtpCredentialsWindow(key, credentials.Save, "Доступ к папке копий на NAS") { Owner = this };
+            var dialog = new FtpCredentialsWindow(key, credentials.Save, DesktopLanguage.Text("UiNasBackupFolderCredentials")) { Owner = this };
             dialog.DescribeStorageDraft(root, credentials.TryReadUsername(networkShareSettings?.CredentialKey));
             NetworkShareCredentialsDialogOpened?.Invoke(dialog);
             if (dialog.ShowDialog() != true) return;

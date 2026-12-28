@@ -47,13 +47,13 @@ public sealed class AgentApiClient : IAgentApi, IExternalBackupReportApi, IAgent
         CancellationToken cancellationToken)
     {
         if (settings.Mode != AgentMode.Managed || settings.Validate().Count != 0)
-            throw new ArgumentException("Для API требуется настроенный серверный режим.", nameof(settings));
+            throw new ArgumentException(AgentText.Get("Для API требуется настроенный серверный режим."), nameof(settings));
         if (connection is not null && (settings.AgentId != connection.AgentId || settings.CredentialKey != connection.CredentialKey
             || !string.Equals(new Uri(settings.NormalizedServerAddress).AbsoluteUri,
                 new Uri(connection.Address.TrimEnd('/') + "/").AbsoluteUri, StringComparison.Ordinal)))
-            throw new InvalidOperationException("Настройки агента не совпадают с сохранённым подключением к серверу. Подключитесь заново при остановленном исполнителе.");
+            throw new InvalidOperationException(AgentText.Get("Настройки агента не совпадают с сохранённым подключением к серверу. Подключитесь заново при остановленном исполнителе."));
         var token = await credentials.GetBearerTokenAsync(settings.CredentialKey, cancellationToken);
-        if (string.IsNullOrWhiteSpace(token)) throw new InvalidOperationException("Не заданы учётные данные агента.");
+        if (string.IsNullOrWhiteSpace(token)) throw new InvalidOperationException(AgentText.Get("Не заданы учётные данные агента."));
         var address = new Uri(new Uri(settings.NormalizedServerAddress), $"api/v1/agents/{settings.AgentId:D}/{endpoint}");
         var request = new HttpRequestMessage(method, address);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -88,33 +88,33 @@ public sealed class AgentApiClient : IAgentApi, IExternalBackupReportApi, IAgent
             if (values.Length != 1 || !Guid.TryParseExact(values[0], "D", out var id) || id == Guid.Empty
                 || tag is null || tag.IsWeak || tag.Tag.Length < 3
                 || !long.TryParse(tag.Tag[1..^1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)
-                || number <= 0) throw new InvalidDataException("Неверная привязка предложения конфигурации.");
+                || number <= 0) throw new InvalidDataException(AgentText.Get("Неверная привязка предложения конфигурации."));
             offerId = id; offeredRevision = number;
         }
         if (response.StatusCode == HttpStatusCode.NotModified)
         {
             if (offerId is not null && (currentRevision is null || currentRevision != offeredRevision))
-                throw new InvalidDataException("Ответ 304 не относится к текущей ревизии.");
+                throw new InvalidDataException(AgentText.Get("Ответ 304 не относится к текущей ревизии."));
             return new(offeredRevision, offerId, true, null, null);
         }
         try
         {
             const int limit = 4 * 1024 * 1024;
-            if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException("Конфигурация сервера слишком велика.");
+            if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException(AgentText.Get("Конфигурация сервера слишком велика."));
             await using var input = await response.Content.ReadAsStreamAsync(requestToken);
             using var body = new MemoryStream();
             var buffer = new byte[81920];
             int read;
             while ((read = await input.ReadAsync(buffer, requestToken)) != 0)
             {
-                if (body.Length + read > limit) throw new InvalidDataException("Конфигурация сервера слишком велика.");
+                if (body.Length + read > limit) throw new InvalidDataException(AgentText.Get("Конфигурация сервера слишком велика."));
                 body.Write(buffer, 0, read);
             }
             var configuration = JsonSerializer.Deserialize<ServerConfiguration>(body.ToArray(), JsonOptions)
-                ?? throw new InvalidDataException("Сервер вернул пустую конфигурацию.");
+                ?? throw new InvalidDataException(AgentText.Get("Сервер вернул пустую конфигурацию."));
             AgentConfigurationCache.Validate(configuration);
-            if (configuration.AgentId != settings.AgentId) throw new InvalidDataException("Сервер вернул настройки другого агента.");
-            if (offerId is not null && offeredRevision != configuration.Revision) throw new InvalidDataException("Ревизия предложения не совпадает с конфигурацией.");
+            if (configuration.AgentId != settings.AgentId) throw new InvalidDataException(AgentText.Get("Сервер вернул настройки другого агента."));
+            if (offerId is not null && offeredRevision != configuration.Revision) throw new InvalidDataException(AgentText.Get("Ревизия предложения не совпадает с конфигурацией."));
             return new(offeredRevision, offerId, false, configuration, null);
         }
         catch (Exception error) when (offerId is not null && error is JsonException or InvalidDataException)
@@ -123,7 +123,7 @@ public sealed class AgentApiClient : IAgentApi, IExternalBackupReportApi, IAgent
 
     public async Task SendConfigurationReceiptAsync(AgentSettings settings, ConfigurationReceipt receipt, CancellationToken cancellationToken = default)
     {
-        if (!receipt.Valid() || receipt.AgentId != settings.AgentId) throw new ArgumentException("Неверное подтверждение конфигурации.");
+        if (!receipt.Valid() || receipt.AgentId != settings.AgentId) throw new ArgumentException(AgentText.Get("Неверное подтверждение конфигурации."));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         using var request = await RequestAsync(settings, HttpMethod.Post, "configuration-receipt", timeout.Token);
@@ -135,7 +135,7 @@ public sealed class AgentApiClient : IAgentApi, IExternalBackupReportApi, IAgent
     public async Task SendHeartbeatAsync(AgentSettings settings, AgentHeartbeat heartbeat,
         CancellationToken cancellationToken = default)
     {
-        if (heartbeat.AgentId != settings.AgentId) throw new ArgumentException("Неверный идентификатор heartbeat.", nameof(heartbeat));
+        if (heartbeat.AgentId != settings.AgentId) throw new ArgumentException(AgentText.Get("Неверный идентификатор heartbeat."), nameof(heartbeat));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         using var request = await RequestAsync(settings, HttpMethod.Post, "heartbeat", timeout.Token);
@@ -156,19 +156,19 @@ public sealed class AgentApiClient : IAgentApi, IExternalBackupReportApi, IAgent
         var buffer = new byte[4096]; int read;
         while ((read = await input.ReadAsync(buffer, deadline.Token)) != 0)
         {
-            if (body.Length + read > 65536) throw new InvalidDataException("Слишком большой ответ очереди команд.");
+            if (body.Length + read > 65536) throw new InvalidDataException(AgentText.Get("Слишком большой ответ очереди команд."));
             body.Write(buffer, 0, read);
         }
         var commands = JsonSerializer.Deserialize<RemoteRunCommand[]>(body.ToArray(), JsonOptions)
-            ?? throw new InvalidDataException("Пустой ответ очереди команд.");
+            ?? throw new InvalidDataException(AgentText.Get("Пустой ответ очереди команд."));
         if (commands.Length > 16 || commands.Any(c => c is null || c.CommandId == Guid.Empty || c.JobId == Guid.Empty || c.Revision < 1
             || c.ExpiresUtc == default || c.ExpiresUtc.Offset != TimeSpan.Zero) || commands.DistinctBy(c => c.CommandId).Count() != commands.Length)
-            throw new InvalidDataException("Неверная очередь команд.");
+            throw new InvalidDataException(AgentText.Get("Неверная очередь команд."));
         return commands;
     }
     public async Task SendCommandReceiptAsync(AgentSettings settings, RemoteRunReceipt receipt, CancellationToken token)
     {
-        if (!receipt.Valid()) throw new ArgumentException("Неверный результат команды.");
+        if (!receipt.Valid()) throw new ArgumentException(AgentText.Get("Неверный результат команды."));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
         using var request = await RequestAsync(settings, HttpMethod.Post, "commands/receipt", deadline.Token);
@@ -184,7 +184,7 @@ public sealed class AgentApiClient : IAgentApi, IExternalBackupReportApi, IAgent
     {
         if (report.AgentId != settings.AgentId || report.TargetServer != settings.NormalizedServerAddress ||
             report.ReportId == Guid.Empty || report.MonitorId == Guid.Empty)
-            throw new ArgumentException("Отчёт не относится к этому агенту или серверу.", nameof(report));
+            throw new ArgumentException(AgentText.Get("Отчёт не относится к этому агенту или серверу."), nameof(report));
         report.Observation.Validate();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));

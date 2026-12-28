@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="AgentText.en.json" WithCulture="false" LogicalName="SPBackup.Core.AgentText.en.json" />
     <InternalsVisibleTo Include="SPBackup.Core.Tests" />
     <ProjectReference Include="../SPBackup.Remote/SPBackup.Remote.csproj" />
     <PackageReference Include="FluentFTP" Version="55.0.0" />

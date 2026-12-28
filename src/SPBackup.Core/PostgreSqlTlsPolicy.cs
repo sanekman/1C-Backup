@@ -7,7 +7,7 @@ internal static class PostgreSqlTlsPolicy
     {
         if (rootCertificatePath is not null && (string.IsNullOrWhiteSpace(rootCertificatePath)
             || !Path.IsPathFullyQualified(rootCertificatePath) || rootCertificatePath.Any(char.IsControl)))
-            throw new ArgumentException("Укажите полный путь к корневому сертификату PostgreSQL.", nameof(rootCertificatePath));
+            throw new ArgumentException(AgentText.Get("Укажите полный путь к корневому сертификату PostgreSQL."), nameof(rootCertificatePath));
         return new Dictionary<string, string?>
         {
             ["PGSSLMODE"] = "verify-full",

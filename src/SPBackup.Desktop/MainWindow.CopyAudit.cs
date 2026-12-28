@@ -18,8 +18,8 @@ public partial class MainWindow
         BeginReadinessReport(job, ReadinessKind.Copies);
         StorageCheckResults.Visibility = Visibility.Visible;
         StorageCheckResults.IsExpanded = false;
-        StorageCheckResults.Header = Status.Text = "Проверяются последние копии: " + job.Name;
-        StorageCheckDetails.Text = "Для каждого хранилища проверяется размер и SHA-256 последней зарегистрированной копии. База не копируется.";
+        StorageCheckResults.Header = Status.Text = (DesktopLanguage.Text("UiCheckingLatestBackups") + " ") + job.Name;
+        StorageCheckDetails.Text = DesktopLanguage.Text("UiVerifyingSizeAndSha256OfThe");
         UpdateRunControls();
         var started = DateTimeOffset.UtcNow;
         var identity = readinessWindowIdentity;
@@ -32,34 +32,34 @@ public partial class MainWindow
             var older = report.Destinations.Count(result => result.OlderThanLatestPoint);
             var all = !report.Cancelled && report.Destinations.Count > 0 && report.Destinations.Count == job.StorageJobs.Count && passed == report.Destinations.Count;
             readinessOutcome = report.Cancelled ? ReadinessOutcome.Cancelled : all ? incomplete + older > 0 ? ReadinessOutcome.Warning : ReadinessOutcome.Success : ReadinessOutcome.Failed;
-            StorageCheckResults.Header = Status.Text = report.Cancelled ? "Проверка копий отменена: " + job.Name
-                : report.Destinations.Count == 0 ? "Результаты проверки копий не получены: " + job.Name
-                : all ? $"Все последние копии проверены: {passed} — {job.Name}"
-                : $"Проверено последних копий: {passed} из {report.Destinations.Count} — {job.Name}";
+            StorageCheckResults.Header = Status.Text = report.Cancelled ? (DesktopLanguage.Text("UiBackupVerificationCanceled") + " ") + job.Name
+                : report.Destinations.Count == 0 ? (DesktopLanguage.Text("UiNoVerificationResults") + " ") + job.Name
+                : all ? string.Format(DesktopLanguage.Text("UiAllLatestBackupsVerified"), passed, job.Name)
+                : string.Format(DesktopLanguage.Text("UiLatestBackupsVerifiedOf"), passed, report.Destinations.Count, job.Name);
             if (incomplete > 0)
             {
-                Status.Text += $" · Неполных копий: {incomplete}";
+                Status.Text += (" " + string.Format(DesktopLanguage.Text("UiIncompleteBackups"), incomplete));
                 StorageCheckResults.Header = Status.Text;
             }
             if (older > 0)
             {
-                Status.Text += $" · Хранилищ с предыдущей версией: {older}";
+                Status.Text += (" " + string.Format(DesktopLanguage.Text("UiLocationsWithAnEarlierVersion"), older));
                 StorageCheckResults.Header = Status.Text;
             }
-            var details = new List<string> { "Задание: " + job.Name, "Проверка из окна программы. Пользователь: " + (identity?.Account ?? "не определён"), ReadinessTime(started, DateTimeOffset.UtcNow) };
-            details.Add($"Хранилищ в задании: {job.StorageJobs.Count}. Проверено: {passed}. Нет копии: {report.Destinations.Count(result => result.Status == BackupAuditStatus.Missing)}. Ошибок: {report.Destinations.Count(result => result.Status == BackupAuditStatus.Failed)}. Отменено: {report.Destinations.Count(result => result.Status == BackupAuditStatus.Cancelled)}.");
+            var details = new List<string> { (DesktopLanguage.Text("UiJob2") + " ") + job.Name, (DesktopLanguage.Text("UiCheckedInTheDesktopAppBy") + " ") + (identity?.Account ?? DesktopLanguage.Text("UiUnknown2")), ReadinessTime(started, DateTimeOffset.UtcNow) };
+            details.Add(string.Format(DesktopLanguage.Text("UiLocationsVerifiedMissingErrorsCanceled"), job.StorageJobs.Count, passed, report.Destinations.Count(result => result.Status == BackupAuditStatus.Missing), report.Destinations.Count(result => result.Status == BackupAuditStatus.Failed), report.Destinations.Count(result => result.Status == BackupAuditStatus.Cancelled)));
             details.AddRange(report.Destinations.OrderBy(result => result.Status == BackupAuditStatus.Verified).Select(result =>
                 result.Destination + "\n" + (result.Status == BackupAuditStatus.Verified ? result.Record?.Backup.FileSnapshot is { } snapshot
-                    ? $"Проверены все архивы файловой цепочки: {snapshot.Depth + 1}. Размер и SHA-256 совпадают."
-                    : "Размер и SHA-256 совпадают."
-                    : result.Status == BackupAuditStatus.Missing ? "Нет зарегистрированной копии."
-                    : result.Status == BackupAuditStatus.Cancelled ? "Отменено или не проверено." : "Ошибка проверки.")
-                + (result.OlderThanLatestPoint ? "\nПроверена предыдущая версия. В другом назначении зарегистрирован более новый снимок." : "")
+                    ? string.Format(DesktopLanguage.Text("UiAllArchivesInTheChainVerifiedSize"), snapshot.Depth + 1)
+                    : DesktopLanguage.Text("UiSizeAndSha256Match")
+                    : result.Status == BackupAuditStatus.Missing ? DesktopLanguage.Text("UiNoRegisteredBackup")
+                    : result.Status == BackupAuditStatus.Cancelled ? DesktopLanguage.Text("UiCanceledOrUnchecked") : DesktopLanguage.Text("UiVerificationFailed"))
+                + (result.OlderThanLatestPoint ? ("\n" + DesktopLanguage.Text("UiEarlierVersionVerifiedAnotherLocationHasA")) : "")
                 + (result.Record?.Backup.FileSnapshot?.IsIncomplete == true ? "\n" + BackupCopyRow.IncompleteWarning : "")
-                + (result.Record is null ? "" : "\nКопия: " + result.Record.Backup.Location
-                    + "\nСоздана: " + result.Record.CompletedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
+                + (result.Record is null ? "" : ("\n" + DesktopLanguage.Text("UiBackup3") + " ") + result.Record.Backup.Location
+                    + ("\n" + DesktopLanguage.Text("UiCreated2") + " ") + result.Record.CompletedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
                 + (result.Error is null ? "" : "\n" + result.Error)));
-            details.Add("Проверены только последние зарегистрированные копии в текущих хранилищах. Проверка не изменяет файлы, каталог, историю запусков или правила хранения. Совпадение SHA-256 не заменяет пробное восстановление базы.");
+            details.Add(DesktopLanguage.Text("UiOnlyTheLatestRegisteredBackupsInCurrent"));
             StorageCheckDetails.Text = string.Join("\n\n", details);
             StorageCheckResults.IsExpanded = !all || incomplete + older > 0;
             var attempted = report.Destinations.Where(result => result.Record is not null && result.CheckedUtc is not null)
@@ -77,12 +77,12 @@ public partial class MainWindow
         {
             readinessOutcome = ReadinessOutcome.Cancelled;
             StorageCheckResults.IsExpanded = true;
-            StorageCheckResults.Header = Status.Text = "Проверка копий отменена: " + job.Name;
-            StorageCheckDetails.Text = ReadinessFailureDetails(job, "Проверка отменена. Часть копий могла быть прочитана; целостность остальных не подтверждена.");
+            StorageCheckResults.Header = Status.Text = (DesktopLanguage.Text("UiBackupVerificationCanceled") + " ") + job.Name;
+            StorageCheckDetails.Text = ReadinessFailureDetails(job, DesktopLanguage.Text("UiCheckCanceledSomeBackupsMayHaveBeen"));
         }
         catch (Exception ex)
         { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex);
-            StorageCheckResults.Header = Status.Text = "Проверка копий не выполнена: " + job.Name;
+            StorageCheckResults.Header = Status.Text = (DesktopLanguage.Text("UiBackupsNotVerified") + " ") + job.Name;
             readinessOutcome = ReadinessOutcome.Failed;
             StorageCheckDetails.Text = ReadinessFailureDetails(job, ex.Message);
             StorageCheckResults.IsExpanded = true;

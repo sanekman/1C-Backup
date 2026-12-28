@@ -47,13 +47,13 @@ public sealed class LocalBackupDispatcher
     {
         var jobs = await store.LoadAsync(cancellationToken);
         var job = jobs.SingleOrDefault(job => job.Id == jobId)
-            ?? throw new InvalidDataException("Задание не найдено в текущей конфигурации исполнителя.");
+            ?? throw new InvalidDataException(AgentText.Get("Задание не найдено в текущей конфигурации исполнителя."));
         await ExecuteAsync(job, cancellationToken);
     }
 
     public async Task ExecuteAsync(BackupJob job, CancellationToken cancellationToken = default)
     {
-        if (!Supports(job)) throw new NotSupportedException("Неизвестный тип базы или хранилища.");
+        if (!Supports(job)) throw new NotSupportedException(AgentText.Get("Неизвестный тип базы или хранилища."));
         await executionGate.WaitAsync(cancellationToken);
         try
         {
@@ -71,7 +71,7 @@ public sealed class LocalBackupDispatcher
         {
             var job = await prepare(token);
             if (job is null) return null;
-            if (!Supports(job)) throw new NotSupportedException("Неизвестный тип задания.");
+            if (!Supports(job)) throw new NotSupportedException(AgentText.Get("Неизвестный тип задания."));
             await execute(job, token);
             return result();
         }
@@ -83,8 +83,8 @@ public sealed class LocalBackupDispatcher
         var jobs = await store.LoadAsync(cancellationToken);
         var unsupported = jobs.Where(j => j.Enabled && j.ScheduleKind != ScheduleKind.Manual && !Supports(j)).ToArray();
         if (unsupported.Length != 0)
-            throw new NotSupportedException("Планировщик не может исполнять эти задания: " +
-                string.Join(", ", unsupported.Select(j => j.Name)) + ". Отключите их или выберите запуск только вручную.");
+            throw new NotSupportedException(AgentText.Get("Планировщик не может исполнять эти задания: ") +
+                string.Join(", ", unsupported.Select(j => j.Name)) + AgentText.Get(". Отключите их или выберите запуск только вручную."));
         return jobs;
     }
 
@@ -94,7 +94,7 @@ public sealed class LocalBackupDispatcher
         Action<Exception?>? deliveryWarning = null)
     {
         if (Interlocked.CompareExchange(ref scheduling, 1, 0) != 0)
-            throw new InvalidOperationException("Планировщик уже запущен.");
+            throw new InvalidOperationException(AgentText.Get("Планировщик уже запущен."));
         try
         {
             using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

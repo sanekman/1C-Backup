@@ -11,7 +11,7 @@ public sealed record LocalNotificationTestResult(Guid Id, Guid SessionId, int Pr
 public sealed class LocalNotificationTests(string directory)
 {
     private static readonly TimeSpan RequestLifetime = TimeSpan.FromSeconds(30);
-    internal const string TestMessage = "SP Backup: тестовое оповещение. Подключение настроено.";
+    internal static string TestMessage => AgentText.Get("SP Backup: тестовое оповещение. Подключение настроено.");
     private readonly string requestPath = Path.Combine(directory, "notification-test-request.json");
     private readonly AgentJsonFile<LocalNotificationTestResult> resultFile = new(Path.Combine(directory, "notification-test-result.json"));
 
@@ -24,17 +24,17 @@ public sealed class LocalNotificationTests(string directory)
         var control = new LocalAgentControlStore(directory);
         var state = await control.ReadAsync(token);
         if (!IsAvailable(state, DateTimeOffset.UtcNow))
-            throw new InvalidOperationException("Запустите фоновый агент или службу с поддержкой теста оповещений.");
+            throw new InvalidOperationException(AgentText.Get("Запустите фоновый агент или службу с поддержкой теста оповещений."));
         var settings = await new NotificationSettingsStore(directory).LoadAsync(token);
         var channel = settings.Channels.SingleOrDefault(c => c.Provider == provider && c.Enabled)
-            ?? throw new InvalidOperationException("Включите канал и сохраните его настройки перед тестом через агент.");
+            ?? throw new InvalidOperationException(AgentText.Get("Включите канал и сохраните его настройки перед тестом через агент."));
         var request = new LocalNotificationTestRequest(Guid.NewGuid(), state!.SessionId, channel.Id, Fingerprint(channel), DateTimeOffset.UtcNow);
         using (Acquire())
         {
             var file = new AgentJsonFile<LocalNotificationTestRequest>(requestPath);
             var pending = await file.ReadBoundedAsync(8192, token);
             if (pending?.SessionId == request.SessionId && request.SubmittedUtc - pending.SubmittedUtc < RequestLifetime)
-                throw new InvalidOperationException("Тест уже ожидает выполнения фоновым агентом.");
+                throw new InvalidOperationException(AgentText.Get("Тест уже ожидает выполнения фоновым агентом."));
             await file.WriteAsync(request, token);
         }
 
@@ -50,12 +50,12 @@ public sealed class LocalNotificationTests(string directory)
                     return result;
                 var current = await control.ReadAsync(deadline.Token);
                 if (current?.SessionId != request.SessionId || !IsAvailable(current, DateTimeOffset.UtcNow))
-                    throw new InvalidOperationException("Фоновый агент остановлен или перезапущен. Результат теста неизвестен.");
+                    throw new InvalidOperationException(AgentText.Get("Фоновый агент остановлен или перезапущен. Результат теста неизвестен."));
                 await Task.Delay(300, deadline.Token);
             }
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        { throw new InvalidOperationException("Фоновый агент не подтвердил тест вовремя. Проверьте чат перед повтором."); }
+        { throw new InvalidOperationException(AgentText.Get("Фоновый агент не подтвердил тест вовремя. Проверьте чат перед повтором.")); }
     }
 
     internal async Task ProcessAsync(Guid sessionId, IBackupNotificationSender sender, CancellationToken token)

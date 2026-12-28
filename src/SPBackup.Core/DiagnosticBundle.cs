@@ -14,11 +14,11 @@ public sealed class DiagnosticBundle(string profileDirectory, string version, st
     public async Task<DiagnosticBundleResult> ExportAsync(string destination, CancellationToken token = default)
     {
         var profile = Path.GetFullPath(profileDirectory);
-        if (!Path.IsPathFullyQualified(destination)) throw new ArgumentException("Укажите полный путь архива диагностики.");
+        if (!Path.IsPathFullyQualified(destination)) throw new ArgumentException(AgentText.Get("Укажите полный путь архива диагностики."));
         var target = Path.GetFullPath(destination);
-        FileBackupPaths.RequireOutside(profile, target, "Сохраните диагностику вне рабочего профиля программы.");
-        if (File.Exists(target) || Directory.Exists(target)) throw new IOException("Файл уже существует. Выберите другое имя.");
-        if (!Directory.Exists(Path.GetDirectoryName(target))) throw new DirectoryNotFoundException("Папка для диагностики не существует.");
+        FileBackupPaths.RequireOutside(profile, target, AgentText.Get("Сохраните диагностику вне рабочего профиля программы."));
+        if (File.Exists(target) || Directory.Exists(target)) throw new IOException(AgentText.Get("Файл уже существует. Выберите другое имя."));
+        if (!Directory.Exists(Path.GetDirectoryName(target))) throw new DirectoryNotFoundException(AgentText.Get("Папка для диагностики не существует."));
         var temporary = target + "." + Guid.NewGuid().ToString("N") + ".partial";
         var own = false; var files = 0; var events = 0; var skipped = 0; var runs = 0;
         DiagnosticLog.Current.Write(DiagnosticEvent.DiagnosticExportStarted);
@@ -109,7 +109,7 @@ public sealed class DiagnosticBundle(string profileDirectory, string version, st
                         Runs = runs, HistoryStatus = historyStatus, LoggingFailure = DiagnosticLog.Current.LastWriteFailure }, token);
                     var readme = zip.CreateEntry("READ-ME.txt");
                     await using var readmeStream = readme.Open();
-                    await readmeStream.WriteAsync(Encoding.UTF8.GetBytes("SP Backup — диагностика\nОтправьте этот ZIP для анализа. Укажите примерное время проблемы и ожидаемый результат.\nlogs/*.jsonl: UTC, компонент, версия, ID задания/запуска, этап, коды и стек ошибки.\nruns-summary.json: до 1000 последних запусков без названий, путей и текста ошибок.\nexecution-summary.json: план окна, расчёт ближайших запусков, состояние агента, последний прогресс и ожидающие ручные команды; только ID и технические поля.\nПлан окна не является очередью исполнителя. Давность обновления указана явно; старое состояние не подтверждает, что процесс работает.\nНе включены настройки, пароли, токены, адреса серверов, исходные файлы, копии и сырой вывод SQL/1С.\nТекст Exception.Message намеренно отсутствует: сторонние программы могут включать в него секреты.\nПропущенные неполные/недоступные записи учитываются в support-info.json.\n"), token);
+                    await readmeStream.WriteAsync(Encoding.UTF8.GetBytes(AgentText.Get("SP Backup — диагностика\nОтправьте этот ZIP для анализа. Укажите примерное время проблемы и ожидаемый результат.\nlogs/*.jsonl: UTC, компонент, версия, ID задания/запуска, этап, коды и стек ошибки.\nruns-summary.json: до 1000 последних запусков без названий, путей и текста ошибок.\nexecution-summary.json: план окна, расчёт ближайших запусков, состояние агента, последний прогресс и ожидающие ручные команды; только ID и технические поля.\nПлан окна не является очередью исполнителя. Давность обновления указана явно; старое состояние не подтверждает, что процесс работает.\nНе включены настройки, пароли, токены, адреса серверов, исходные файлы, копии и сырой вывод SQL/1С.\nТекст Exception.Message намеренно отсутствует: сторонние программы могут включать в него секреты.\nПропущенные неполные/недоступные записи учитываются в support-info.json.\n")), token);
                 }
                 await output.FlushAsync(token); output.Flush(true);
             }

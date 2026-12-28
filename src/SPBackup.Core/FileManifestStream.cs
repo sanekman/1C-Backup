@@ -8,7 +8,7 @@ internal sealed class FileManifestStream(Stream inner) : Stream
     {
         count = checked(count + bytes);
         if (count > FileBackupManifest.MaximumBytes)
-            throw new InvalidDataException("Индекс файловой копии превышает 512 МБ.");
+            throw new InvalidDataException(AgentText.Get("Индекс файловой копии превышает 512 МБ."));
     }
     public override bool CanRead => inner.CanRead;
     public override bool CanWrite => inner.CanWrite;

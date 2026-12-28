@@ -29,15 +29,15 @@ public partial class MainWindow
             var users = await Task.Run(WindowsServiceAccounts.LocalUsers);
             ServiceAccount.ItemsSource = new[] { currentAccount }.Concat(users).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             ServiceAccount.Text = currentAccount;
-            ServiceAccountHint.Text = "Список содержит локальных пользователей. Доменное имя можно ввести вручную.";
+            ServiceAccountHint.Text = DesktopLanguage.Text("UiLocalUsersListedEnterADomainAccount");
         }
-        catch (Exception error) { ServiceAccountHint.Text = "Список недоступен. Имя можно ввести вручную. " + error.Message; }
+        catch (Exception error) { ServiceAccountHint.Text = (DesktopLanguage.Text("UiListUnavailableEnterANameManually") + " ") + error.Message; }
         if (await WindowsServiceProfile.LoadAsync(DesktopPaths.DataDirectory) is { } profile)
         {
             profile.AssertCurrentUser();
             WindowsFtpCredentialStore.SetServiceCache(new(DesktopPaths.DataDirectory, profile.OwnerSid, profile.EffectiveServiceSid));
             try { ServiceAccount.Text = ((NTAccount)new SecurityIdentifier(profile.EffectiveServiceSid).Translate(typeof(NTAccount))).Value; }
-            catch { ServiceAccountHint.Text = "Сохранённый пользователь недоступен. Укажите имя вручную."; }
+            catch { ServiceAccountHint.Text = DesktopLanguage.Text("UiSavedUserUnavailableEnterNameManually"); }
         }
         RefreshService();
     }
@@ -45,7 +45,7 @@ public partial class MainWindow
     {
         if (SmokeMode)
         {
-            ServiceStatus.Text = "Управление службой недоступно в тестовом профиле.";
+            ServiceStatus.Text = DesktopLanguage.Text("UiServiceControlsUnavailableInTestProfile");
             StartServiceButton.Visibility = StopServiceButton.Visibility = Visibility.Collapsed;
             return;
         }
@@ -60,10 +60,10 @@ public partial class MainWindow
                     4 => AutomationService.Running, _ => AutomationService.Unavailable };
             if (automationService == AutomationService.StartFailed) backgroundStarting = false;
             serviceExecutionAccount = owned ? info!.Account : null;
-            ServiceStatus.Text = info is null ? "Служба не установлена." : owned ? "Служба: " + info.Description + " · " + info.Account
-                : "Служба установлена для другой папки программы или профиля.";
+            ServiceStatus.Text = info is null ? DesktopLanguage.Text("UiServiceNotInstalled") : owned ? (DesktopLanguage.Text("UiService") + " ") + info.Description + " · " + info.Account
+                : DesktopLanguage.Text("UiServiceInstalledForADifferentApplicationFolder");
             if (info is null && !ApplicationUpdateHandoff.IsInstalled())
-                ServiceStatus.Text += " Для установки службы используйте установщик Windows.";
+                ServiceStatus.Text += (" " + DesktopLanguage.Text("UiUseTheWindowsInstallerToInstallThe"));
             InstallServiceButton.IsEnabled = ready && configurationReady && !ConfigurationWorkInProgress && info is null && ApplicationUpdateHandoff.IsInstalled();
             RemoveServiceButton.IsEnabled = ready && !serviceManaging && owned && info!.State == 1;
             StartServiceButton.IsEnabled = ready && configurationReady && !ConfigurationWorkInProgress && !backgroundBusy && owned && info!.State == 1;
@@ -90,15 +90,15 @@ public partial class MainWindow
         serviceManaging = true; ServiceAccount.IsEnabled = ServicePassword.IsEnabled = false; UpdateRunControls();
         try
         {
-            if (!ApplicationUpdateHandoff.IsInstalled()) throw new InvalidOperationException("Для службы установите программу установщиком Windows.");
+            if (!ApplicationUpdateHandoff.IsInstalled()) throw new InvalidOperationException(DesktopLanguage.Text("UiInstallSpBackupWithTheWindowsInstaller"));
             if (backgroundBusy || activeRun is not null || schedulingTask is not null || manualPending || persisting)
-                throw new InvalidOperationException("Сначала остановите автоматическое копирование и дождитесь окончания операций.");
+                throw new InvalidOperationException(DesktopLanguage.Text("UiStopAutomaticBackupsAndWaitForAll"));
             if (action == "install") await ValidateExecutionConnectionAsync();
             var identity = WindowsIdentity.GetCurrent(); var sid = identity.User!.Value;
             var account = identity.Name;
             if (action == "install")
             {
-                if (string.IsNullOrEmpty(ServicePassword.Password)) throw new InvalidOperationException("Введите пароль Windows, а не PIN.");
+                if (string.IsNullOrEmpty(ServicePassword.Password)) throw new InvalidOperationException(DesktopLanguage.Text("UiEnterYourWindowsPasswordInsteadOfYour"));
                 var enteredAccount = ServiceAccount.Text;
                 var selected = await Task.Run(() => WindowsServiceAccounts.Resolve(enteredAccount));
                 account = selected.Name;
@@ -125,7 +125,7 @@ public partial class MainWindow
                 PipeOptions.Asynchronous, 16384, 16384, acl);
             using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             using var helper = Process.Start(new ProcessStartInfo(ServiceExecutable) { UseShellExecute = true, Verb = "runas",
-                Arguments = "--manage-service " + pipeName }) ?? throw new InvalidOperationException("Не удалось запустить установку службы.");
+                Arguments = "--manage-service " + pipeName }) ?? throw new InvalidOperationException(DesktopLanguage.Text("UiCouldNotStartServiceInstallation"));
             await pipe.WaitForConnectionAsync(deadline.Token);
             await ServiceManagementProtocol.WriteAsync(pipe, new ServiceManagementRequest(action, ServiceExecutable,
                 DesktopPaths.DataDirectory, account, sid, action == "install" ? ServicePassword.Password : null), deadline.Token);
@@ -135,7 +135,7 @@ public partial class MainWindow
             if (action == "install") { CurrentUserAgentStartup.RemoveOwnedEntry(); AgentStartup.IsChecked = CurrentUserAgentStartup.IsEnabled(); }
             Status.Text = result.Message;
         }
-        catch (Exception error) { Status.Text = "Управление службой: " + error.Message; }
+        catch (Exception error) { Status.Text = (DesktopLanguage.Text("UiServiceControl") + " ") + error.Message; }
         finally { ServicePassword.Clear(); serviceManaging = false; ServiceAccount.IsEnabled = ServicePassword.IsEnabled = true; UpdateRunControls(); RefreshService(); }
     }
     private void RequestOwnedServiceStart()
@@ -179,7 +179,7 @@ public partial class MainWindow
             var deadline = DateTimeOffset.UtcNow.AddMinutes(2);
             while (OwnService() is { State: not 1 })
             {
-                if (DateTimeOffset.UtcNow >= deadline) throw new TimeoutException("Служба ещё завершает операцию. Дождитесь остановки и повторите действие.");
+                if (DateTimeOffset.UtcNow >= deadline) throw new TimeoutException(DesktopLanguage.Text("UiServiceFinishingAnOperationWaitUntilIt"));
                 await Task.Delay(200);
             }
         }

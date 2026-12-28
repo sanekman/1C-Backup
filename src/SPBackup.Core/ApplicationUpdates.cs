@@ -29,7 +29,7 @@ public sealed record UpdateManifest(int SchemaVersion, string Version, string Pl
         if (SchemaVersion != 1 || Version != releaseVersion || Platform != "win-x64" || InstallerKind is not ("nsis" or "inno")
             || InstallerFile != "1C-Backup-windows-x64-setup.exe" || Size is < 2 or > 100 * 1024 * 1024
             || Sha256 is null || !Regex.IsMatch(Sha256, "^[a-fA-F0-9]{64}$"))
-            throw new InvalidDataException("Некорректные сведения об обновлении. Установка запрещена.");
+            throw new InvalidDataException(AgentText.Get("Некорректные сведения об обновлении. Установка запрещена."));
     }
 }
 
@@ -50,7 +50,7 @@ public sealed class ApplicationReleaseVersion : IComparable<ApplicationReleaseVe
     public static ApplicationReleaseVersion Parse(string text)
     {
         var match = Regex.Match(text, @"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*))?(?:\+[0-9A-Za-z.]+)?$");
-        if (!match.Success) throw new FormatException("Некорректный номер версии программы.");
+        if (!match.Success) throw new FormatException(AgentText.Get("Некорректный номер версии программы."));
         return new(Version.Parse(string.Join('.', match.Groups[1].Value, match.Groups[2].Value, match.Groups[3].Value)),
             match.Groups[4].Success ? match.Groups[4].Value.Split('.') : []);
     }
@@ -96,7 +96,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
             catch (Exception error) when (!token.IsCancellationRequested && (error is TransferInterrupted || error is HttpRequestException { StatusCode: null }))
             {
                 if (attempt == attempts)
-                    throw new IOException("Соединение с GitHub прервалось. После трёх попыток обновление не получено. Повторите позже или скачайте установщик со страницы версии.", error);
+                    throw new IOException(AgentText.Get("Соединение с GitHub прервалось. После трёх попыток обновление не получено. Повторите позже или скачайте установщик со страницы версии."), error);
                 retry?.Report(new(phase, attempt + 1, attempts));
                 await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), token);
             }
@@ -106,7 +106,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
     {
         try { return await input.ReadAsync(buffer, token); }
         catch (Exception error) when (error is IOException or HttpRequestException)
-        { throw new TransferInterrupted("Соединение прервалось при чтении ответа GitHub.", error); }
+        { throw new TransferInterrupted(AgentText.Get("Соединение прервалось при чтении ответа GitHub."), error); }
     }
     public static HttpClient CreateClient() => new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(10) };
 
@@ -117,7 +117,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
     private static HttpRequestMessage Request(string path, string? token, bool raw = false)
     {
         if (token is not null && (!IsValidToken(token)))
-            throw new ArgumentException("Некорректный токен GitHub.");
+            throw new ArgumentException(AgentText.Get("Некорректный токен GitHub."));
         var request = new HttpRequestMessage(HttpMethod.Get, Api + path)
         { Version = HttpVersion.Version11, VersionPolicy = HttpVersionPolicy.RequestVersionExact };
         request.Headers.UserAgent.ParseAdd("SPBackup-Updater/1.0");
@@ -129,10 +129,10 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
     private static void EnsureSuccess(HttpResponseMessage response)
     {
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
-            throw new InvalidOperationException("GitHub не предоставил доступ. Для закрытого репозитория сохраните токен с правом Contents: Read; проверьте его срок и лимит запросов.");
+            throw new InvalidOperationException(AgentText.Get("GitHub не предоставил доступ. Для закрытого репозитория сохраните токен с правом Contents: Read; проверьте его срок и лимит запросов."));
         if ((int)response.StatusCode is 408 or 500 or 502 or 503 or 504)
-            throw new TransferInterrupted($"Временная ошибка GitHub (HTTP {(int)response.StatusCode}).");
-        if (!response.IsSuccessStatusCode) throw new IOException($"Не удалось получить обновление с GitHub (HTTP {(int)response.StatusCode}).");
+            throw new TransferInterrupted(AgentText.Format("Временная ошибка GitHub (HTTP {0}).", (int)response.StatusCode));
+        if (!response.IsSuccessStatusCode) throw new IOException(AgentText.Format("Не удалось получить обновление с GitHub (HTTP {0}).", (int)response.StatusCode));
     }
     private Task<(byte[] Bytes, bool HasNextPage)> ReadSmallAsync(string path, string? secret, bool raw, CancellationToken token, IProgress<UpdateRetryNotice>? retry)
         => RetryAsync(() => ReadSmallOnceAsync(path, secret, raw, token), UpdateRequestPhase.Checking, retry, token);
@@ -149,12 +149,12 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
             if (output.Length + count > 1024 * 1024)
             {
                 if (!raw) throw new ReleasePageTooLarge();
-                throw new InvalidDataException("Манифест обновления превышает 1 МБ. Скачайте установщик со страницы выпуска.");
+                throw new InvalidDataException(AgentText.Get("Манифест обновления превышает 1 МБ. Скачайте установщик со страницы выпуска."));
             }
             output.Write(buffer, 0, count);
         }
         if (response.Content.Headers.ContentLength is long expected && output.Length != expected)
-            throw new TransferInterrupted("Ответ GitHub получен не полностью.");
+            throw new TransferInterrupted(AgentText.Get("Ответ GitHub получен не полностью."));
         // GitHub reports whether more releases exist. Its Link URLs never supply request destinations.
         var hasNextPage = !raw && response.Headers.TryGetValues("Link", out var links)
             && links.Any(link => Regex.IsMatch(link, "(?:^|,)\\s*<[^>]*>\\s*;\\s*rel=\"next\"(?:\\s*,|\\s*$)"));
@@ -180,7 +180,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
                 pageSize = pageSize switch
                 {
                     10 => 5, 5 => 1,
-                    _ => throw new InvalidDataException("Описание одного выпуска превышает 1 МБ. Скачайте установщик со страницы выпуска.")
+                    _ => throw new InvalidDataException(AgentText.Get("Описание одного выпуска превышает 1 МБ. Скачайте установщик со страницы выпуска."))
                 };
                 continue;
             }
@@ -202,7 +202,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
         }
         if (latest is not { } selected) return null;
         var (bytes, _) = await ReadSmallAsync("contents/windows/update-manifest.json?ref=" + Uri.EscapeDataString(selected.Branch), secret, true, token, retry);
-        var manifest = JsonSerializer.Deserialize<UpdateManifest>(bytes, Json) ?? throw new InvalidDataException("Нет сведений об обновлении.");
+        var manifest = JsonSerializer.Deserialize<UpdateManifest>(bytes, Json) ?? throw new InvalidDataException(AgentText.Get("Нет сведений об обновлении."));
         manifest.Validate(selected.Version);
         return new(manifest, selected.Branch);
     }
@@ -212,7 +212,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
     {
         update.Manifest.Validate(update.Manifest.Version);
         if (!Regex.IsMatch(update.DistributionBranch, @"^distribution/windows-x64-[A-Za-z0-9.\-]+$"))
-            throw new InvalidDataException("Некорректный источник обновления.");
+            throw new InvalidDataException(AgentText.Get("Некорректный источник обновления."));
         var root = Path.GetFullPath(directory); Directory.CreateDirectory(root);
         var target = Path.Combine(root, update.Manifest.Sha256.ToLowerInvariant() + ".exe");
         if (File.Exists(target) && await IsVerifiedAsync(target, update.Manifest, token)) { progress?.Report(100); return target; }
@@ -229,7 +229,7 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             EnsureSuccess(response);
             if (response.Content.Headers.ContentLength is long size && size != update.Manifest.Size)
-                throw new InvalidDataException("Размер скачиваемого обновления не совпадает с опубликованным.");
+                throw new InvalidDataException(AgentText.Get("Размер скачиваемого обновления не совпадает с опубликованным."));
             await using (var input = await response.Content.ReadAsStreamAsync(token))
             await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
             {
@@ -245,15 +245,15 @@ public sealed class GitHubApplicationUpdates(HttpClient client)
                     }
                     if (count == 0) break;
                     copied += count;
-                    if (copied > update.Manifest.Size) throw new InvalidDataException("Размер обновления превышает опубликованный.");
+                    if (copied > update.Manifest.Size) throw new InvalidDataException(AgentText.Get("Размер обновления превышает опубликованный."));
                     await output.WriteAsync(buffer.AsMemory(0, count), token);
                     progress?.Report((int)Math.Min(99, copied * 100 / update.Manifest.Size));
                 }
-                if (copied != update.Manifest.Size) throw new TransferInterrupted("Установщик получен не полностью.");
+                if (copied != update.Manifest.Size) throw new TransferInterrupted(AgentText.Get("Установщик получен не полностью."));
                 await output.FlushAsync(token); output.Flush(true);
             }
             if (!await IsVerifiedAsync(temporary, update.Manifest, token))
-                throw new InvalidDataException("Контрольная сумма обновления не совпадает. Установка запрещена.");
+                throw new InvalidDataException(AgentText.Get("Контрольная сумма обновления не совпадает. Установка запрещена."));
             token.ThrowIfCancellationRequested(); File.Move(temporary, target); progress?.Report(100); return target;
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }

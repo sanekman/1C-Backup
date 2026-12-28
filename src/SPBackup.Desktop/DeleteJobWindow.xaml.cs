@@ -9,7 +9,7 @@ internal partial class DeleteJobWindow : Window
     internal DeleteJobWindow(string jobName)
     {
         InitializeComponent();
-        Prompt.Text = $"Удалить задание «{jobName}»?";
+        Prompt.Text = string.Format(DesktopLanguage.Text("UiDeleteJob2"), jobName);
     }
 
     private void Keep_Click(object sender, RoutedEventArgs e) => DialogResult = true;

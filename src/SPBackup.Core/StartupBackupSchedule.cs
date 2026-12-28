@@ -22,7 +22,7 @@ public static class SystemBootSession
                     const int systemBootEnvironmentInformation = 90;
                     var status = NtQuerySystemInformation(systemBootEnvironmentInformation, out var information,
                         Marshal.SizeOf<BootEnvironmentInformation>(), out _);
-                    if (status < 0) throw new IOException($"Не удалось определить загрузку Windows (0x{status:X8}).");
+                    if (status < 0) throw new IOException(AgentText.Format("Не удалось определить загрузку Windows (0x{0:X8}).", status));
                     windowsId = WindowsIdentity(information.BootIdentifier, ReadSystemStartTime());
                 }
                 id = windowsId.Value;
@@ -30,15 +30,15 @@ public static class SystemBootSession
         }
         else if (OperatingSystem.IsLinux())
             id = Guid.Parse(File.ReadAllText("/proc/sys/kernel/random/boot_id").Trim());
-        else throw new PlatformNotSupportedException("Запуск копии при загрузке системы поддерживается в Windows и Linux.");
-        if (id == Guid.Empty) throw new InvalidDataException("Система вернула пустой идентификатор загрузки.");
+        else throw new PlatformNotSupportedException(AgentText.Get("Запуск копии при загрузке системы поддерживается в Windows и Linux."));
+        if (id == Guid.Empty) throw new InvalidDataException(AgentText.Get("Система вернула пустой идентификатор загрузки."));
         return id;
     }
 
     internal static Guid WindowsIdentity(Guid bootEntry, long systemProcessStartTime)
     {
         if (bootEntry == Guid.Empty || systemProcessStartTime <= 0)
-            throw new InvalidDataException("Не определён системный процесс текущей загрузки Windows.");
+            throw new InvalidDataException(AgentText.Get("Не определён системный процесс текущей загрузки Windows."));
         // BootIdentifier identifies the BCD entry, not a particular boot. PID 4 exists for
         // the kernel's lifetime; its captured CreateTime survives service/account changes
         // and clock corrections (PsGetProcessCreateTimeQuadPart documents this property).
@@ -64,14 +64,14 @@ public static class SystemBootSession
                     if (next > maximum) break;
                     size = (int)next; continue;
                 }
-                if (status < 0) throw new IOException($"Не удалось прочитать системный процесс Windows (0x{status:X8}).");
-                if (needed <= 0 || needed > size) throw new InvalidDataException("Некорректный размер списка процессов Windows.");
+                if (status < 0) throw new IOException(AgentText.Format("Не удалось прочитать системный процесс Windows (0x{0:X8}).", status));
+                if (needed <= 0 || needed > size) throw new InvalidDataException(AgentText.Get("Некорректный размер списка процессов Windows."));
                 var bytes = new byte[needed]; Marshal.Copy(buffer, bytes, 0, needed);
                 return ParseSystemStartTime(bytes, IntPtr.Size);
             }
             finally { Marshal.FreeHGlobal(buffer); }
         }
-        throw new IOException("Не удалось получить стабильный список процессов Windows для определения загрузки.");
+        throw new IOException(AgentText.Get("Не удалось получить стабильный список процессов Windows для определения загрузки."));
     }
 
     internal static long ParseSystemStartTime(ReadOnlySpan<byte> processes, int pointerSize)
@@ -88,16 +88,16 @@ public static class SystemBootSession
             if (pid == 4)
             {
                 var time = BinaryPrimitives.ReadInt64LittleEndian(processes[32..]);
-                if (time <= 0) throw new InvalidDataException("Системный процесс Windows не содержит времени создания.");
+                if (time <= 0) throw new InvalidDataException(AgentText.Get("Системный процесс Windows не содержит времени создания."));
                 return time;
             }
             var next = BinaryPrimitives.ReadUInt32LittleEndian(processes);
             if (next == 0) break;
             if (next < minimum || next > processes.Length - minimum)
-                throw new InvalidDataException("Некорректное смещение списка процессов Windows.");
+                throw new InvalidDataException(AgentText.Get("Некорректное смещение списка процессов Windows."));
             processes = processes[(int)next..];
         }
-        throw new InvalidDataException("Системный процесс Windows не найден в списке процессов.");
+        throw new InvalidDataException(AgentText.Get("Системный процесс Windows не найден в списке процессов."));
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -126,17 +126,17 @@ public sealed class StartupBackupSchedule(string path, Func<Guid>? bootIdentity 
 
     public async Task<bool> TryConsumeAsync(Guid jobId, CancellationToken cancellationToken = default)
     {
-        if (jobId == Guid.Empty) throw new ArgumentException("Не указан идентификатор задания.", nameof(jobId));
+        if (jobId == Guid.Empty) throw new ArgumentException(AgentText.Get("Не указан идентификатор задания."), nameof(jobId));
         await gate.WaitAsync(cancellationToken);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             var bootId = (bootIdentity ?? SystemBootSession.ReadId)();
-            if (bootId == Guid.Empty) throw new InvalidDataException("Не определена загрузка системы.");
+            if (bootId == Guid.Empty) throw new InvalidDataException(AgentText.Get("Не определена загрузка системы."));
             var state = await file.ReadAsync(cancellationToken);
             if (state is not null && (state.BootId == Guid.Empty || state.AttemptedJobs is null
                 || state.AttemptedJobs.Contains(Guid.Empty) || state.AttemptedJobs.Distinct().Count() != state.AttemptedJobs.Count))
-                throw new InvalidDataException("Повреждена история запусков при загрузке системы.");
+                throw new InvalidDataException(AgentText.Get("Повреждена история запусков при загрузке системы."));
             if (state?.BootId != bootId) state = new(bootId, []);
             if (state!.AttemptedJobs.Contains(jobId)) return false;
             await file.WriteAsync(state with { AttemptedJobs = state.AttemptedJobs.Append(jobId).ToArray() }, cancellationToken);

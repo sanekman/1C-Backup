@@ -84,11 +84,11 @@
     <TextBlock.Style><Style TargetType="TextBlock">
      <Setter Property="Text" Value="{Binding}" />
      <Style.Triggers>
-      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.OneCFile}"><Setter Property="Text" Value="Файловая 1С" /></DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.OneCFile}"><Setter Property="Text" Value="{DynamicResource UiWizardOneC}" /></DataTrigger>
       <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.SqlServer}"><Setter Property="Text" Value="MS SQL" /></DataTrigger>
       <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.PostgreSql}"><Setter Property="Text" Value="PostgreSQL" /></DataTrigger>
-      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.FilesAndFolders}"><Setter Property="Text" Value="Файлы и папки" /></DataTrigger>
-      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.WebDav}"><Setter Property="Text" Value="Файлы WebDAV" /></DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.FilesAndFolders}"><Setter Property="Text" Value="{DynamicResource UiWizardFiles}" /></DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static core:DatabaseKind.WebDav}"><Setter Property="Text" Value="{DynamicResource UiWizardWebDav}" /></DataTrigger>
      </Style.Triggers>
     </Style></TextBlock.Style>
    </TextBlock>
@@ -124,7 +124,7 @@
         <Setter TargetName="Item" Property="Background" Value="{DynamicResource SelectionBrush}" />
         <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
-        <Setter Property="AutomationProperties.ItemStatus" Value="Выбран" />
+        <Setter Property="AutomationProperties.ItemStatus" Value="{DynamicResource UiSelectedState}" />
        </Trigger>
        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource LinkBrush}" /></Trigger>
        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource SelectionBrush}" /></Trigger>
@@ -150,7 +150,7 @@
     <Trigger Property="Tag" Value="Active">
      <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
      <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
-     <Setter Property="AutomationProperties.ItemStatus" Value="Выбран" />
+     <Setter Property="AutomationProperties.ItemStatus" Value="{DynamicResource UiSelectedState}" />
     </Trigger>
    </Style.Triggers>
   </Style>
@@ -1017,7 +1017,7 @@
          <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
          <Setter Property="Foreground" Value="{DynamicResource SelectionTextBrush}" />
          <Setter Property="FontWeight" Value="SemiBold" />
-         <Setter Property="AutomationProperties.ItemStatus" Value="Выбран" />
+         <Setter Property="AutomationProperties.ItemStatus" Value="{DynamicResource UiSelectedState}" />
         </Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True">
          <Setter Property="BorderBrush" Value="{DynamicResource LinkBrush}" />

@@ -25,12 +25,12 @@ public sealed class FileRecoveryKit(IBackupStorage storage)
     {
         var parent = ExistingFolder(parentDirectory);
         if (job.Kind == DatabaseKind.FilesAndFolders && Directory.Exists(job.Source))
-            FileBackupPaths.RequireOutside(job.Source, parent, "Для комплекта выберите папку вне исходных данных.");
+            FileBackupPaths.RequireOutside(job.Source, parent, AgentText.Get("Для комплекта выберите папку вне исходных данных."));
         var records = await catalog.ReadAsync(token);
         var plan = new FileBackupReadPlan(selected, job, records, permitOtherDestinations);
         var chain = plan.Chain;
         if (maximumBytes is { } maximum && chain.Sum(record => record.Backup.Length) > maximum)
-            throw new InvalidDataException("Комплект превышает допустимый размер.");
+            throw new InvalidDataException(AgentText.Get("Комплект превышает допустимый размер."));
         var manifest = new Manifest(1, chain[^1].Backup.FileSnapshot!.SnapshotId, selected.Backup.ArchivePasswordKey is not null,
             chain.Select(record => new Archive(record.Backup.FileSnapshot!, record.CompletedUtc.ToUniversalTime(), record.Backup.Length, record.Backup.Sha256)).ToArray());
         Validate(manifest);
@@ -71,17 +71,17 @@ public sealed class FileRecoveryKit(IBackupStorage storage)
         var kit = ExistingFolder(kitDirectory);
         var parent = ExistingFolder(parentDirectory);
         var work = Path.GetFullPath(workRoot);
-        FileBackupPaths.RequireOutside(kit, parent, "Выберите папку восстановления вне комплекта.");
-        FileBackupPaths.RequireOutside(kit, work, "Укажите временную папку вне комплекта.");
+        FileBackupPaths.RequireOutside(kit, parent, AgentText.Get("Выберите папку восстановления вне комплекта."));
+        FileBackupPaths.RequireOutside(kit, work, AgentText.Get("Укажите временную папку вне комплекта."));
         var manifest = await ReadAsync(kit, token);
-        if (manifest.Encrypted && password is null) throw new InvalidDataException("Введите пароль зашифрованного комплекта.");
+        if (manifest.Encrypted && password is null) throw new InvalidDataException(AgentText.Get("Введите пароль зашифрованного комплекта."));
         if (manifest.Encrypted) ArchivePasswords.Validate(password!);
         var privateWork = Path.Combine(work, "portable-restore-" + Guid.NewGuid().ToString("N"));
         FileBackupRestorer.RejectAncestorReparse(privateWork);
         PrivateBackupDirectory.Create(privateWork);
         try
         {
-            var job = new BackupJob { Name = "Восстановление из комплекта", Kind = DatabaseKind.FilesAndFolders, Source = kit,
+            var job = new BackupJob { Name = AgentText.Get("Восстановление из комплекта"), Kind = DatabaseKind.FilesAndFolders, Source = kit,
                 DestinationDirectory = kit, ScheduleKind = ScheduleKind.Manual };
             var records = manifest.Archives.Select(archive => BackupCatalog.CreateRecord(job,
                 new(ArchivePath(kit, archive.Snapshot.SnapshotId), archive.Length, archive.Sha256)
@@ -101,15 +101,15 @@ public sealed class FileRecoveryKit(IBackupStorage storage)
         var path = Path.Combine(kit, ManifestName);
         FileBackupRestorer.RejectAncestorReparse(path);
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous);
-        if (stream.Length is < 1 or > MaxManifestBytes) throw new InvalidDataException("Некорректный размер описания комплекта.");
+        if (stream.Length is < 1 or > MaxManifestBytes) throw new InvalidDataException(AgentText.Get("Некорректный размер описания комплекта."));
         var manifest = await JsonSerializer.DeserializeAsync<Manifest>(stream, Json, token)
-            ?? throw new InvalidDataException("Описание комплекта пустое.");
+            ?? throw new InvalidDataException(AgentText.Get("Описание комплекта пустое."));
         Validate(manifest);
         foreach (var archive in manifest.Archives)
         {
             var archivePath = ArchivePath(kit, archive.Snapshot.SnapshotId);
             FileBackupRestorer.RejectAncestorReparse(archivePath);
-            if (!File.Exists(archivePath)) throw new FileNotFoundException("В комплекте отсутствует архив " + Path.GetFileName(archivePath));
+            if (!File.Exists(archivePath)) throw new FileNotFoundException(AgentText.Get("В комплекте отсутствует архив ") + Path.GetFileName(archivePath));
         }
         return manifest;
     }
@@ -120,7 +120,7 @@ public sealed class FileRecoveryKit(IBackupStorage storage)
             || manifest.Archives.Any(archive => archive?.Snapshot is null || archive.CreatedUtc == default
                 || archive.CreatedUtc.Offset != TimeSpan.Zero || archive.Length <= 0
                 || archive.Sha256 is not { Length: 64 } || archive.Sha256.Any(character => !Uri.IsHexDigit(character))))
-            throw new InvalidDataException("Некорректное описание комплекта восстановления.");
+            throw new InvalidDataException(AgentText.Get("Некорректное описание комплекта восстановления."));
         var root = manifest.Archives[0].Snapshot;
         for (var index = 0; index < manifest.Archives.Count; index++)
         {
@@ -129,18 +129,18 @@ public sealed class FileRecoveryKit(IBackupStorage storage)
             if (snapshot.Depth != index || snapshot.FullSnapshotId != root.SnapshotId || snapshot.SourceIdentity != root.SourceIdentity
                 || snapshot.SourceIsFile != root.SourceIsFile
                 || snapshot.ParentSnapshotId != (index == 0 ? (Guid?)null : manifest.Archives[index - 1].Snapshot.SnapshotId))
-                throw new InvalidDataException("Комплект содержит неполную или несовместимую последовательность архивов.");
+                throw new InvalidDataException(AgentText.Get("Комплект содержит неполную или несовместимую последовательность архивов."));
         }
         if (manifest.Archives[^1].Snapshot.SnapshotId != manifest.Selected
             || manifest.Archives.Select(archive => archive.Snapshot.SnapshotId).Distinct().Count() != manifest.Archives.Count)
-            throw new InvalidDataException("Выбранная точка комплекта не совпадает с цепочкой.");
+            throw new InvalidDataException(AgentText.Get("Выбранная точка комплекта не совпадает с цепочкой."));
     }
 
     private static string ArchivePath(string folder, Guid snapshot) => Path.Combine(folder, snapshot.ToString("N") + ".zip");
 
     private static string ExistingFolder(string folder)
     {
-        if (!Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) throw new DirectoryNotFoundException("Выберите существующую папку.");
+        if (!Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) throw new DirectoryNotFoundException(AgentText.Get("Выберите существующую папку."));
         var path = Path.GetFullPath(folder);
         FileBackupRestorer.RejectAncestorReparse(path);
         return path;

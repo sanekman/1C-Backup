@@ -43,6 +43,7 @@ public partial class App : Application
             DispatcherUnhandledException += (_, error) =>
             { error.Handled = true; DesktopSmoke.Finish(smokeOutput, false, error.Exception.ToString()); };
         }
+        DesktopLanguage.Initialize();
         DiagnosticLog.Start(DesktopPaths.DataDirectory, DiagnosticComponent.Desktop, typeof(App).Assembly);
         DispatcherUnhandledException += (_, error) => DiagnosticLog.Current.Write(DiagnosticEvent.UnhandledException, DiagnosticLevel.Error, error.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, error) => DiagnosticLog.Current.Write(DiagnosticEvent.UnhandledException, DiagnosticLevel.Error, error.ExceptionObject as Exception);
@@ -78,12 +79,11 @@ public partial class App : Application
                 catch (UnauthorizedAccessException) { }
             }
             DiagnosticLog.Current.Write(DiagnosticEvent.ProcessError, DiagnosticLevel.Error, ex);
-            MessageBox.Show("Не удалось открыть рабочий каталог. Возможно, программа уже запущена. " + ex.Message, "SP Backup");
+            MessageBox.Show((DesktopLanguage.Text("UiCouldNotOpenTheWorkingFolderSp") + " ") + ex.Message, "SP Backup");
             Shutdown(1);
             return;
         }
         DesktopTheme.Initialize();
-        DesktopLanguage.Initialize();
         base.OnStartup(e);
         // Simulate an upgrade from a profile that hid selective restore and recovery kits.
         if (smokeOutput is not null)

@@ -45,43 +45,43 @@ public sealed class RoutedBackupStorage(IFtpCredentialStore credentials, string 
         {
             if (job.NetworkShare is null) return files;
             if (job.StorageKind != StorageKind.NetworkShare || job.Validate().Count != 0)
-                throw new InvalidDataException("Некорректная привязка сетевого входа.");
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Отдельный вход в сетевую папку доступен в Windows.");
+                throw new InvalidDataException(AgentText.Get("Некорректная привязка сетевого входа."));
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(AgentText.Get("Отдельный вход в сетевую папку доступен в Windows."));
             var networkLogin = await new WindowsNetworkShareCredentialStore().GetAsync(job.NetworkShare.CredentialKey, cancellationToken);
             return new WindowsNetworkShareStorage(files, networkLogin, job.NetworkShare.ShareRoot);
         }
         if (job.StorageKind == StorageKind.WebDav)
         {
             if (string.IsNullOrWhiteSpace(job.WebDavStorageKey))
-                throw new InvalidOperationException("Задайте доступ к WebDAV на Windows-агенте.");
+                throw new InvalidOperationException(AgentText.Get("Задайте доступ к WebDAV на Windows-агенте."));
             var store = webDavCredentials ?? (OperatingSystem.IsWindows() ? new WindowsWebDavCredentialStore()
-                : throw new PlatformNotSupportedException("Для доступа к WebDAV требуется Windows."));
+                : throw new PlatformNotSupportedException(AgentText.Get("Для доступа к WebDAV требуется Windows.")));
             var dav = await store.GetAsync(job.WebDavStorageKey, cancellationToken);
             return webDavFactory?.Invoke(dav) ?? new WebDavBackupStorage(dav);
         }
         if (job.StorageKind == StorageKind.RemoteGateway)
         {
-            if (job.RemoteGateway is null || job.Validate().Count != 0) throw new InvalidDataException("Некорректное подключение шлюза.");
+            if (job.RemoteGateway is null || job.Validate().Count != 0) throw new InvalidDataException(AgentText.Get("Некорректное подключение шлюза."));
             var pairing = remoteConnections is not null ? await remoteConnections(job.RemoteGateway, cancellationToken)
                 : OperatingSystem.IsWindows() ? await new WindowsRemoteGatewayConnections(Path.GetDirectoryName(Path.GetFullPath(verificationDirectory))!).GetAsync(job.RemoteGateway, cancellationToken)
-                : throw new PlatformNotSupportedException("Импорт подключения основного приложения доступен в Windows.");
+                : throw new PlatformNotSupportedException(AgentText.Get("Импорт подключения основного приложения доступен в Windows."));
             var local = Uri.TryCreate(pairing.Endpoint, UriKind.Absolute, out var address) && address.Scheme == "ws" && address.IsLoopback;
             return new RemoteGatewayBackupStorage(new SPBackup.Remote.RemoteStorageClient(pairing, allowLocalEndpoint: local));
         }
         if (job.StorageKind == StorageKind.GoogleDrive)
         {
-            if (job.GoogleDrive is null || job.Validate().Count != 0) throw new InvalidDataException("Некорректное хранилище Google Drive.");
+            if (job.GoogleDrive is null || job.Validate().Count != 0) throw new InvalidDataException(AgentText.Get("Некорректное хранилище Google Drive."));
             var store = googleCredentials ?? (OperatingSystem.IsWindows() ? new WindowsGoogleDriveCredentialStore()
-                : throw new PlatformNotSupportedException("Подключение Google Drive доступно в Windows."));
+                : throw new PlatformNotSupportedException(AgentText.Get("Подключение Google Drive доступно в Windows.")));
             var value = GoogleDriveCredentials.Parse(await store.GetAsync(job.GoogleDrive.CredentialKey, cancellationToken));
             return googleFactory?.Invoke(value) ?? new GoogleDriveBackupStorage(new GoogleDriveClient(googleHttp, value));
         }
         if (job.StorageKind != StorageKind.Ftp || job.Ftp is null || job.Validate().Count != 0)
-            throw new InvalidDataException("Некорректное хранилище задания.");
+            throw new InvalidDataException(AgentText.Get("Некорректное хранилище задания."));
         var login = await credentials.GetAsync(job.Ftp.CredentialKey, cancellationToken);
         if (string.IsNullOrWhiteSpace(login.UserName) || login.UserName.Any(char.IsControl) ||
             login.Password.IndexOfAny(['\r', '\n', '\0']) >= 0)
-            throw new InvalidDataException("Некорректные учётные данные FTP: логин и пароль не должны содержать переводы строк или нулевые символы.");
+            throw new InvalidDataException(AgentText.Get("Некорректные учётные данные FTP: логин и пароль не должны содержать переводы строк или нулевые символы."));
         var verificationRoot = job.TemporaryDirectory is null ? verificationDirectory
             : Path.Combine(job.TemporaryDirectory, ".onec-backup-ftp-verification");
         return ftpFactory?.Invoke(login, verificationRoot) ?? new FtpBackupStorage(login, verificationRoot);

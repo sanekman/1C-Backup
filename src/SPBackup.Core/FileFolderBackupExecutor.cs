@@ -6,13 +6,13 @@ public sealed class FileFolderBackupExecutor(BackupCatalog catalog, FileBackupSn
 {
     public async Task<string> CreateAsync(BackupJob job, string workDirectory, CancellationToken cancellationToken)
     {
-        if (job.Kind != DatabaseKind.FilesAndFolders) throw new ArgumentException("Выберите копирование файлов и папок.");
+        if (job.Kind != DatabaseKind.FilesAndFolders) throw new ArgumentException(AgentText.Get("Выберите копирование файлов и папок."));
         var errors = job.Validate(); if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         var source = Path.GetFullPath(job.Source);
         var isFile = File.Exists(source);
-        if (!isFile && !Directory.Exists(source)) throw new FileNotFoundException("Не найден исходный файл или папка.");
+        if (!isFile && !Directory.Exists(source)) throw new FileNotFoundException(AgentText.Get("Не найден исходный файл или папка."));
         if (!isFile)
-            FileBackupPaths.RequireOutside(source, snapshots.DirectoryPath, "Исходная папка содержит рабочий профиль программы. Выберите отдельную папку с данными.");
+            FileBackupPaths.RequireOutside(source, snapshots.DirectoryPath, AgentText.Get("Исходная папка содержит рабочий профиль программы. Выберите отдельную папку с данными."));
         var previous = await FileBackupBases.ReadAsync(job, FileBackupManifest.IdentifySource(source, isFile),
             catalog, snapshots, cancellationToken, timeProvider, passwords, recoveryStorage, workDirectory);
         return await new AccessibleFilesBackupExecutor(this, passwords, enumerateSource, openSource)
@@ -28,7 +28,7 @@ internal static class FileBackupPaths
     internal static void RejectReparse(string path)
     {
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new IOException("Символические ссылки и точки соединения не копируются: " + path);
+            throw new IOException(AgentText.Get("Символические ссылки и точки соединения не копируются: ") + path);
     }
     internal static void RequireOutside(string source, string candidate, string error)
     {
@@ -45,7 +45,7 @@ internal static class FileBackupPaths
         var prefix = Path.GetFullPath(root);
         if (!Path.EndsInDirectorySeparator(prefix)) prefix += Path.DirectorySeparatorChar;
         if (!path.StartsWith(prefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            throw new InvalidDataException("Путь выходит за каталог восстановления.");
+            throw new InvalidDataException(AgentText.Get("Путь выходит за каталог восстановления."));
         return path;
     }
     internal static FileBackupSourceScan Scan(string source, bool isFile, CancellationToken token)
@@ -70,7 +70,7 @@ internal static class FileBackupPaths
                 if (Directory.Exists(child)) { directories.Add(relative); pending.Push(child); }
                 else files.Add(new(child, relative));
                 if (files.Count > FileBackupManifest.MaximumItems || directories.Count > FileBackupManifest.MaximumItems)
-                    throw new InvalidDataException("Одна файловая копия поддерживает до 1000000 файлов и 1000000 папок.");
+                    throw new InvalidDataException(AgentText.Get("Одна файловая копия поддерживает до 1000000 файлов и 1000000 папок."));
             }
         }
         return new(files.OrderBy(file => file.RelativePath, StringComparer.Ordinal).ToArray(), directories.Order(StringComparer.Ordinal).ToArray());

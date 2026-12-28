@@ -24,13 +24,13 @@ public sealed class JobStore(string path, bool useLocalTime = false, BackupEngin
         var before = await ReadProtectedAsync(ProtectedPath, cancellationToken) ?? [];
         await using var stream = await AtomicProfileFile.OpenReadAsync(path, cancellationToken);
         var jobs = stream is null ? [] : await JsonSerializer.DeserializeAsync<List<BackupJob>>(stream, Options, cancellationToken)
-            ?? throw new InvalidDataException("Файл заданий содержит null.");
+            ?? throw new InvalidDataException(AgentText.Get("Файл заданий содержит null."));
         var secured = await ReadProtectedAsync(ProtectedPath, cancellationToken) ?? [];
         pending = await ReadProtectedAsync(PendingPath, cancellationToken, snapshot: true);
         if (pending is not null) return Normalize(pending);
         if (JsonSerializer.Serialize(before, Options) != JsonSerializer.Serialize(secured, Options))
         {
-            if (attempt >= 3) throw new IOException("Настройки заданий изменяются. Повторите чтение.");
+            if (attempt >= 3) throw new IOException(AgentText.Get("Настройки заданий изменяются. Повторите чтение."));
             return await LoadSnapshotAsync(cancellationToken, attempt + 1);
         }
         var ids = secured.Select(job => job.Id).ToHashSet();
@@ -58,16 +58,16 @@ public sealed class JobStore(string path, bool useLocalTime = false, BackupEngin
         await using var stream = await AtomicProfileFile.OpenReadAsync(file, token, retryMissing: !snapshot);
         if (stream is null) return null;
         var value = await JsonSerializer.DeserializeAsync<ProtectedDocument>(stream, ProtectedOptions, token)
-            ?? throw new InvalidDataException("Файл защищённых заданий содержит null.");
+            ?? throw new InvalidDataException(AgentText.Get("Файл защищённых заданий содержит null."));
         if (value.FormatVersion != 1 || value.Jobs is null || !snapshot && value.Jobs.Any(job => job is null || !Protected(job)))
-            throw new InvalidDataException("Повреждён файл защищённых заданий. Восстановите профиль; запуск без защиты запрещён.");
+            throw new InvalidDataException(AgentText.Get("Повреждён файл защищённых заданий. Восстановите профиль; запуск без защиты запрещён."));
         ValidateJobs(value.Jobs);
         return value.Jobs;
     }
     public async Task SaveAsync(IReadOnlyList<BackupJob> jobs, CancellationToken cancellationToken = default)
     {
         if (coordinator is not null && !coordinator.ForDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!))
-            throw new ArgumentException("Исполнитель принадлежит другому рабочему профилю.", nameof(coordinator));
+            throw new ArgumentException(AgentText.Get("Исполнитель принадлежит другому рабочему профилю."), nameof(coordinator));
         jobs = Normalize(jobs);
         var secured = jobs.Where(Protected).ToArray();
         var previous = File.Exists(PendingPath) ? [] : await ReadProtectedAsync(ProtectedPath, cancellationToken) ?? [];
@@ -110,10 +110,10 @@ public sealed class JobStore(string path, bool useLocalTime = false, BackupEngin
 
     internal static void ValidateJobs(IReadOnlyList<BackupJob> jobs)
     {
-        if (jobs.Any(j => j is null)) throw new InvalidDataException("Файл содержит пустое задание.");
+        if (jobs.Any(j => j is null)) throw new InvalidDataException(AgentText.Get("Файл содержит пустое задание."));
         var errors = jobs.SelectMany(j => j.Validate()).ToArray();
         if (errors.Length > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
         if (jobs.Select(j => j.Id).Distinct().Count() != jobs.Count)
-            throw new InvalidDataException("Идентификаторы заданий должны быть уникальными.");
+            throw new InvalidDataException(AgentText.Get("Идентификаторы заданий должны быть уникальными."));
     }
 }

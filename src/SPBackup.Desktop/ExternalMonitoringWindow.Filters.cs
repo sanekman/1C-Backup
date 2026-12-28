@@ -47,7 +47,7 @@ public partial class ExternalMonitoringWindow
     }
 
     private string MonitorLabel(Guid id) => monitors.FirstOrDefault(monitor => monitor.Id == id)?.Name
-        ?? "Удалённый источник · " + id.ToString("N")[..8];
+        ?? (DesktopLanguage.Text("UiRemoteSource") + " ") + id.ToString("N")[..8];
 
     private void UpdateReportSourceChoices()
     {
@@ -56,7 +56,7 @@ public partial class ExternalMonitoringWindow
             .Distinct().Select(id => new ReportSourceChoice(id, MonitorLabel(id))).ToArray();
         var duplicateNames = sources.GroupBy(source => source.Label, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var choices = new[] { new ReportSourceChoice(null, "Все источники") }.Concat(sources.OrderBy(source => source.Label)
+        var choices = new[] { new ReportSourceChoice(null, DesktopLanguage.Text("UiAllSources")) }.Concat(sources.OrderBy(source => source.Label)
             .Select(source => duplicateNames.Contains(source.Label)
                 ? source with { Label = source.Label + " · " + source.Id!.Value.ToString("N")[..8] } : source)).ToList();
         updatingReportFilters = true;
@@ -88,9 +88,9 @@ public partial class ExternalMonitoringWindow
                 || (report.Observation.Error?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false));
         if (Reports.SelectedItem is ExternalBackupReport selected && !Matches(selected)) Reports.SelectedItem = null;
         CollectionViewSource.GetDefaultView(Reports.ItemsSource).Filter = item => item is ExternalBackupReport report && Matches(report);
-        ReportsSummary.Text = reports.Count == 0 ? "Наблюдений пока нет. Сохраните задание и нажмите «Прочитать журнал копий»."
-            : Reports.Items.Count == 0 ? $"По выбранным условиям наблюдений нет · Всего: {reports.Count}"
-            : $"Показано наблюдений: {Reports.Items.Count} из {reports.Count}";
+        ReportsSummary.Text = reports.Count == 0 ? DesktopLanguage.Text("UiNoObservationsYetSaveTheJobAnd")
+            : Reports.Items.Count == 0 ? string.Format(DesktopLanguage.Text("UiNoMatchingObservationsTotal"), reports.Count)
+            : string.Format(DesktopLanguage.Text("UiShowingOfObservations"), Reports.Items.Count, reports.Count);
     }
 
     private void ResetReportFilters_Click(object sender, RoutedEventArgs e)

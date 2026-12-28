@@ -20,11 +20,11 @@ public sealed class GoogleDriveClient(HttpClient http, GoogleDriveCredentials cr
             storageKind: StorageKind.GoogleDrive, values: new(Code: code));
         throw new IOException(code switch
         {
-            400 or 401 => "Google Drive: подключение истекло или отозвано. Подключите аккаунт заново.",
-            403 => "Google Drive: нет доступа к папке или достигнут лимит аккаунта. Проверьте права и свободное место.",
-            404 => "Google Drive: файл или папка недоступны.",
-            429 => "Google Drive: превышен лимит запросов. Повторите позже.",
-            _ => "Google Drive не выполнил запрос (HTTP " + code + ")."
+            400 or 401 => AgentText.Get("Google Drive: подключение истекло или отозвано. Подключите аккаунт заново."),
+            403 => AgentText.Get("Google Drive: нет доступа к папке или достигнут лимит аккаунта. Проверьте права и свободное место."),
+            404 => AgentText.Get("Google Drive: файл или папка недоступны."),
+            429 => AgentText.Get("Google Drive: превышен лимит запросов. Повторите позже."),
+            _ => AgentText.Get("Google Drive не выполнил запрос (HTTP ") + code + ")."
         });
     }
     internal static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken token)
@@ -34,11 +34,11 @@ public sealed class GoogleDriveClient(HttpClient http, GoogleDriveCredentials cr
         using var output = new MemoryStream(); var buffer = new byte[8192]; int count;
         while ((count = await stream.ReadAsync(buffer, token)) > 0)
         {
-            if (output.Length + count > 65536) throw new InvalidDataException("Слишком большой ответ Google Drive.");
+            if (output.Length + count > 65536) throw new InvalidDataException(AgentText.Get("Слишком большой ответ Google Drive."));
             output.Write(buffer, 0, count);
         }
         try { return JsonDocument.Parse(output.ToArray()); }
-        catch (JsonException) { throw new InvalidDataException("Некорректный ответ Google Drive."); }
+        catch (JsonException) { throw new InvalidDataException(AgentText.Get("Некорректный ответ Google Drive.")); }
     }
     private async Task<string> TokenAsync(CancellationToken token)
     {
@@ -54,7 +54,7 @@ public sealed class GoogleDriveClient(HttpClient http, GoogleDriveCredentials cr
             var root = json.RootElement;
             accessToken = root.GetProperty("access_token").GetString();
             if (string.IsNullOrWhiteSpace(accessToken) || accessToken.Length > 8192 || accessToken.Any(char.IsControl))
-                throw new InvalidDataException("Некорректный ответ авторизации Google.");
+                throw new InvalidDataException(AgentText.Get("Некорректный ответ авторизации Google."));
             expires = DateTimeOffset.UtcNow.AddSeconds(root.GetProperty("expires_in").GetInt32());
             return accessToken;
         }
@@ -64,7 +64,7 @@ public sealed class GoogleDriveClient(HttpClient http, GoogleDriveCredentials cr
     {
         var uri = path.StartsWith("https://", StringComparison.Ordinal) ? new Uri(path) : new Uri("https://www.googleapis.com/" + path);
         if (uri.Scheme != "https" || uri.Host != "www.googleapis.com" || uri.Port != 443 || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0)
-            throw new InvalidDataException("Некорректный адрес Google Drive.");
+            throw new InvalidDataException(AgentText.Get("Некорректный адрес Google Drive."));
         using var request = new HttpRequestMessage(method, uri) { Content = content };
         if (uploadLength is long length)
         {
@@ -81,19 +81,19 @@ public sealed class GoogleDriveClient(HttpClient http, GoogleDriveCredentials cr
     }
     public async Task CheckFolderAsync(string id, CancellationToken token)
     {
-        if (!GoogleDriveSettings.IsId(id)) throw new InvalidDataException("Некорректная папка Google Drive.");
+        if (!GoogleDriveSettings.IsId(id)) throw new InvalidDataException(AgentText.Get("Некорректная папка Google Drive."));
         using var json = await JsonAsync(HttpMethod.Get, "drive/v3/files/" + id + "?fields=id,mimeType,trashed,capabilities(canAddChildren)&supportsAllDrives=true", null, token);
         var r = json.RootElement;
         if (r.GetProperty("mimeType").GetString() != "application/vnd.google-apps.folder" || r.GetProperty("trashed").GetBoolean()
             || !r.GetProperty("capabilities").GetProperty("canAddChildren").GetBoolean())
-            throw new InvalidDataException("Папка Google Drive недоступна для записи.");
+            throw new InvalidDataException(AgentText.Get("Папка Google Drive недоступна для записи."));
     }
     public async Task<string> CreateFolderAsync(CancellationToken token)
     {
         using var json = await JsonAsync(HttpMethod.Post, "drive/v3/files?fields=id", new
         { name = "SP Backup", mimeType = "application/vnd.google-apps.folder" }, token);
         var id = json.RootElement.GetProperty("id").GetString();
-        if (!GoogleDriveSettings.IsId(id)) throw new InvalidDataException("Google Drive не создал папку.");
+        if (!GoogleDriveSettings.IsId(id)) throw new InvalidDataException(AgentText.Get("Google Drive не создал папку."));
         return id!;
     }
 }

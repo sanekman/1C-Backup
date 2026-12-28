@@ -16,7 +16,7 @@ public sealed class WindowsPostgreSqlCredentialStore : IPostgreSqlCredentialStor
     {
         try { return await store.GetAsync(key, token); }
         catch (InvalidOperationException error)
-        { throw new InvalidOperationException("Не удалось прочитать сохранённый пароль PostgreSQL. Откройте задание в программе владельца, задайте пароль заново и сохраните задание.", error); }
+        { throw new InvalidOperationException(AgentText.Get("Не удалось прочитать сохранённый пароль PostgreSQL. Откройте задание в программе владельца, задайте пароль заново и сохраните задание."), error); }
     }
     public void Save(string key, string username, string password) => store.Save(key, username, password);
     public bool Delete(string key) => store.Delete(key);

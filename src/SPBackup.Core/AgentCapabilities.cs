@@ -50,10 +50,10 @@ public static class AgentCapabilities
     public static IReadOnlyList<string> Parse(string? header)
     {
         if (header is null || header.Length == 0) return [];
-        if (header.Length > 2048) throw new ArgumentException("Некорректный список возможностей агента.");
+        if (header.Length > 2048) throw new ArgumentException(AgentText.Get("Некорректный список возможностей агента."));
         var values = header.Split(',').Select(v => v.Trim()).ToArray();
         if (values.Length > 32 || !Valid(values.Distinct(StringComparer.Ordinal).ToArray()))
-            throw new ArgumentException("Некорректный список возможностей агента.");
+            throw new ArgumentException(AgentText.Get("Некорректный список возможностей агента."));
         return values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
     }
 }

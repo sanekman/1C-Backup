@@ -53,7 +53,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
                     var file = Path.Combine(work, record.Id.ToString("N") + ".zip");
                     try { Measure(record, await ReadArchiveAsync(plan, record, job, file, password, cancellationToken)); }
                     catch (Exception error) when (error is not OperationCanceledException)
-                    { throw new IOException($"Архив {record.Backup.Location} недоступен. {error.Message}", error); }
+                    { throw new IOException(AgentText.Format("Архив {0} недоступен. {1}", record.Backup.Location, error.Message), error); }
                     File.Delete(file);
                 }
             }
@@ -81,7 +81,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
         var plan = await ReadChainAsync(selected, job, allowOtherDestinations, cancellationToken);
         var chain = plan.Chain;
         var selection = selectedPaths?.ToHashSet(StringComparer.Ordinal);
-        if (selection is { Count: 0 }) throw new InvalidDataException("Выберите файл или папку для восстановления.");
+        if (selection is { Count: 0 }) throw new InvalidDataException(AgentText.Get("Выберите файл или папку для восстановления."));
         var ancestors = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in selection ?? [])
         {
@@ -98,17 +98,17 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
         }
         var reporter = new FileRestoreReporter(progress);
         if (!Path.IsPathFullyQualified(parentDirectory) || !Directory.Exists(parentDirectory))
-            throw new DirectoryNotFoundException("Выберите существующую папку для восстановления.");
+            throw new DirectoryNotFoundException(AgentText.Get("Выберите существующую папку для восстановления."));
         RejectAncestorReparse(parentDirectory);
         if (Directory.Exists(job.Source))
-            FileBackupPaths.RequireOutside(job.Source, parentDirectory, "Для восстановления выберите папку вне исходных данных.");
+            FileBackupPaths.RequireOutside(job.Source, parentDirectory, AgentText.Get("Для восстановления выберите папку вне исходных данных."));
         var password = await GetPasswordAsync(selected, passwordOverride, cancellationToken);
         var nonce = Guid.NewGuid().ToString("N");
         var stage = Path.Combine(parentDirectory, ".onec-restore-" + nonce + ".partial");
         var result = Path.Combine(parentDirectory, "Restored-files-" + nonce);
         var work = WorkDirectory(job, nonce);
         if (Directory.Exists(stage) || File.Exists(stage))
-            throw new IOException("Временная папка восстановления уже существует.");
+            throw new IOException(AgentText.Get("Временная папка восстановления уже существует."));
         var ownsStage = false; var ownsWork = false;
         FileBackupManifest? final = null;
         try
@@ -157,7 +157,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
                         RejectAncestorReparse(path);
                         var oldLength = File.Exists(path) ? new FileInfo(path).Length : 0;
                         growth = checked(growth + (files[name].Length - oldLength));
-                        CheckSpace("папке восстановления", growth, available);
+                        CheckSpace(AgentText.Get("папке восстановления"), growth, available);
                     }
                 }
 
@@ -180,7 +180,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
             {
                 var names = final!.Files.Select(file => file.Path).Concat(final.Directories).ToHashSet(StringComparer.Ordinal);
                 if (!selection.IsSubsetOf(names))
-                    throw new InvalidDataException("Один из выбранных путей отсутствует в этом снимке.");
+                    throw new InvalidDataException(AgentText.Get("Один из выбранных путей отсутствует в этом снимке."));
             }
             var filesToVerify = final!.Files.Where(file => Included(file.Path)).ToArray();
             var verified = 0;
@@ -192,7 +192,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
                 {
                     var hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(input, cancellationToken));
                     if (input.Length != file.Length || !hash.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("Восстановленная цепочка не совпадает с итоговым индексом: " + file.Path);
+                        throw new InvalidDataException(AgentText.Get("Восстановленная цепочка не совпадает с итоговым индексом: ") + file.Path);
                 }
                 File.SetLastWriteTimeUtc(path, file.LastWriteUtc.UtcDateTime);
                 reporter.Report(FileRestorePhase.VerifyingFiles, chain.Count, chain.Count, ++verified, filesToVerify.Length);
@@ -233,7 +233,7 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
         bool allowOtherDestinations, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (selected.Backup.FileSnapshot is null) throw new InvalidDataException("Выбранная копия не является файловым снимком.");
+        if (selected.Backup.FileSnapshot is null) throw new InvalidDataException(AgentText.Get("Выбранная копия не является файловым снимком."));
         var records = await catalog.ReadAsync(token);
         return new(selected, job, records, allowOtherDestinations);
     }
@@ -250,8 +250,8 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
     {
         var work = Path.Combine(Path.GetFullPath(job.TemporaryDirectory ?? defaultWorkRoot), "file-restore-" + nonce);
         if (Directory.Exists(job.Source))
-            FileBackupPaths.RequireOutside(job.Source, work, "Временная папка восстановления должна находиться вне исходных данных.");
-        if (Directory.Exists(work) || File.Exists(work)) throw new IOException("Временная папка восстановления уже существует.");
+            FileBackupPaths.RequireOutside(job.Source, work, AgentText.Get("Временная папка восстановления должна находиться вне исходных данных."));
+        if (Directory.Exists(work) || File.Exists(work)) throw new IOException(AgentText.Get("Временная папка восстановления уже существует."));
         RejectAncestorReparse(work);
         return work;
     }
@@ -259,17 +259,17 @@ public sealed class FileBackupRestorer(IBackupStorage storage, BackupCatalog cat
     private async Task<FileBackupManifest> ReadArchiveAsync(FileBackupReadPlan plan, BackupRecord record, BackupJob job, string path, string? password,
         CancellationToken token, IProgress<BackupExportProgress>? progress = null)
     {
-        CheckSpace("временной папке", record.Backup.Length, AvailableBytes(Path.GetDirectoryName(path)!));
+        CheckSpace(AgentText.Get("временной папке"), record.Backup.Length, AvailableBytes(Path.GetDirectoryName(path)!));
         await plan.ExportAsync(record, job, new(storage), path, token, progress);
         var manifest = await FileBackupZip.ReadManifestAsync(path, password, token);
         if (manifest.GetSnapshot() != record.Backup.FileSnapshot)
-            throw new InvalidDataException("Индекс архива не совпадает с зарегистрированной файловой цепочкой.");
+            throw new InvalidDataException(AgentText.Get("Индекс архива не совпадает с зарегистрированной файловой цепочкой."));
         return manifest;
     }
     private static void CheckSpace(string location, long required, long? available)
     {
         if (available is >= 0 && required > available.Value)
-            throw new IOException($"Недостаточно места в {location}. Нужно {BackupDiskSpace.Format(required)}, доступно {BackupDiskSpace.Format(available.Value)}.");
+            throw new IOException(AgentText.Format("Недостаточно места в {0}. Нужно {1}, доступно {2}.", location, BackupDiskSpace.Format(required), BackupDiskSpace.Format(available.Value)));
     }
 
     internal static void RejectAncestorReparse(string path)

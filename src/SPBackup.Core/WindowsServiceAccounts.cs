@@ -14,14 +14,14 @@ public static class ServiceAccountName
     public static string Normalize(string value, string machine)
     {
         if (value is null || value.Any(char.IsControl))
-            throw new ArgumentException("Имя пользователя не должно содержать управляющие символы.");
+            throw new ArgumentException(AgentText.Get("Имя пользователя не должно содержать управляющие символы."));
         value = value.Trim();
         if (value.Length is 0 or > 512 || value.Any(char.IsControl) || value.Contains('"'))
-            throw new ArgumentException("Укажите пользователя Windows: КОМПЬЮТЕР\\пользователь или ДОМЕН\\пользователь.");
+            throw new ArgumentException(AgentText.Get("Укажите пользователя Windows: КОМПЬЮТЕР\\пользователь или ДОМЕН\\пользователь."));
         if (value.StartsWith(@".\", StringComparison.Ordinal)) value = machine + value[1..];
         else if (!value.Contains('\\') && !value.Contains('@')) value = machine + "\\" + value;
         if (value.EndsWith('\\') || value.Count(c => c == '\\') > 1 || value.StartsWith('\\'))
-            throw new ArgumentException("Некорректное имя пользователя Windows.");
+            throw new ArgumentException(AgentText.Get("Некорректное имя пользователя Windows."));
         return value;
     }
 }
@@ -35,13 +35,13 @@ public static class WindowsServiceAccounts
         uint sidSize = 0, domainSize = 0;
         LookupAccountName(null, name, null, ref sidSize, null, ref domainSize, out _);
         if (Marshal.GetLastWin32Error() != 122 || sidSize is 0 or > 256 || domainSize > 1024)
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Пользователь Windows не найден. Проверьте имя и доступность домена.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Пользователь Windows не найден. Проверьте имя и доступность домена."));
         var bytes = new byte[sidSize]; var domain = new StringBuilder((int)domainSize);
         if (!LookupAccountName(null, name, bytes, ref sidSize, domain, ref domainSize, out var use))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось проверить пользователя Windows.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось проверить пользователя Windows."));
         var sid = new SecurityIdentifier(bytes, 0);
         if (use != 1 || sid.Value is "S-1-5-18" or "S-1-5-19" or "S-1-5-20")
-            throw new ArgumentException("Выберите учётную запись пользователя, а не группу или системную службу.");
+            throw new ArgumentException(AgentText.Get("Выберите учётную запись пользователя, а не группу или системную службу."));
         return new(((NTAccount)sid.Translate(typeof(NTAccount))).Value, sid.Value);
     }
     public static IReadOnlyList<string> LocalUsers()
@@ -52,9 +52,9 @@ public static class WindowsServiceAccounts
             status = NetUserEnum(null, 1, 2, out var buffer, 65536, out var count, out _, ref resume);
             try
             {
-                if (status is not (0 or 234)) throw new Win32Exception((int)status, "Не удалось получить список пользователей Windows.");
-                if (status == 234 && count == 0) throw new InvalidDataException("Список пользователей не получен; введите имя вручную.");
-                if (count > 4096 || result.Count + count > 4096) throw new InvalidDataException("Список пользователей слишком большой; введите имя вручную.");
+                if (status is not (0 or 234)) throw new Win32Exception((int)status, AgentText.Get("Не удалось получить список пользователей Windows."));
+                if (status == 234 && count == 0) throw new InvalidDataException(AgentText.Get("Список пользователей не получен; введите имя вручную."));
+                if (count > 4096 || result.Count + count > 4096) throw new InvalidDataException(AgentText.Get("Список пользователей слишком большой; введите имя вручную."));
                 for (var i=0; i<count; i++)
                 {
                     var item = Marshal.PtrToStructure<UserInfo>(IntPtr.Add(buffer, i * Marshal.SizeOf<UserInfo>()));
@@ -77,7 +77,7 @@ public static class WindowsServiceAccounts
             try
             {
                 using var identity = new WindowsIdentity(token);
-                if (identity.User?.Value != ownerSid) throw new UnauthorizedAccessException("Владелец канала управления не совпадает с владельцем заданий.");
+                if (identity.User?.Value != ownerSid) throw new UnauthorizedAccessException(AgentText.Get("Владелец канала управления не совпадает с владельцем заданий."));
             }
             finally { CloseHandle(token); }
         }

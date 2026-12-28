@@ -23,10 +23,10 @@ public partial class MainWindow
         BeginReadinessReport(job, ReadinessKind.Source, throughAgent);
         StorageCheckResults.Visibility = Visibility.Visible;
         StorageCheckResults.IsExpanded = false;
-        StorageCheckResults.Header = "Проверяется источник: " + job.Name;
+        StorageCheckResults.Header = (DesktopLanguage.Text("UiCheckingSource") + " ") + job.Name;
         StorageCheckDetails.Text = throughAgent
-            ? "Запрос передаётся работающему агенту. Источник проверяется от его пользователя; расписание продолжит работать. Копия не создаётся."
-            : "Проверка выполняется из окна программы, от его пользователя. Копия не создаётся, платформа 1С не запускается.";
+            ? DesktopLanguage.Text("UiSendingRequestToTheRunningAgentThe")
+            : DesktopLanguage.Text("UiCheckingAsTheDesktopUserWithoutCreating");
         Status.Text = StorageCheckResults.Header.ToString();
         UpdateRunControls();
         try
@@ -45,16 +45,16 @@ public partial class MainWindow
             }
             readinessOutcome = report.Cancelled ? ReadinessOutcome.Cancelled : report.Succeeded ? ReadinessOutcome.Success : ReadinessOutcome.Failed;
             var verifiedSource = report.Succeeded && job.Kind == DatabaseKind.OneCFile && job.OneCMethod == OneCBackupMethod.PlatformDump
-                ? "Папка и параметры выгрузки DT проверены" : "Источник доступен";
-            StorageCheckResults.Header = (report.Cancelled ? "Проверка источника отменена"
-                : report.Succeeded ? verifiedSource : "Источник не прошёл проверку") + ": " + job.Name;
-            StorageCheckDetails.Text = "Задание: " + job.Name + "\nИсточник: " + job.Source
-                + (throughAgent ? "\nПроверка через агента. Пользователь исполнителя: " : "\nПроверка из окна программы. Пользователь: ") + (report.ExecutionIdentity?.Account ?? "не определён")
+                ? DesktopLanguage.Text("UiFolderAndDtExportSettingsVerified") : DesktopLanguage.Text("UiSourceAccessible");
+            StorageCheckResults.Header = (report.Cancelled ? DesktopLanguage.Text("UiSourceCheckCanceled")
+                : report.Succeeded ? verifiedSource : DesktopLanguage.Text("UiSourceCheckFailed")) + ": " + job.Name;
+            StorageCheckDetails.Text = (DesktopLanguage.Text("UiJob2") + " ") + job.Name + ("\n" + DesktopLanguage.Text("UiSource2") + " ") + job.Source
+                + (throughAgent ? ("\n" + DesktopLanguage.Text("UiCheckedByAgentAccount") + " ") : ("\n" + DesktopLanguage.Text("UiCheckedInTheDesktopAppBy") + " ")) + (report.ExecutionIdentity?.Account ?? DesktopLanguage.Text("UiUnknown2"))
                 + "\n" + ReadinessTime(report.StartedUtc, report.FinishedUtc)
                 + "\n\n" + report.Details
-                + (throughAgent ? "\n\nДоступ проверен от указанного пользователя агента в момент проверки. Это не подтверждает создание и восстановление копии."
-                    : "\n\nДоступ службы Windows этим результатом не подтверждён. Первую копию выполните через того исполнителя, который будет работать автоматически.")
-                + "\n\nРезультат на " + DateTimeOffset.Now.ToString("dd.MM.yyyy HH:mm:ss") + ". Копии, история и правила хранения не изменялись.";
+                + (throughAgent ? ("\n\n" + DesktopLanguage.Text("UiAccessVerifiedForThisAgentAccountAt"))
+                    : ("\n\n" + DesktopLanguage.Text("UiWindowsServiceAccessUnconfirmedRunTheFirst")))
+                + ("\n\n" + DesktopLanguage.Text("UiResultAsOf") + " ") + DateTimeOffset.Now.ToString("dd.MM.yyyy HH:mm:ss") + DesktopLanguage.Text("UiBackupsHistoryAndRetentionRulesRemainUnchanged");
             StorageCheckResults.IsExpanded = !report.Succeeded;
             Status.Text = StorageCheckResults.Header.ToString();
         }
@@ -62,12 +62,12 @@ public partial class MainWindow
         {
             readinessOutcome = ReadinessOutcome.Cancelled;
             StorageCheckResults.IsExpanded = true;
-            StorageCheckResults.Header = Status.Text = "Проверка источника отменена: " + job.Name;
-            StorageCheckDetails.Text = ReadinessFailureDetails(job, "Проверка отменена. Часть источника могла быть проверена; доступ ко всему источнику не подтверждён.");
+            StorageCheckResults.Header = Status.Text = (DesktopLanguage.Text("UiSourceCheckCanceled2") + " ") + job.Name;
+            StorageCheckDetails.Text = ReadinessFailureDetails(job, DesktopLanguage.Text("UiCheckCanceledOnlyPartOfTheSource"));
         }
         catch (Exception ex)
         { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex);
-            StorageCheckResults.Header = Status.Text = "Проверка источника не выполнена: " + job.Name;
+            StorageCheckResults.Header = Status.Text = (DesktopLanguage.Text("UiSourceCheckIncomplete") + " ") + job.Name;
             readinessOutcome = ReadinessOutcome.Failed;
             StorageCheckDetails.Text = ReadinessFailureDetails(job, ex.Message);
             StorageCheckResults.IsExpanded = true;

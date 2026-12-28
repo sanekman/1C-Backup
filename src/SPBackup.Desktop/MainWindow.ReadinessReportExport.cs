@@ -12,7 +12,7 @@ public partial class MainWindow
 
     private string ReadinessReportText() => ApplicationBuildInfo.SupportText + "\n\n"
         + StorageCheckResults.Header + "\n" + ReadinessReportState.Text + "\n\n" + StorageCheckDetails.Text
-        + "\n\nОтчёт содержит пути и имя пользователя исполнителя. Перед отправкой проверьте его содержимое.\n";
+        + ("\n\n" + DesktopLanguage.Text("UiReportContainsPathsAndTheBackupAccount") + "\n");
 
     private void CopyReadinessReport_Click(object sender, RoutedEventArgs e)
     {
@@ -20,18 +20,18 @@ public partial class MainWindow
         try
         {
             Clipboard.SetText(ReadinessReportText());
-            ReadinessReportActionStatus.Text = "Отчёт скопирован. Перед отправкой проверьте пути и имя пользователя в тексте.";
+            ReadinessReportActionStatus.Text = DesktopLanguage.Text("UiReportCopiedReviewPathsAndUsernameBefore");
         }
         catch (ExternalException)
-        { ReadinessReportActionStatus.Text = "Буфер обмена занят. Повторите копирование или выделите текст отчёта вручную."; }
+        { ReadinessReportActionStatus.Text = DesktopLanguage.Text("UiClipboardBusyRetryOrSelectTheReport"); }
     }
 
     private async void SaveReadinessReport_Click(object sender, RoutedEventArgs e)
     {
         if (!SaveReadinessReportButton.IsEnabled) return;
         var text = ReadinessReportText();
-        var dialog = new SaveFileDialog { Title = "Сохранить отчёт проверки", FileName = "SP-Backup-check-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt",
-            Filter = "Текстовый отчёт (*.txt)|*.txt", DefaultExt = ".txt", AddExtension = true,
+        var dialog = new SaveFileDialog { Title = DesktopLanguage.Text("UiSaveVerificationReport"), FileName = "SP-Backup-check-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt",
+            Filter = DesktopLanguage.Text("UiTextReportTxtTxt"), DefaultExt = ".txt", AddExtension = true,
             OverwritePrompt = false, CheckPathExists = true };
         if ((ReadinessReportExportDialogOverride is null ? dialog.ShowDialog(this) : ReadinessReportExportDialogOverride(dialog)) != true) return;
         jobFileTransfer = true; UpdateRunControls();
@@ -40,14 +40,14 @@ public partial class MainWindow
             var target = Path.GetFullPath(dialog.FileName);
             var profile = Path.TrimEndingDirectorySeparator(Path.GetFullPath(DesktopPaths.DataDirectory)) + Path.DirectorySeparatorChar;
             if (target.StartsWith(profile, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Выберите папку вне рабочего профиля приложения.");
+                throw new InvalidOperationException(DesktopLanguage.Text("UiSelectAFolderOutsideTheApplicationProfile"));
             await ReadinessReportFile.SaveNewAsync(target, text);
-            ReadinessReportActionStatus.Text = "Отчёт сохранён: " + target + ". Перед отправкой проверьте его содержимое.";
+            ReadinessReportActionStatus.Text = (DesktopLanguage.Text("UiReportSaved") + " ") + target + DesktopLanguage.Text("UiReviewContentsBeforeSharing");
         }
         catch (IOException ex) when (File.Exists(dialog.FileName))
-        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex); ReadinessReportActionStatus.Text = "Файл уже существует. Выберите новое имя; существующие файлы не заменяются."; }
+        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex); ReadinessReportActionStatus.Text = DesktopLanguage.Text("UiFileAlreadyExistsChooseAnotherNameExisting"); }
         catch (Exception ex)
-        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); ReadinessReportActionStatus.Text = "Не удалось сохранить отчёт: " + ex.Message; }
+        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); ReadinessReportActionStatus.Text = (DesktopLanguage.Text("UiCouldNotSaveReport") + " ") + ex.Message; }
         finally { jobFileTransfer = false; UpdateRunControls(); }
     }
 
@@ -58,7 +58,7 @@ public partial class MainWindow
         storageCheckJobId = null; readinessJobFingerprint = null; readinessReportStale = false;
         StorageCheckDetails.Clear(); StorageCheckResults.IsExpanded = false;
         ReadinessReportState.Text = ReadinessReportActionStatus.Text = "";
-        Status.Text = "Отчёт проверки очищен. Задания, история и резервные копии сохранены.";
+        Status.Text = DesktopLanguage.Text("UiReportClearedJobsHistoryAndBackupsRetained");
         UpdateRunControls();
     }
 }

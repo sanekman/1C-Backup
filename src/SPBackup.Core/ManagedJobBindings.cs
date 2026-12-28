@@ -87,7 +87,7 @@ public sealed class ManagedJobBindings(string directory, Func<PostgreSqlToolInst
 
     public async Task SaveAsync(BackupJob job, ManagedJobAccess access, CancellationToken token = default)
     {
-        var requirements = job.ManagedSecrets ?? throw new InvalidDataException("Задание не запрашивает защищённый доступ.");
+        var requirements = job.ManagedSecrets ?? throw new InvalidDataException(AgentText.Get("Задание не запрашивает защищённый доступ."));
         if (!ValidStorageKeys(job, access) || access.JobId != job.Id || access.Scope != Scope(job) || requirements.ArchivePassword != (access.ArchivePasswordKey is not null)
             || (requirements.PostgreSql != null ? !Key(access.PostgreSqlKey) : access.PostgreSqlKey != null)
             || !ValidCertificate(access.PostgreSqlRootCertificatePath)
@@ -95,7 +95,7 @@ public sealed class ManagedJobBindings(string directory, Func<PostgreSqlToolInst
             || access.ArchivePasswordKey is not null && !Key(access.ArchivePasswordKey)
             || access.NetworkKeys is null || access.NetworkKeys.Count != requirements.NetworkDestinations.Count
             || requirements.NetworkDestinations.Any(i => !access.NetworkKeys.TryGetValue(i, out var key) || !Key(key)))
-            throw new InvalidDataException("Защищённый доступ не соответствует источнику и хранилищам задания.");
+            throw new InvalidDataException(AgentText.Get("Защищённый доступ не соответствует источнику и хранилищам задания."));
         await new AgentJsonFile<ManagedJobAccess>(PathFor(job.Id)).WriteAsync(access, token);
     }
     public async Task<BackupJob> ResolveAsync(BackupJob job, CancellationToken token = default)

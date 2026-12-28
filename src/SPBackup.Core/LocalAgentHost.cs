@@ -9,6 +9,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
         Func<BackupRun, Task>? report = null, CancellationToken cancellationToken = default)
     {
         DiagnosticLog.Current.Write(DiagnosticEvent.AgentStarted);
+        AgentText.ReadPreference(directory);
         var coordinator = new BackupEngineCoordinator(directory);
         using var lease = coordinator.Acquire();
         var warnings = new AgentRuntimeWarnings();
@@ -21,7 +22,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
         if (settings?.Mode == AgentMode.Managed)
         {
             connection = await new AgentJsonFile<ServerMonitoringSettings>(Path.Combine(directory, "server-monitoring.json")).ReadAsync(cancellationToken)
-                ?? throw new InvalidDataException("Сначала подключите агент к серверу мониторинга.");
+                ?? throw new InvalidDataException(AgentText.Get("Сначала подключите агент к серверу мониторинга."));
             managedProfile = new(directory, settings, connection);
         }
         using var managedApi = connection is null ? null : AgentApiClient.ForManagedHost(connection, credentials);
@@ -31,7 +32,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
         var workRoot = managedProfile?.WorkDirectory ?? Path.Combine(directory, "work");
         var jobs = runJobId is not null ? await source.LoadAsync(cancellationToken) : [];
         var manual = runJobId is Guid id ? jobs.SingleOrDefault(job => job.Id == id)
-            ?? throw new InvalidDataException("Задание не найдено.") : null;
+            ?? throw new InvalidDataException(AgentText.Get("Задание не найдено.")) : null;
         var history = new BackupRunHistory(Path.Combine(directory, "runs.json"));
         var storage = new RoutedBackupStorage(credentials, Path.Combine(directory, "ftp-verification"));
         var catalog = new BackupCatalog(managedProfile?.CatalogPath ?? Path.Combine(directory, "copies.json"));
@@ -94,6 +95,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
                         finally { DiagnosticLog.Current.Write(DiagnosticEvent.AgentStopRequested); lifetime.Cancel(); }
                         return;
                     }
+                    AgentText.ReadPreference(directory);
                     await new LocalJobUpdates(directory).ProcessAsync(state.SessionId, store, state.CanUpdateLocalJobs, lifetime.Token);
                     var cancel = await control.ReadCancelRunAsync(lifetime.Token);
                     if (cancel?.SessionId == state.SessionId)
@@ -127,7 +129,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
                 {
                     settings ??= await new AgentSettingsStore(Path.Combine(directory, "agent.json")).LoadAsync(lifetime.Token);
                     if (settings.Mode == AgentMode.Managed && managedProfile is null)
-                        throw new InvalidDataException("Настройки серверного режима восстановлены. Перезапустите агент для подключения без подстановки локальных заданий.");
+                        throw new InvalidDataException(AgentText.Get("Настройки серверного режима восстановлены. Перезапустите агент для подключения без подстановки локальных заданий."));
                     await history.RecoverInterruptedDeliveriesAsync(source, workRoot, catalog, storage, lifetime.Token);
                     var revision = managedConfiguration is null ? null : await managedConfiguration.GetActiveRevisionAsync(settings, lifetime.Token);
                     lock (stateGate) Volatile.Write(ref state, state with { ExecutionMode = settings.Mode, ConfigurationRevision = revision, CanUpdateLocalJobs = managedProfile is null && settings.Mode == AgentMode.Standalone });
@@ -135,7 +137,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
                     return;
                 }
                 catch (Exception error) when (manual is null && !lifetime.IsCancellationRequested && AgentRuntimeWarnings.Recoverable(error))
-                { warnings.Set(settings is null ? "Настройки агента" : "История запусков", error); }
+                { warnings.Set(settings is null ? AgentText.Get("Настройки агента") : AgentText.Get("История запусков"), error); }
                 await Task.Delay(pollInterval ?? TimeSpan.FromSeconds(30), lifetime.Token);
             }
         }
@@ -202,7 +204,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
                     Volatile.Write(ref monitorError, failures.Count == 0 ? null : string.Join("; ", failures.Values));
                 }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { throw; }
-                catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.MonitoringFailed, DiagnosticLevel.Error, ex); Volatile.Write(ref monitorError, "Мониторинг SQL: " + ex.Message); }
+                catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.MonitoringFailed, DiagnosticLevel.Error, ex); Volatile.Write(ref monitorError, AgentText.Get("Мониторинг SQL: ") + ex.Message); }
             } while (await timer.WaitForNextTickAsync(lifetime.Token));
         }
         async Task ExecuteLoop()
@@ -274,7 +276,7 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
                         var result = await agent.ConnectOnceAsync(settings!, DateTimeOffset.UtcNow, true, lifetime.Token);
                         if (result is not null)
                             warnings.Set("Настройки сервера", result.Synchronization.Error ?? result.HeartbeatError
-                                ?? (result.Synchronization.ReceiptPending ? new IOException("Подтверждение настроек ожидает передачи серверу.") : null));
+                                ?? (result.Synchronization.ReceiptPending ? new IOException(AgentText.Get("Подтверждение настроек ожидает передачи серверу.")) : null));
                         var revision = await managedConfiguration!.GetActiveRevisionAsync(settings!, lifetime.Token);
                         lock (stateGate) Volatile.Write(ref state, state with { ConfigurationRevision = revision });
                     }
@@ -331,25 +333,25 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
                 try { existing = await queue.ReadReceiptAsync(request.RequestId, lifetime.Token); }
                 catch (Exception error) when (error is System.Text.Json.JsonException or InvalidDataException)
                 {
-                    await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Rejected, Error = "Подтверждение команды повреждено. Проверьте историю перед повторным запуском." });
+                    await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Rejected, Error = AgentText.Get("Подтверждение команды повреждено. Проверьте историю перед повторным запуском.") });
                     queue.Consume(request.RequestId); return;
                 }
                 if (existing is not null && (existing.SessionId != request.SessionId || existing.JobId != request.JobId))
                 {
                     // A restored/corrupt command must not replace the receipt belonging to another binding.
-                    warnings.Set("Ручной запуск", new InvalidDataException("Команда ручного запуска не совпадает с её подтверждением. Проверьте историю перед повторным запуском."));
+                    warnings.Set("Ручной запуск", new InvalidDataException(AgentText.Get("Команда ручного запуска не совпадает с её подтверждением. Проверьте историю перед повторным запуском.")));
                     queue.Consume(request.RequestId); return;
                 }
                 if (existing is { Phase: not LocalManualRunPhase.Accepted }) { queue.Consume(request.RequestId); return; }
                 if (request.SessionId != state.SessionId)
                 {
-                    await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Rejected, Error = "Сеанс агента завершён. Повторите ручной запуск." });
+                    await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Rejected, Error = AgentText.Get("Сеанс агента завершён. Повторите ручной запуск.") });
                     queue.Consume(request.RequestId); return;
                 }
                 var job = (await source.LoadAsync(lifetime.Token)).FirstOrDefault(j => j.Id == request.JobId);
                 if (job is null)
                 {
-                    await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Rejected, Error = "Сохранённое задание не найдено." });
+                    await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Rejected, Error = AgentText.Get("Сохранённое задание не найдено.") });
                     queue.Consume(request.RequestId); return;
                 }
                 // Never run without a durable acceptance; remove the command before execution to avoid replay.
@@ -364,10 +366,10 @@ public sealed class LocalAgentHost(string directory, IBackupExecutor executor, I
                     warnings.Set("Ручной запуск", null);
                 }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-                { await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Interrupted, Error = "Агент остановлен. Проверьте историю запусков." }); throw; }
+                { await FlushReceipt(receipt with { Phase = LocalManualRunPhase.Interrupted, Error = AgentText.Get("Агент остановлен. Проверьте историю запусков.") }); throw; }
                 catch (Exception error)
                 {
-                    completedReceipt = receipt with { Phase = LocalManualRunPhase.Rejected, Error = "Запуск не завершён. Проверьте историю и журнал агента." };
+                    completedReceipt = receipt with { Phase = LocalManualRunPhase.Rejected, Error = AgentText.Get("Запуск не завершён. Проверьте историю и журнал агента.") };
                     warnings.Set("Ручной запуск", error);
                 }
                 await FlushReceipt(completedReceipt);

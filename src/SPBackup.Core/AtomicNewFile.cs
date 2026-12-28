@@ -21,7 +21,7 @@ internal static class AtomicNewFile
         if (RenameAt2(currentDirectory, temporary, currentDirectory, destination, noReplace) != 0)
         {
             var error = new Win32Exception(Marshal.GetLastPInvokeError());
-            throw new IOException("Не удалось сохранить новый файл без замены существующего: " + error.Message, error);
+            throw new IOException(AgentText.Get("Не удалось сохранить новый файл без замены существующего: ") + error.Message, error);
         }
     }
 

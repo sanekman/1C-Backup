@@ -27,10 +27,10 @@ public sealed record SqlServerBackupSettings
         var path = ServerBackupDirectory ?? "";
         if (!(path.StartsWith('/') || path.StartsWith(@"\\") ||
             (path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '\\')))
-            errors.Add("Укажите полный каталог копий на стороне MS SQL.");
+            errors.Add(AgentText.Get("Укажите полный каталог копий на стороне MS SQL."));
         if (string.IsNullOrWhiteSpace(AgentReadDirectory) || !Path.IsPathFullyQualified(AgentReadDirectory))
-            errors.Add("Укажите полный локальный или UNC-путь к этому каталогу для чтения агентом.");
-        if (TimeoutMinutes is < 1 or > 10080) errors.Add("Время копирования SQL должно быть от 1 до 10080 минут.");
+            errors.Add(AgentText.Get("Укажите полный локальный или UNC-путь к этому каталогу для чтения агентом."));
+        if (TimeoutMinutes is < 1 or > 10080) errors.Add(AgentText.Get("Время копирования SQL должно быть от 1 до 10080 минут."));
         return errors;
     }
 }
@@ -55,23 +55,23 @@ public sealed record PostgreSqlBackupSettings
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(Host) || string.IsNullOrWhiteSpace(Username)) errors.Add("Укажите сервер и пользователя PostgreSQL.");
+        if (string.IsNullOrWhiteSpace(Host) || string.IsNullOrWhiteSpace(Username)) errors.Add(AgentText.Get("Укажите сервер и пользователя PostgreSQL."));
         if (CredentialKey is not null && (string.IsNullOrWhiteSpace(CredentialKey) || CredentialKey.Length > 512 || CredentialKey.Any(char.IsControl)))
-            errors.Add("Сохраните пароль PostgreSQL заново.");
+            errors.Add(AgentText.Get("Сохраните пароль PostgreSQL заново."));
         if (CredentialKey is not null && (new[] { Host, Username }.Any(value => value is null || value == "*" || value.Any(char.IsControl)) || Host.Contains(',')))
-            errors.Add("Для сохранённого пароля PostgreSQL укажите один конкретный сервер и пользователя без управляющих символов.");
+            errors.Add(AgentText.Get("Для сохранённого пароля PostgreSQL укажите один конкретный сервер и пользователя без управляющих символов."));
         if (Tls is not null)
         {
             try { PostgreSqlTlsPolicy.VerifyFull(Tls.RootCertificatePath); }
             catch (ArgumentException error) { errors.Add(error.Message); }
             if (string.IsNullOrWhiteSpace(Host) || Host.Contains(',') || Host.Any(char.IsControl))
-                errors.Add("Для TLS укажите одно имя сервера PostgreSQL.");
+                errors.Add(AgentText.Get("Для TLS укажите одно имя сервера PostgreSQL."));
         }
-        if (Port is < 1 or > 65535) errors.Add("Укажите порт PostgreSQL от 1 до 65535.");
+        if (Port is < 1 or > 65535) errors.Add(AgentText.Get("Укажите порт PostgreSQL от 1 до 65535."));
         if (string.IsNullOrWhiteSpace(PgDumpPath) || !Path.IsPathFullyQualified(PgDumpPath) ||
             string.IsNullOrWhiteSpace(PgRestorePath) || !Path.IsPathFullyQualified(PgRestorePath))
-            errors.Add("Укажите полные пути к pg_dump и pg_restore.");
-        if (TimeoutMinutes is < 1 or > 10080) errors.Add("Время копирования PostgreSQL должно быть от 1 до 10080 минут.");
+            errors.Add(AgentText.Get("Укажите полные пути к pg_dump и pg_restore."));
+        if (TimeoutMinutes is < 1 or > 10080) errors.Add(AgentText.Get("Время копирования PostgreSQL должно быть от 1 до 10080 минут."));
         return errors;
     }
 }
@@ -83,7 +83,7 @@ public sealed class DatabaseBackupExecutor(IBackupProcessRunner processRunner, I
         DatabaseKind.OneCFile => new OneCBackupExecutor(processRunner, passwords).CreateAsync(job, workDirectory, cancellationToken),
         DatabaseKind.SqlServer => new SqlServerBackupExecutor().CreateAsync(job, workDirectory, cancellationToken),
         DatabaseKind.PostgreSql => new PostgreSqlBackupExecutor(processRunner).CreateAsync(job, workDirectory, cancellationToken),
-        _ => throw new NotSupportedException("Неизвестный тип базы данных.")
+        _ => throw new NotSupportedException(AgentText.Get("Неизвестный тип базы данных."))
     };
 }
 
@@ -93,7 +93,7 @@ public sealed class SqlServerBackupExecutor(Func<BackupJob, DbConnection>? conne
     internal static async Task<DbConnection> CreateConnectionAsync(BackupJob job,
         ISqlServerCredentialStore? credentials = null, CancellationToken token = default)
     {
-        var settings = job.SqlServer ?? throw new InvalidDataException("Укажите настройки подключения MS SQL.");
+        var settings = job.SqlServer ?? throw new InvalidDataException(AgentText.Get("Укажите настройки подключения MS SQL."));
         var errors = settings.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         return await SqlServerConnectionFactory.CreateAsync(settings.Server, settings.Authentication,
@@ -102,8 +102,8 @@ public sealed class SqlServerBackupExecutor(Func<BackupJob, DbConnection>? conne
 
     public async Task<string> CreateAsync(BackupJob job, string workDirectory, CancellationToken cancellationToken)
     {
-        if (job.Kind != DatabaseKind.SqlServer) throw new ArgumentException("Нужно задание MS SQL.");
-        var settings = job.SqlServer ?? throw new InvalidDataException("Укажите настройки подключения MS SQL.");
+        if (job.Kind != DatabaseKind.SqlServer) throw new ArgumentException(AgentText.Get("Нужно задание MS SQL."));
+        var settings = job.SqlServer ?? throw new InvalidDataException(AgentText.Get("Укажите настройки подключения MS SQL."));
         var errors = job.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         Directory.CreateDirectory(workDirectory);
@@ -140,17 +140,17 @@ public sealed class SqlServerBackupExecutor(Func<BackupJob, DbConnection>? conne
                 await verify.ExecuteNonQueryAsync(timeout.Token);
             }
             if (!File.Exists(readablePath)) throw new FileNotFoundException(
-                "SQL создал копию, но агент не может прочитать её. Проверьте соответствие каталогов и права.", readablePath);
+                AgentText.Get("SQL создал копию, но агент не может прочитать её. Проверьте соответствие каталогов и права."), readablePath);
             await using var source = new FileStream(readablePath, FileMode.Open, FileAccess.Read, FileShare.Read,
                 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            if (source.Length == 0) throw new InvalidDataException("SQL-копия пуста.");
+            if (source.Length == 0) throw new InvalidDataException(AgentText.Get("SQL-копия пуста."));
             timeout.Token.ThrowIfCancellationRequested();
             // Delivery can register the SQL file in place when this is also the final directory.
             // Otherwise it streams/archives this verified source. The runner owns cleanup after delivery.
             return Path.GetFullPath(readablePath);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        { throw new TimeoutException("Превышено время копирования MS SQL."); }
+        { throw new TimeoutException(AgentText.Get("Превышено время копирования MS SQL.")); }
         catch (Exception ex) when (SqlServerErrorHints.Describe(ex, settings.TrustServerCertificate) is { } hint)
         { throw new IOException(hint, ex); }
     }
@@ -167,12 +167,12 @@ public sealed class PostgreSqlBackupExecutor(IBackupProcessRunner processRunner,
 {
     public async Task<string> CreateAsync(BackupJob job, string workDirectory, CancellationToken cancellationToken)
     {
-        if (job.Kind != DatabaseKind.PostgreSql) throw new ArgumentException("Нужно задание PostgreSQL.");
-        var settings = job.PostgreSql ?? throw new InvalidDataException("Укажите настройки PostgreSQL.");
+        if (job.Kind != DatabaseKind.PostgreSql) throw new ArgumentException(AgentText.Get("Нужно задание PostgreSQL."));
+        var settings = job.PostgreSql ?? throw new InvalidDataException(AgentText.Get("Укажите настройки PostgreSQL."));
         var errors = job.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
         if (!File.Exists(settings.PgDumpPath) || !File.Exists(settings.PgRestorePath))
-            throw new FileNotFoundException("Не найдены pg_dump или pg_restore.");
+            throw new FileNotFoundException(AgentText.Get("Не найдены pg_dump или pg_restore."));
         var work = Path.GetFullPath(workDirectory);
         Directory.CreateDirectory(work);
         var dump = Path.Combine(work, BackupFileName.Create(job, ".dump"));
@@ -185,15 +185,15 @@ public sealed class PostgreSqlBackupExecutor(IBackupProcessRunner processRunner,
                 ["--format=custom", "--no-password", "--host=" + settings.Host, "--port=" + settings.Port,
                  "--username=" + settings.Username, "--dbname=" + job.Source, "--file=" + dump], work)
                 { ErrorLogPath = Path.Combine(work, "pg_dump.log"), DiscardStandardOutput = true, Environment = connection.Environment }, timeout.Token);
-            if (code != 0) throw new IOException($"pg_dump завершился с кодом {code}. Проверьте доступ и пароль пользователя. Версия pg_dump должна быть не старее версии сервера PostgreSQL. Журнал: {Path.Combine(work, "pg_dump.log")}");
-            if (!File.Exists(dump) || new FileInfo(dump).Length == 0) throw new InvalidDataException("pg_dump не создал непустую копию.");
+            if (code != 0) throw new IOException(AgentText.Format("pg_dump завершился с кодом {0}. Проверьте доступ и пароль пользователя. Версия pg_dump должна быть не старее версии сервера PostgreSQL. Журнал: {1}", code, Path.Combine(work, "pg_dump.log")));
+            if (!File.Exists(dump) || new FileInfo(dump).Length == 0) throw new InvalidDataException(AgentText.Get("pg_dump не создал непустую копию."));
             code = await processRunner.RunAsync(new BackupProcess(settings.PgRestorePath, ["--list", dump], work)
                 { ErrorLogPath = Path.Combine(work, "pg_restore.log"), DiscardStandardOutput = true, Environment = connection.Environment }, timeout.Token);
-            if (code != 0) throw new InvalidDataException($"Проверка каталога дампа pg_restore завершилась с кодом {code}. Выберите pg_dump и pg_restore из одного комплекта PostgreSQL. Копия не передана в хранилища. Журнал: {Path.Combine(work, "pg_restore.log")}");
+            if (code != 0) throw new InvalidDataException(AgentText.Format("Проверка каталога дампа pg_restore завершилась с кодом {0}. Выберите pg_dump и pg_restore из одного комплекта PostgreSQL. Копия не передана в хранилища. Журнал: {1}", code, Path.Combine(work, "pg_restore.log")));
             timeout.Token.ThrowIfCancellationRequested();
             return dump;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        { throw new TimeoutException("Превышено время копирования PostgreSQL."); }
+        { throw new TimeoutException(AgentText.Get("Превышено время копирования PostgreSQL.")); }
     }
 }

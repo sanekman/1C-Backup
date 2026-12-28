@@ -13,7 +13,7 @@ public static class WindowsAgentServiceDefinition
     {
         if (new[] { executable, directory }.Any(path => string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)
             || path.Any(char.IsControl) || path.Contains('"')) || Path.GetFileName(executable) is not ("SPBackup.Agent.exe" or "OneCBackup.Agent.exe"))
-            throw new ArgumentException("Укажите программу агента и полный путь рабочего профиля.");
+            throw new ArgumentException(AgentText.Get("Укажите программу агента и полный путь рабочего профиля."));
         var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         // CommandLineToArgvW requires backslashes immediately before a closing quote to be doubled.
         var trailing = folder.Length - folder.TrimEnd('\\').Length;
@@ -27,7 +27,7 @@ public sealed record WindowsAgentServiceInfo(uint State, string ImagePath, strin
     // 1077 means that Windows has not attempted to start the service yet.
     public bool StoppedWithError => State == 1 && Win32ExitCode is not (0 or 1077);
     public bool Running => State is 2 or 4;
-    public string Description => State switch { 1 => "Остановлена", 2 => "Запускается", 3 => "Останавливается", 4 => "Работает", _ => "Состояние " + State };
+    public string Description => State switch { 1 => AgentText.Get("Остановлена"), 2 => AgentText.Get("Запускается"), 3 => AgentText.Get("Останавливается"), 4 => AgentText.Get("Работает"), _ => AgentText.Get("Состояние ") + State };
     public bool Matches(string executable, string directory) => string.Equals(ImagePath,
         WindowsAgentServiceDefinition.ImagePath(executable, directory), StringComparison.OrdinalIgnoreCase) ||
         string.Equals(ImagePath, WindowsAgentServiceDefinition.ImagePath(
@@ -42,14 +42,14 @@ public static class WindowsAgentService
     private static IntPtr Manager(uint rights)
     {
         var handle = Native.OpenSCManager(null, null, rights);
-        if (handle == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось открыть управление службами Windows.");
+        if (handle == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось открыть управление службами Windows."));
         return handle;
     }
     private static IntPtr Service(IntPtr manager, uint rights, bool optional = false)
     {
         var handle = Native.OpenService(manager, WindowsAgentServiceDefinition.Name, rights);
         if (handle == IntPtr.Zero && !(optional && Marshal.GetLastWin32Error() == 1060))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось открыть службу SP-Backup.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось открыть службу SP-Backup."));
         return handle;
     }
     public static WindowsAgentServiceInfo? QueryInfo()
@@ -87,7 +87,7 @@ public static class WindowsAgentService
             try
             {
                 if (!Native.StartService(service, 0, IntPtr.Zero) && Marshal.GetLastWin32Error() != 1056)
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось запустить службу. Проверьте пароль Windows и журнал агента.");
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось запустить службу. Проверьте пароль Windows и журнал агента."));
             }
             finally { Native.CloseServiceHandle(service); }
         }
@@ -103,7 +103,7 @@ public static class WindowsAgentService
             try
             {
                 if (!Native.ControlService(service, 1, out _) && Marshal.GetLastWin32Error() != 1062)
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось остановить службу.");
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось остановить службу."));
             }
             finally { Native.CloseServiceHandle(service); }
         }
@@ -113,22 +113,22 @@ public static class WindowsAgentService
     {
         var info = QueryInfo();
         if (info is null || !info.Matches(executable, directory))
-            throw new InvalidOperationException("Служба не относится к этой папке программы и рабочему профилю.");
+            throw new InvalidOperationException(AgentText.Get("Служба не относится к этой папке программы и рабочему профилю."));
     }
     public static void Install(string executable, string directory, string account, string ownerSid, string password)
     {
         if (!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
-            throw new UnauthorizedAccessException("Для установки службы нужны права администратора.");
-        var profile = WindowsServiceProfile.LoadAsync(directory).GetAwaiter().GetResult() ?? throw new InvalidDataException("Нет профиля службы.");
+            throw new UnauthorizedAccessException(AgentText.Get("Для установки службы нужны права администратора."));
+        var profile = WindowsServiceProfile.LoadAsync(directory).GetAwaiter().GetResult() ?? throw new InvalidDataException(AgentText.Get("Нет профиля службы."));
         var selected = WindowsServiceAccounts.Resolve(account);
         if (profile.OwnerSid != ownerSid || selected.Sid != profile.EffectiveServiceSid)
-            throw new InvalidOperationException("Выбранный пользователь не совпадает с настроенным пользователем службы.");
+            throw new InvalidOperationException(AgentText.Get("Выбранный пользователь не совпадает с настроенным пользователем службы."));
         account = selected.Name;
         if (string.IsNullOrEmpty(password) || password.Length > 512 || password.IndexOf('\0') >= 0)
-            throw new ArgumentException("Введите пароль Windows, а не PIN.");
+            throw new ArgumentException(AgentText.Get("Введите пароль Windows, а не PIN."));
         var image = WindowsAgentServiceDefinition.ImagePath(executable, directory);
-        if (!File.Exists(executable)) throw new FileNotFoundException("Агент не найден.");
-        if (QueryInfo() is not null) throw new InvalidOperationException("Служба уже установлена. Для переустановки сначала удалите её из программы.");
+        if (!File.Exists(executable)) throw new FileNotFoundException(AgentText.Get("Агент не найден."));
+        if (QueryInfo() is not null) throw new InvalidOperationException(AgentText.Get("Служба уже установлена. Для переустановки сначала удалите её из программы."));
         var granted = ServiceLogonRight.Ensure(selected.Sid);
         IntPtr manager = IntPtr.Zero, service = IntPtr.Zero, secret = IntPtr.Zero;
         try
@@ -138,12 +138,12 @@ public static class WindowsAgentService
             secret = Marshal.StringToHGlobalUni(password);
             service = Native.CreateService(manager, WindowsAgentServiceDefinition.Name, "SP Backup — резервное копирование", All,
                 0x10, 2, 1, image, null, IntPtr.Zero, null, account, secret);
-            if (service == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось установить службу. Проверьте пароль учётной записи Windows.");
+            if (service == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось установить службу. Проверьте пароль учётной записи Windows."));
             // The owner may start/stop/query; configuration and deletion remain administrator-only.
             var descriptor = new RawSecurityDescriptor("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x200B5;;;" + ownerSid + ")");
             var bytes = new byte[descriptor.BinaryLength]; descriptor.GetBinaryForm(bytes, 0);
             if (!Native.SetServiceObjectSecurity(service, 4, bytes)) throw new Win32Exception(Marshal.GetLastWin32Error());
-            if (!Native.StartService(service, 0, IntPtr.Zero)) throw new Win32Exception(Marshal.GetLastWin32Error(), "Служба не запустилась. Проверьте пароль Windows и доступ к файлам.");
+            if (!Native.StartService(service, 0, IntPtr.Zero)) throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Служба не запустилась. Проверьте пароль Windows и доступ к файлам."));
         }
         catch
         {
@@ -162,12 +162,12 @@ public static class WindowsAgentService
     {
         AssertOwned(executable, directory);
         var info = QueryInfo()!;
-        if (info.State != 1) throw new InvalidOperationException("Перед удалением остановите службу и дождитесь завершения копирования.");
+        if (info.State != 1) throw new InvalidOperationException(AgentText.Get("Перед удалением остановите службу и дождитесь завершения копирования."));
         var manager = Manager(1);
         try
         {
             var service = Service(manager, 0x10000);
-            try { if (!Native.DeleteService(service)) throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось удалить службу."); }
+            try { if (!Native.DeleteService(service)) throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Get("Не удалось удалить службу.")); }
             finally { Native.CloseServiceHandle(service); }
         }
         finally { Native.CloseServiceHandle(manager); }

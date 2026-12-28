@@ -15,19 +15,19 @@ public partial class MainWindow
         var count = localManualRuns.Count + background.Length;
         var restoring = BackgroundManualSessionLive && !BackgroundAcceptsManualRuns;
         ManualQueuePanel.Visibility = count > 0 || restoring ? Visibility.Visible : Visibility.Collapsed;
-        ManualQueuePanel.Header = restoring ? "Проверяется очередь ручных запусков…" : $"Ручные запуски: {count}";
-        string Name(Guid id) => jobs.FirstOrDefault(job => job.Id == id)?.Name ?? "Задание недоступно в текущем списке";
+        ManualQueuePanel.Header = restoring ? DesktopLanguage.Text("UiCheckingManualQueue") : string.Format(DesktopLanguage.Text("UiManualRuns2"), count);
+        string Name(Guid id) => jobs.FirstOrDefault(job => job.Id == id)?.Name ?? DesktopLanguage.Text("UiJobUnavailableInCurrentList");
         var lines = new List<string>();
-        if (restoring) lines.Add("Восстанавливаются подтверждения агента. Повторный запуск пока недоступен.");
+        if (restoring) lines.Add(DesktopLanguage.Text("UiRecoveringAgentAcknowledgmentsRetryUnavailableForNow"));
         foreach (var id in localManualRuns.Keys.Take(20))
-            lines.Add(Name(id) + (activeJobId == id ? " — выполняется в окне" : " — принято окном, ожидает выполнения"));
+            lines.Add(Name(id) + (activeJobId == id ? (" " + DesktopLanguage.Text("UiRunningInApp")) : (" " + DesktopLanguage.Text("UiQueuedInApp"))));
         foreach (var request in background.Take(Math.Max(0, 20 - lines.Count)))
             lines.Add(Name(request.JobId) + (manualReceiptWarnings.Contains(request.RequestId)
-                ? " — подтверждение недоступно; проверьте историю перед повтором"
-                : acceptedManualRequests.Contains(request.RequestId) ? " — принято агентом, ожидается итог"
-                : " — отправлено агенту, ожидается подтверждение"));
-        if (count > 20) lines.Add("Показаны первые 20 запросов. Всего: " + count + ".");
-        lines.Add("Это ручные запросы, известные этому окну. Здесь не показана полная очередь расписания. Порядок строк не означает порядок выполнения. Перед повторным запуском проверьте историю.");
+                ? (" " + DesktopLanguage.Text("UiAcknowledgmentUnavailableCheckHistoryBeforeRetrying"))
+                : acceptedManualRequests.Contains(request.RequestId) ? (" " + DesktopLanguage.Text("UiAcceptedByAgentAwaitingResult"))
+                : (" " + DesktopLanguage.Text("UiSentToAgentAwaitingConfirmation"))));
+        if (count > 20) lines.Add((DesktopLanguage.Text("UiShowingFirst20RequestsTotal") + " ") + count + ".");
+        lines.Add(DesktopLanguage.Text("UiOnlyManualRequestsKnownToThisWindow"));
         ManualQueueDetails.Text = string.Join("\n", lines);
     }
 }

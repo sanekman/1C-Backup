@@ -12,7 +12,7 @@ public sealed class WindowsGoogleDriveCredentialStore : IFtpCredentialStore
     {
         try { return await store.GetAsync(key, cancellationToken); }
         catch (InvalidOperationException ex)
-        { throw new InvalidOperationException("Подключение Google Drive недоступно. Подключите аккаунт в настройках хранилища.", ex); }
+        { throw new InvalidOperationException(AgentText.Get("Подключение Google Drive недоступно. Подключите аккаунт в настройках хранилища."), ex); }
     }
     public void Save(string key, GoogleDriveCredentials value)
     { value.Validate(); store.Save(key, value.ClientId, JsonSerializer.Serialize(value)); }

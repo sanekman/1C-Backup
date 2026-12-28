@@ -36,7 +36,7 @@ public static class BackupSchedule
     }
 
     internal static DateTimeOffset NextRun(BackupJob job, DateTimeOffset after, TimeZoneInfo zone) =>
-        FindRun(job, after, zone, forward: true) ?? throw new InvalidOperationException("Не удалось определить следующий запуск.");
+        FindRun(job, after, zone, forward: true) ?? throw new InvalidOperationException(AgentText.Get("Не удалось определить следующий запуск."));
 
     internal static DateTimeOffset? LastRun(BackupJob job, DateTimeOffset at, TimeZoneInfo zone) =>
         FindRun(job, at, zone, forward: false);

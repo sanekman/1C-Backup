@@ -67,10 +67,10 @@ public partial class MainWindow : Window
         AppVersion.Text = ApplicationBuildInfo.Version;
         AppVersion.ToolTip = ApplicationBuildInfo.SupportText;
         BuildInfo.Text = ApplicationBuildInfo.SupportText;
-        InstalledVersion.Text = "Установлена версия " + ApplicationBuildInfo.Version;
+        InstalledVersion.Text = (DesktopLanguage.Text("UiInstalledVersion") + " ") + ApplicationBuildInfo.Version;
         AdditionalStorageList.ItemsSource = additionalDestinations;
         additionalDestinations.CollectionChanged += (_, _) => AdditionalStorageOptions.Header =
-            $"Копировать также в другие хранилища ({additionalDestinations.Count})";
+            string.Format(DesktopLanguage.Text("UiAlsoCopyToOtherLocations"), additionalDestinations.Count);
         JobEditor.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler(EditorFieldChanged));
         JobEditor.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent, new SelectionChangedEventHandler(EditorFieldChanged));
         JobEditor.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, new RoutedEventHandler(EditorFieldChanged));
@@ -102,7 +102,7 @@ public partial class MainWindow : Window
             try
             {
                 agentSettings = await agentSettingsStore.LoadAsync();
-                AgentIdentity.Text = "Агент: " + agentSettings.AgentId;
+                AgentIdentity.Text = (DesktopLanguage.Text("UiAgent2") + " ") + agentSettings.AgentId;
                 AgentModePicker.SelectedValue = agentSettings.Mode;
                 ServerAddress.Text = agentSettings.ServerAddress;
                 SyncInterval.Text = agentSettings.SyncIntervalSeconds.ToString();
@@ -115,13 +115,13 @@ public partial class MainWindow : Window
                 ExternalMonitoringButton.IsEnabled = true;
                 ready = true;
                 try { CurrentUserAgentStartup.UpgradeOwnedLegacyEntry(); AgentStartup.IsChecked = CurrentUserAgentStartup.IsEnabled(); }
-                catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); StartupStatus.Text = "Не удалось прочитать автозапуск: " + ex.Message; }
+                catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); StartupStatus.Text = (DesktopLanguage.Text("UiCouldNotReadStartupSettings") + " ") + ex.Message; }
                 await RefreshBackgroundStateAsync();
                 backgroundTimer.Start();
                 UpdateRunControls();
                 await InitializeServiceAsync();
                 await InitializeRemoteHubAsync();
-                if (!SmokeMode) hubTask = new SPBackup.Remote.EmbeddedHub(DesktopPaths.DataDirectory).RunAsync(warning => Dispatcher.BeginInvoke(new Action(() => { if (warning is not null) HubStatus.Text = warning; })), hubShutdown.Token);
+                if (!SmokeMode) hubTask = new SPBackup.Remote.EmbeddedHub(DesktopPaths.DataDirectory).RunAsync(warning => Dispatcher.BeginInvoke(new Action(() => { if (warning is not null) HubStatus.Text = DesktopLanguage.Text("UiHubStartError"); })), hubShutdown.Token);
                 _ = InitializeUpdatesAsync();
                 if (Application.Current is App app)
                 {
@@ -137,7 +137,7 @@ public partial class MainWindow : Window
                 canSave = false;
                 configurationReady = false;
                 JobEditor.IsEnabled = SaveButton.IsEnabled = DeleteButton.IsEnabled = RunButton.IsEnabled = false;
-                Status.Text = "Не удалось прочитать настройки. Сохранение отключено, чтобы не затереть файл: " + ex.Message;
+                Status.Text = (DesktopLanguage.Text("UiCouldNotReadSettingsSavingDisabledTo") + " ") + ex.Message;
             }
         };
         backgroundTimer.Tick += async (_, _) => { await RefreshBackgroundStateAsync(); await PollNotificationsAsync(); await PollServerMonitoringAsync(); };
@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         TimeOnly[] times = [new(23, 0)];
         if ((scheduleKind is ScheduleKind.Daily or ScheduleKind.Weekly && !TryParseRunTimes(DailyAt.Text, out times))
             || !int.TryParse(KeepLast.Text, out var keep))
-        { Status.Text = "Укажите от 1 до 48 уникальных времён в формате чч:мм через запятую и целое число копий."; return false; }
+        { Status.Text = DesktopLanguage.Text("UiEnter148UniqueTimesInHh"); return false; }
         var storageKind = (StorageKind)Storage.SelectedValue;
         OneCSettings? oneC = null;
         var oneCMethod = OneCMethodPicker.SelectedValue is OneCBackupMethod method ? method : OneCBackupMethod.PlatformDump;
@@ -166,7 +166,7 @@ public partial class MainWindow : Window
         {
             if (!int.TryParse(OneCTimeout.Text, out var timeout))
             {
-                if (oneCMethod == OneCBackupMethod.PlatformDump) { Status.Text = "Укажите целое число минут ожидания выгрузки."; return false; }
+                if (oneCMethod == OneCBackupMethod.PlatformDump) { Status.Text = DesktopLanguage.Text("UiEnterAWholeNumberOfMinutesFor2"); return false; }
                 timeout = 120;
             }
             oneC = ReadOneCSettings(timeout);
@@ -177,17 +177,17 @@ public partial class MainWindow : Window
         if (Kind.SelectedItem is DatabaseKind.SqlServer)
         {
             if (!int.TryParse(SqlBackupTimeout.Text, out var timeout))
-            { Status.Text = "Укажите целое число минут ожидания SQL-копии."; return false; }
+            { Status.Text = DesktopLanguage.Text("UiEnterAWholeNumberOfMinutesFor3"); return false; }
             sql = ReadSqlSettings(timeout);
         }
         if (Kind.SelectedItem is DatabaseKind.PostgreSql)
         {
             if (!int.TryParse(PgPort.Text, out var port) || !int.TryParse(PgTimeout.Text, out var timeout))
-            { Status.Text = "Укажите целые числа для порта и времени ожидания PostgreSQL."; return false; }
+            { Status.Text = DesktopLanguage.Text("UiEnterWholeNumbersForThePostgresqlPort"); return false; }
             postgres = ReadPostgreSqlSettings(port, timeout);
         }
         if (storageKind == StorageKind.Ftp && !int.TryParse(FtpPort.Text, out ftpPort))
-        { Status.Text = "Укажите целое число в поле порта FTP."; return false; }
+        { Status.Text = DesktopLanguage.Text("UiEnterAWholeNumberForTheFtp"); return false; }
         var job = new BackupJob
         {
             Id = editingId ?? Guid.NewGuid(), Name = JobName.Text.Trim(), Kind = (DatabaseKind)Kind.SelectedItem,
@@ -220,7 +220,7 @@ public partial class MainWindow : Window
         var errors = job.Validate();
         if (errors.Count > 0) { Status.Text = string.Join(" ", errors); return false; }
         if (EncryptArchive.IsChecked == true && archivePasswordKey is null)
-        { Status.Text = "Сначала задайте пароль архива."; return false; }
+        { Status.Text = DesktopLanguage.Text("UiSetTheArchivePasswordFirst"); return false; }
         if (jobs.FirstOrDefault(j => j.Id == job.Id) is { } old &&
             (old.Kind != job.Kind || old.Source != job.Source || BackupRecord.IdentifyDatabase(old) != BackupRecord.IdentifyDatabase(job)))
         {
@@ -231,8 +231,8 @@ public partial class MainWindow : Window
                 _ => value.Source
             };
             var choice = MessageBox.Show(this,
-                $"Источник «{old.Name}» изменён.\nБыло: {DescribeSource(old)}\nСтало: {DescribeSource(job)}\n\nСоздать отдельное задание с выключенным расписанием?\n«Нет» изменит существующее задание. Старые копии останутся в журнале.",
-                "Смена источника", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+                string.Format(DesktopLanguage.Text("UiSourceChangedPreviousNewCreateASeparate"), old.Name, DescribeSource(old), DescribeSource(job)),
+                DesktopLanguage.Text("UiChangeSource"), MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
             if (choice == MessageBoxResult.Yes) job = job with { Id = Guid.NewGuid(), Enabled = false };
             else if (choice != MessageBoxResult.No) return false;
         }
@@ -240,7 +240,7 @@ public partial class MainWindow : Window
         if (await PersistAsync(updated))
         {
             ResetJobSearch(); Jobs.SelectedItem = job; CloseEditor();
-            Status.Text = "Задание сохранено. Проверьте источник и хранилища, затем создайте пробную копию. Пошаговая инструкция: меню «Ещё → Первый запуск задания…».";
+            Status.Text = DesktopLanguage.Text("UiJobSavedCheckSourceAndStorageThen");
             return true;
         }
         return false;
@@ -284,8 +284,8 @@ public partial class MainWindow : Window
             if (engine.IsHeldElsewhere())
             {
                 var live = await backgroundControl.ReadAsync();
-                if (live is not { Phase: LocalAgentPhase.Running }) throw new IOException("Дождитесь готовности работающего исполнителя и повторите сохранение.");
-                if (!live.CanUpdateLocalJobs) throw new InvalidOperationException("Версия работающей службы не поддерживает применение настроек. Установите службу из той же новой сборки, что и программа.");
+                if (live is not { Phase: LocalAgentPhase.Running }) throw new IOException(DesktopLanguage.Text("UiWaitForAgentReadinessThenSaveAgain"));
+                if (!live.CanUpdateLocalJobs) throw new InvalidOperationException(DesktopLanguage.Text("UiTheRunningServiceCannotApplySettingsReinstall"));
                 await new LocalJobUpdates(DesktopPaths.DataDirectory).ApplyAsync(live, jobs, updated);
             }
             else
@@ -297,7 +297,7 @@ public partial class MainWindow : Window
             await RefreshCopiesAsync();
             return true;
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось сохранить: " + ex.Message; return false; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotSave") + " ") + ex.Message; return false; }
         finally
         {
             persisting = false;
@@ -330,11 +330,11 @@ public partial class MainWindow : Window
             try
             {
                 var connection = await ServerMonitoringDispatcher.LoadSettingsAsync(DesktopPaths.DataDirectory)
-                    ?? throw new InvalidOperationException("Сначала подключитесь к серверу по приглашению.");
+                    ?? throw new InvalidOperationException(DesktopLanguage.Text("UiConnectToTheServerUsingAnInvitation"));
                 configuration = new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings, connection).CreateConfiguration();
             }
             catch (Exception error)
-            { Status.Text = "Серверное подключение требует настройки: " + error.Message + " Затем нажмите «Применить режим»."; UpdateRunControls(); return; }
+            { Status.Text = (DesktopLanguage.Text("UiConfigureServerConnection") + " ") + error.Message + (" " + DesktopLanguage.Text("UiThenClickApplyMode")); UpdateRunControls(); return; }
         }
         else configuration = new AgentConfiguration(store, agentCache);
         var snapshot = await configuration.GetSnapshotAsync(agentSettings);
@@ -362,10 +362,10 @@ public partial class MainWindow : Window
         canSave = agentSettings!.Mode == AgentMode.Standalone;
         configurationReady = true;
         JobEditor.IsEnabled = SaveButton.IsEnabled = DeleteButton.IsEnabled = canSave;
-        Status.Text = canSave ? jobs.Count == 0 ? "Начните с первого задания: выберите базу, папку копий и расписание." : "Выберите задание, чтобы создать копию или изменить настройки."
-            : managedRevision is null ? "Подключение настроено. Нажмите «Включить автоматически»: агент получит задания с сервера."
-            : jobs.Count == 0 ? "Сервер ещё не назначил заданий. Добавьте их в панели сервера."
-            : "Задания получены с сервера. Их можно запускать вручную; настройки меняются в панели сервера.";
+        Status.Text = canSave ? jobs.Count == 0 ? DesktopLanguage.Text("UiCreateYourFirstJobChooseADatabase") : DesktopLanguage.Text("UiSelectAJobToCreateABackup")
+            : managedRevision is null ? DesktopLanguage.Text("UiConnectionConfiguredClickEnableAutomaticallyToFetch")
+            : jobs.Count == 0 ? DesktopLanguage.Text("UiNoServerJobsAssignedAddThemIn")
+            : DesktopLanguage.Text("UiServerJobsReceivedRunThemManuallyHere");
         UpdateRunControls();
         await RefreshCopiesAsync();
     }
@@ -525,7 +525,7 @@ public partial class MainWindow : Window
     {
         UpdateOneCControls();
         if (editorOpen && wizardStep == 0 && Kind.SelectedItem is DatabaseKind sourceKind)
-            WizardHint.Text = SourceExample(sourceKind);
+            WizardHint.Text = BackupSetupGuidance.SourceExample(sourceKind);
     }
 
     private void OneCMethod_Changed(object sender, SelectionChangedEventArgs e) => UpdateOneCControls();
@@ -546,7 +546,7 @@ public partial class MainWindow : Window
         if (OpenOneCDatabaseWarning is not null)
         {
             OpenOneCDatabaseWarning.Visibility = fileArchive && AllowOpenOneCDatabase.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-            OpenOneCDatabaseWarningText.Text = OneCFileArchiveExecutor.OpenDatabaseWarning;
+            OpenOneCDatabaseWarningText.Text = OneCFileArchiveExecutor.WarningText;
         }
         OneCPanel.Visibility = isOneC && !fileArchive ? Visibility.Visible : Visibility.Collapsed;
         UpdateOneCPlatformControls();
@@ -557,13 +557,13 @@ public partial class MainWindow : Window
         ArchiveCopies.IsEnabled = !fileArchive && !isFiles;
         if (fileArchive || isFiles) ArchiveCopies.IsChecked = true;
         SourceBrowseButton.Visibility = isOneC || isLocalFiles ? Visibility.Visible : Visibility.Collapsed;
-        SourceBrowseButton.Content = isFiles ? "Папка…" : "Выбрать…";
+        SourceBrowseButton.Content = isFiles ? DesktopLanguage.Text("UiFolder") : DesktopLanguage.Text("UiChoose");
         SourceFileBrowseButton.Visibility = isLocalFiles ? Visibility.Visible : Visibility.Collapsed;
         FileBackupPanel.Visibility = isFiles ? Visibility.Visible : Visibility.Collapsed;
         WebDavPanel.Visibility = WebDavOptionsPanel.Visibility = WebDavCredentialsButton.Visibility = isWebDav ? Visibility.Visible : Visibility.Collapsed;
-        FileSourceConsistencyHint.Text = isWebDav ? "Копируются файлы выбранной папки, без единого снимка сервера. Избегайте изменений во время копирования." : "Перед копированием закройте программы, изменяющие эти файлы.";
+        FileSourceConsistencyHint.Text = isWebDav ? DesktopLanguage.Text("UiFilesAreCopiedIndividuallyWithoutAServer") : DesktopLanguage.Text("UiCloseProgramsThatModifyTheseFilesBefore");
         UpdateFileBackupControls();
-        if (SourceLabel is not null) SourceLabel.Text = isWebDav ? "HTTPS-адрес папки WebDAV" : isFiles ? "Исходный файл или папка" : isOneC ? fileArchive ? "Папка или файл базы" : "Папка базы" : "Имя базы данных";
+        if (SourceLabel is not null) SourceLabel.Text = isWebDav ? DesktopLanguage.Text("UiWebdavFolderHttpsUrl") : isFiles ? DesktopLanguage.Text("UiSourceFileOrFolder") : isOneC ? fileArchive ? DesktopLanguage.Text("UiDatabaseFolderOrFile") : DesktopLanguage.Text("UiDatabaseFolder") : DesktopLanguage.Text("UiDatabaseName");
     }
 
     private void UpdateRunControls()
@@ -580,7 +580,7 @@ public partial class MainWindow : Window
         var firstJob = empty && agentSettings?.Mode != AgentMode.Managed && JobSearch.Text.Length == 0;
         FirstJobButton.Visibility = FirstCopyGuideButton.Visibility = firstJob ? Visibility.Visible : Visibility.Collapsed;
         NewJobButton.Visibility = NewBackupTaskMenuItem.Visibility = firstJob ? Visibility.Collapsed : Visibility.Visible;
-        NewTaskOptionsButton.Content = firstJob ? "Наблюдение SQL и импорт ▾" : "▾";
+        NewTaskOptionsButton.Content = firstJob ? DesktopLanguage.Text("UiSqlMonitoringAndImport") : "▾";
         JobSearchPanel.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         JobActionsContainer.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         JobActions.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
@@ -592,24 +592,24 @@ public partial class MainWindow : Window
         var scheduledJob = Jobs.SelectedItem as BackupJob;
         var hasSchedule = scheduledJob is { ScheduleKind: not ScheduleKind.Manual };
         EditJobButton.ToolTip = scheduledJob is { ScheduleKind: ScheduleKind.Manual }
-            ? "Это ручное задание. Чтобы настроить автоматический запуск, откройте шаг «Расписание»."
+            ? DesktopLanguage.Text("UiManualJobOpenScheduleToEnableAutomatic")
             : null;
         JobScheduleButton.Visibility = hasSchedule || Jobs.SelectedItem is ExternalBackupTask
             ? Visibility.Visible : Visibility.Collapsed;
         JobScheduleButton.IsEnabled = ready && canSave && idle && !editorOpen && hasSchedule;
         JobScheduleButton.Content = scheduledJob is { Enabled: true }
-            ? "Выключить расписание задания" : "Включить расписание задания";
-        JobScheduleButton.ToolTip = !canSave ? "Изменение настроек недоступно в текущем режиме агента."
-            : "Изменить расписание только выбранного задания. Планировщик учтёт изменение при следующем обновлении заданий. Копии, уже принятые к выполнению, не отменяются. Для выполнения расписания включите автоматическое копирование.";
+            ? DesktopLanguage.Text("UiDisableJobSchedule") : DesktopLanguage.Text("UiEnableJobSchedule");
+        JobScheduleButton.ToolTip = !canSave ? DesktopLanguage.Text("UiCannotEditSettingsInTheCurrentAgent")
+            : DesktopLanguage.Text("UiChangeOnlyThisJobSScheduleChanges");
         if (Jobs.SelectedItem is ExternalBackupTask observation)
         {
             JobScheduleButton.IsEnabled = ready && idle && !editorOpen;
-            JobScheduleButton.Content = observation.Enabled ? "Выключить опрос" : "Включить опрос";
-            JobScheduleButton.ToolTip = "Изменить автоматический опрос выбранного задания наблюдения. Для опроса должен работать агент или служба.";
+            JobScheduleButton.Content = observation.Enabled ? DesktopLanguage.Text("UiDisablePolling") : DesktopLanguage.Text("UiEnablePolling");
+            JobScheduleButton.ToolTip = DesktopLanguage.Text("UiChangePollingForThisMonitoringJobAgent");
         }
         PreviousStepButton.IsEnabled = ready && canSave && idle && wizardStep > 0;
         NextStepButton.IsEnabled = CancelEditorButton.IsEnabled = ready && canSave && idle;
-        JobsSummary.Text = $"Всего: {jobs.Count + observationTasks.Count} · По расписанию: {jobs.Count(job => job.Enabled && job.ScheduleKind != ScheduleKind.Manual)}" + (observationTasks.Count == 0 ? "" : $" · Наблюдений: {observationTasks.Count}");
+        JobsSummary.Text = string.Format(DesktopLanguage.Text("UiTotalScheduled"), jobs.Count + observationTasks.Count, jobs.Count(job => job.Enabled && job.ScheduleKind != ScheduleKind.Manual)) + (observationTasks.Count == 0 ? "" : (" " + string.Format(DesktopLanguage.Text("UiMonitors"), observationTasks.Count)));
         var managedAccessJob = agentSettings?.Mode == AgentMode.Managed && scheduledJob?.ManagedSecrets is not null ? scheduledJob : null;
         ManagedAccessButton.Visibility = managedAccessJob is null ? Visibility.Collapsed : Visibility.Visible;
         var managedAccessAvailable = CanChangeManagedAccessInBackground || engineAvailable && automationService is not
@@ -617,11 +617,11 @@ public partial class MainWindow : Window
         ManagedAccessButton.IsEnabled = ready && idle && managedAccessAvailable
             && schedulingTask is null && !editorOpen && managedAccessJob is not null;
         ManagedAccessButton.Content = managedAccessJob is not null && ManagedJobBindings.Ready(managedAccessJob)
-            ? "Изменить доступ…" : "Настроить доступ…";
+            ? DesktopLanguage.Text("UiChangeCredentials") : DesktopLanguage.Text("UiConfigureAccess");
         ManagedAccessButton.ToolTip = !managedAccessAvailable
-            ? "Дождитесь готовности фонового агента в режиме «Задания с сервера»."
-            : !idle ? "Дождитесь завершения текущей операции в окне."
-            : "Изменить пароль ZIP и сетевой вход для следующего запуска выбранного задания.";
+            ? DesktopLanguage.Text("UiWaitForTheBackgroundAgentInServer")
+            : !idle ? DesktopLanguage.Text("UiWaitForTheCurrentDesktopOperation")
+            : DesktopLanguage.Text("UiChangeZipPasswordAndNetworkCredentialsFor");
         UpdateManualRunControl();
         var canInspectLocally = ready && idle && engineAvailable && schedulingTask is null && !editorOpen && Jobs.SelectedItem is BackupJob;
         CheckStorageButton.IsEnabled = ready && idle && !editorOpen && Jobs.SelectedItem is BackupJob
@@ -629,20 +629,20 @@ public partial class MainWindow : Window
         CheckSourceButton.IsEnabled = canInspectLocally || ready && idle && !editorOpen && Jobs.SelectedItem is BackupJob && BackgroundAcceptsSourceChecks;
         var readinessUnavailable = ReadinessUnavailableReason(idle);
         CheckSourceButton.ToolTip = readinessUnavailable ?? (backgroundBusy && !BackgroundExecutionMatchesMode
-            ? "Работает агент другого режима. Остановите его и включите исполнителя выбранного режима."
+            ? DesktopLanguage.Text("UiAgentRunningInAnotherModeStopIt")
             : BackgroundAcceptsSourceChecks
-            ? "Проверить источник через работающего агента, под его пользователем. Копия не создаётся; расписание продолжит работать."
-            : !engineAvailable ? "Этот исполнитель пока не поддерживает проверку источника. Обновите и перезапустите агент/службу; результат окна не заменяет доступ службы."
-            : schedulingTask is not null ? "Остановите расписание окна, чтобы проверить источник, или используйте работающую службу."
-            : "Проверка из окна программы, от его пользователя. Доступ службы этим не подтверждается. Проверить файл базы или SQL-подключение без создания резервной копии. Для PostgreSQL нужен psql рядом с pg_dump.");
+            ? DesktopLanguage.Text("UiCheckSourceAsTheRunningAgentWithout")
+            : !engineAvailable ? DesktopLanguage.Text("UiUpdateAndRestartTheAgentOrService")
+            : schedulingTask is not null ? DesktopLanguage.Text("UiStopDesktopSchedulingToCheckTheSource")
+            : DesktopLanguage.Text("UiCheckTheDatabaseFileOrSqlConnection"));
         CheckStorageButton.ToolTip = readinessUnavailable ?? (BackgroundAcceptsStorageChecks
-            ? "Проверить хранилища через работающего агента, под его пользователем. Расписание продолжит работать; резервная копия не создаётся."
-            : !engineAvailable ? "Дождитесь готовности исполнителя. Если он не поддерживает проверку без остановки расписания, обновите и перезапустите агент/службу."
-            : "Проверить хранилища от пользователя окна программы. Доступ службы проверяется через работающего агента.");
+            ? DesktopLanguage.Text("UiCheckStorageAsTheRunningAgentScheduling")
+            : !engineAvailable ? DesktopLanguage.Text("UiWaitForAgentReadinessIfChecksRequire")
+            : DesktopLanguage.Text("UiCheckStorageAsTheDesktopUserUse"));
         CheckLatestCopiesButton.IsEnabled = canInspectLocally;
         CheckLatestCopiesButton.ToolTip = readinessUnavailable ?? (!engineAvailable || schedulingTask is not null
-            ? "Остановите автоматическое копирование, чтобы проверить последние копии."
-            : "Проверить размер и SHA-256 последней зарегистрированной копии в каждом хранилище задания. База и сохранённые копии не изменяются.");
+            ? DesktopLanguage.Text("UiStopAutomaticBackupsToVerifyLatestBackups")
+            : DesktopLanguage.Text("UiCheckSizeAndSha256OfThe"));
         UpdateReadinessReportVisibility();
         CancelStorageCheckButton.Visibility = checkingStorages ? Visibility.Visible : Visibility.Collapsed;
         CancelStorageCheckButton.IsEnabled = checkingStorages && copyVerification is { IsCancellationRequested: false };
@@ -652,35 +652,35 @@ public partial class MainWindow : Window
         ShowLatestRunButton.IsEnabled = ready && !historyRefreshing && (Jobs.SelectedItem is ExternalBackupTask || Jobs.SelectedItem is BackupJob runJob
             && LatestJobRuns.Runs?.ContainsKey(runJob.Id) == true);
         JobEditor.IsEnabled = SaveButton.IsEnabled = ready && canSave && idle;
-        DeleteButton.Header = Jobs.SelectedItem is ExternalBackupTask ? "Удалить наблюдение…" : "Удалить задание…";
+        DeleteButton.Header = Jobs.SelectedItem is ExternalBackupTask ? DesktopLanguage.Text("UiDeleteMonitor") : DesktopLanguage.Text("UiDeleteJobLabel");
         DeleteButton.IsEnabled = ready && idle && (canSave && Jobs.SelectedItem is BackupJob || Jobs.SelectedItem is ExternalBackupTask);
         AgentModePicker.IsEnabled = SaveAgentSettingsButton.IsEnabled = ready && idle && engineAvailable && schedulingTask is null && !editorOpen;
-        SaveAgentSettingsButton.ToolTip = editorOpen ? "Сначала сохраните задание или закройте его редактор." : null;
+        SaveAgentSettingsButton.ToolTip = editorOpen ? DesktopLanguage.Text("UiSaveTheJobOrCloseTheEditor") : null;
         ExternalMonitoringButton.IsEnabled = ready && idle && schedulingTask is null;
         StartScheduleButton.IsEnabled = ready && canSave && idle && engineAvailable && schedulingTask is null && !editorOpen;
         ArchivePasswordButton.IsEnabled = ready && canSave && idle && editorOpen;
-        ArchivePasswordButton.ToolTip = !canSave ? "Настройки этого задания управляются сервером."
-            : !idle ? "Дождитесь завершения текущего действия в окне программы."
-            : "Новый пароль можно задать при работающем агенте. Он применяется после сохранения задания; прежние копии сохраняют свой пароль.";
+        ArchivePasswordButton.ToolTip = !canSave ? DesktopLanguage.Text("UiServerManagesThisJobSSettings")
+            : !idle ? DesktopLanguage.Text("UiWaitForTheCurrentDesktopAction")
+            : DesktopLanguage.Text("UiSetAPasswordWhileTheAgentRuns");
         GoogleDriveConnectButton.IsEnabled = ready && canSave && idle && editorOpen;
         FtpCredentialsButton.IsEnabled = ready && canSave && idle && editorOpen;
-        FtpCredentialsButton.ToolTip = !canSave ? "Настройки этого задания управляются сервером."
-            : !idle ? "Дождитесь завершения текущего действия в окне программы."
-            : "Логин и пароль можно задать при работающем агенте. Действующее задание изменится только после сохранения его настроек.";
+        FtpCredentialsButton.ToolTip = !canSave ? DesktopLanguage.Text("UiServerManagesThisJobSSettings")
+            : !idle ? DesktopLanguage.Text("UiWaitForTheCurrentDesktopAction")
+            : DesktopLanguage.Text("UiSetCredentialsWhileTheAgentRunsChanges");
         // NAS drafts use a new Vault key, leaving running jobs unchanged.
         // A running executor publishes protected changes through its own leased job store.
         NetworkCredentialsButton.IsEnabled = ready && canSave && idle && editorOpen;
-        NetworkCredentialsButton.ToolTip = !canSave ? "Настройки этого задания управляются сервером."
-            : !idle ? "Дождитесь завершения текущего действия в окне программы."
-            : "Логин и пароль можно задать при работающем агенте. Сохраните задание: актуальная служба применит настройки без остановки.";
+        NetworkCredentialsButton.ToolTip = !canSave ? DesktopLanguage.Text("UiServerManagesThisJobSSettings")
+            : !idle ? DesktopLanguage.Text("UiWaitForTheCurrentDesktopAction")
+            : DesktopLanguage.Text("UiSetCredentialsWhileTheAgentRunsSave");
         StopScheduleButton.IsEnabled = schedulingTask is not null && !schedulerStopping;
         RefreshCopiesButton.IsEnabled = ready && !copiesRefreshing;
         VerifyCopyButton.IsEnabled = ready && idle && engineAvailable && schedulingTask is null &&
             Copies.SelectedItem is BackupCopyRow selected && RecoveryJobs.Any(job => job.Id == selected.Record.JobId);
         ExportCopyButton.IsEnabled = VerifyCopyButton.IsEnabled;
         ExportCopyButton.ToolTip = !engineAvailable || schedulingTask is not null
-            ? "Остановите автоматическое копирование, чтобы сохранить выбранную копию на компьютер."
-            : "Скачать копию с FTP или скопировать локальный / сетевой файл в выбранную папку. Размер и SHA-256 проверяются; существующие файлы не перезаписываются.";
+            ? DesktopLanguage.Text("UiStopAutomaticBackupsToSaveTheSelected")
+            : DesktopLanguage.Text("UiDownloadFromFtpOrCopyALocal");
         ExtractOneCButton.IsEnabled = ready && idle && engineAvailable && schedulingTask is null &&
             Copies.SelectedItem is BackupCopyRow extractable && RecoveryJobs.Any(job => job.Id == extractable.Record.JobId &&
                 CanExtractCopy(extractable.Record, job));
@@ -694,11 +694,11 @@ public partial class MainWindow : Window
         RestoreFilesButton.IsEnabled = isFileSnapshot && restoreAvailable && VerifyCopyButton.IsEnabled && copyRestoreChainError is null;
         RecoveryKitsButton.IsEnabled = ready && idle && restoreAvailable && engineAvailable && schedulingTask is null;
         RestoreFilesButton.ToolTip = copyRestoreChainError ?? (!engineAvailable || schedulingTask is not null
-            ? "Остановите фоновую работу, чтобы восстановить выбранную копию."
-            : "Восстановить выбранную копию в новый подкаталог.");
+            ? DesktopLanguage.Text("UiStopBackgroundOperationToRestoreThisBackup")
+            : DesktopLanguage.Text("UiRestoreToANewSubfolder"));
         var isIncrement = Copies.SelectedItem is BackupCopyRow { Record.Backup.FileSnapshot.IsFull: false };
-        ExportCopyButton.Content = isIncrement ? "Сохранить этот архив…" : "Сохранить копию…";
-        if (isIncrement) ExportCopyButton.ToolTip += " Это только изменения: для восстановления нужны полная основа и все предшествующие архивы. Кнопка «Восстановить файлы…» собирает цепочку автоматически.";
+        ExportCopyButton.Content = isIncrement ? DesktopLanguage.Text("UiSaveThisArchive") : DesktopLanguage.Text("UiSaveBackup");
+        if (isIncrement) ExportCopyButton.ToolTip += (" " + DesktopLanguage.Text("UiChangesOnlyRecoveryRequiresTheFullBase"));
         CancelCopyVerificationButton.IsEnabled = copyVerification is { IsCancellationRequested: false };
         CancelCopyVerificationButton.Visibility = copyVerification is not null && !checkingStorages ? Visibility.Visible : Visibility.Collapsed;
         ConfirmEmptySourceCleanupButton.Visibility = Copies.SelectedItem is BackupCopyRow { Record.Backup.FileCount: 0 } emptyCopy
@@ -730,23 +730,23 @@ public partial class MainWindow : Window
                     && partialRun.Configuration.ConnectionId == new ManagedAgentProfile(DesktopPaths.DataDirectory, agentSettings).ConnectionId
                     && partialRun.Configuration.JobScope == ManagedJobBindings.Scope(j)));
         RetryDeliveryButton.Visibility = redelivering || retryAllowed ? Visibility.Visible : Visibility.Collapsed;
-        RetryDeliveryButton.Content = waitingForDelivery ? "Прекратить ожидание" :
-            redelivering ? "Остановить доставку" : "Повторить доставку";
+        RetryDeliveryButton.Content = waitingForDelivery ? DesktopLanguage.Text("UiStopWaiting") :
+            redelivering ? DesktopLanguage.Text("UiStopDelivery") : DesktopLanguage.Text("UiRetryDelivery");
         RetryDeliveryButton.IsEnabled = redelivering ? copyVerification is { IsCancellationRequested: false }
             : retryAllowed && ready && idle && configurationReady && (engineAvailable || CanSendDelivery) && schedulingTask is null &&
                 !editorOpen && !copiesRefreshing && !historyRefreshing;
-        RetryDeliveryButton.ToolTip = waitingForDelivery ? "Принятую команду служба завершит самостоятельно."
-            : CanSendDelivery ? "Передать повторную доставку фоновому агенту."
-            : redelivering ? "Уже записанные копии сохранятся."
-            : !engineAvailable || schedulingTask is not null ? "Сначала остановите фоновое копирование."
-            : "Доставить существующую копию только в неподтверждённые хранилища, без повторного запуска задания.";
+        RetryDeliveryButton.ToolTip = waitingForDelivery ? DesktopLanguage.Text("UiTheServiceWillFinishTheAcceptedCommand")
+            : CanSendDelivery ? DesktopLanguage.Text("UiAskTheBackgroundAgentToRetryDelivery")
+            : redelivering ? DesktopLanguage.Text("UiExistingBackupsWillRemain")
+            : !engineAvailable || schedulingTask is not null ? DesktopLanguage.Text("UiStopBackgroundBackupsFirst")
+            : DesktopLanguage.Text("UiSendTheExistingBackupOnlyToUnconfirmed");
         UpdateAutomationOverview();
     }
 
     private IDisposable? AcquireEngineOrReport()
     {
         try { return engine.Acquire(); }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Исполнение недоступно: " + ex.Message; return null; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCannotRun") + " ") + ex.Message; return null; }
     }
 
     private async Task RefreshBackgroundStateAsync()
@@ -765,7 +765,7 @@ public partial class MainWindow : Window
             {
                 var code = launchedAgent.ExitCode;
                 launchedAgent.Dispose(); launchedAgent = null; backgroundStarting = false;
-                if (code != 0) Status.Text = $"Фоновый агент завершился с кодом {code}. Проверьте режим и настройки заданий.";
+                if (code != 0) Status.Text = string.Format(DesktopLanguage.Text("UiBackgroundAgentExitedWithCodeCheckMode"), code);
             }
             if (backgroundBusy) backgroundStarting = false;
             automationReadFailed = false;
@@ -790,7 +790,7 @@ public partial class MainWindow : Window
     {
         if (!canStartBackground || (ChangesLocked && sender != this)) return;
         var executable = Path.Combine(AppContext.BaseDirectory, "SPBackup.Agent.exe");
-        if (!File.Exists(executable)) { Status.Text = "Фоновый агент не найден рядом с приложением. Используйте полный дистрибутив Windows."; return; }
+        if (!File.Exists(executable)) { Status.Text = DesktopLanguage.Text("UiAgentMissingFromTheApplicationFolderUse"); return; }
         backgroundStarting = true; UpdateRunControls();
         try
         {
@@ -801,16 +801,16 @@ public partial class MainWindow : Window
                 RequestOwnedServiceStart();
                 await RefreshBackgroundStateAsync(); return;
             }
-            if (WindowsAgentService.QueryInfo() is not null) throw new InvalidOperationException("Служба относится к другому профилю. Остановите или удалите её перед запуском другого агента.");
+            if (WindowsAgentService.QueryInfo() is not null) throw new InvalidOperationException(DesktopLanguage.Text("UiServiceUsesAnotherProfileStopOrRemove"));
             var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true };
             start.ArgumentList.Add("--run"); start.ArgumentList.Add("--quiet");
             start.ArgumentList.Add("--data-dir");
             start.ArgumentList.Add(DesktopPaths.DataDirectory);
             backgroundStarting = true; UpdateRunControls();
-            launchedAgent = Process.Start(start) ?? throw new InvalidOperationException("Не удалось создать процесс агента.");
+            launchedAgent = Process.Start(start) ?? throw new InvalidOperationException(DesktopLanguage.Text("UiCouldNotCreateAgentProcess"));
             await RefreshBackgroundStateAsync();
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); backgroundStarting = false; Status.Text = "Не удалось запустить агент: " + ex.Message; UpdateRunControls(); }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); backgroundStarting = false; Status.Text = (DesktopLanguage.Text("UiCouldNotStartAgent") + " ") + ex.Message; UpdateRunControls(); }
     }
 
     private async void StopBackground_Click(object sender, RoutedEventArgs e)
@@ -825,10 +825,10 @@ public partial class MainWindow : Window
             }
             if (backgroundState is null) return;
             await backgroundControl.RequestStopAsync(backgroundState.SessionId);
-            BackgroundStatus.Text = "Запрошена остановка агента. Дождитесь завершения операции.";
+            BackgroundStatus.Text = DesktopLanguage.Text("UiAgentStopRequestedWaitForCompletion");
             StopBackgroundButton.IsEnabled = false;
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось остановить агент: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotStopAgent") + " ") + ex.Message; }
     }
 
     private void EnableStartupForSchedule_Click(object sender, RoutedEventArgs e)
@@ -836,16 +836,16 @@ public partial class MainWindow : Window
         if (!ready) return;
         try
         {
-            if (!configurationReady) throw new InvalidOperationException("Сначала примените настройки агента.");
+            if (!configurationReady) throw new InvalidOperationException(DesktopLanguage.Text("UiApplyAgentSettingsFirst"));
             CurrentUserAgentStartup.Save(true);
             AgentStartup.IsChecked = true;
-            StartupScheduleStatus.Text = "Автозапуск включён. Агент запустится при следующем входе в Windows. Задание нужно сохранить отдельно.";
-            StartupStatus.Text = "Агент будет запускаться при входе текущего пользователя в Windows.";
+            StartupScheduleStatus.Text = DesktopLanguage.Text("UiStartupEnabledAgentStartsAtNextWindows");
+            StartupStatus.Text = DesktopLanguage.Text("UiAgentWillStartWhenThisUserSigns");
         }
         catch (Exception ex)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex);
-            StartupScheduleStatus.Text = "Не удалось включить автозапуск: " + ex.Message;
+            StartupScheduleStatus.Text = (DesktopLanguage.Text("UiCouldNotEnableStartup") + " ") + ex.Message;
         }
     }
 
@@ -855,12 +855,12 @@ public partial class MainWindow : Window
         try
         {
             if (AgentStartup.IsChecked == true && !configurationReady)
-                throw new InvalidOperationException("Сначала примените настройки агента.");
+                throw new InvalidOperationException(DesktopLanguage.Text("UiApplyAgentSettingsFirst"));
             CurrentUserAgentStartup.Save(AgentStartup.IsChecked == true);
-            StartupStatus.Text = AgentStartup.IsChecked == true ? "Агент будет запускаться при входе текущего пользователя в Windows. После переноса папки программы сохраните настройку заново."
-                : "Автозапуск этой программы выключен. Уже работающий агент можно остановить кнопкой «Остановить агент».";
+            StartupStatus.Text = AgentStartup.IsChecked == true ? DesktopLanguage.Text("UiAgentWillStartWhenThisUserSigns2")
+                : DesktopLanguage.Text("UiStartupDisabledClickStopAgentToStop");
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); StartupStatus.Text = "Не удалось изменить автозапуск: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); StartupStatus.Text = (DesktopLanguage.Text("UiCouldNotChangeStartupSettings") + " ") + ex.Message; }
     }
 
     private void JobsNavigation_Click(object sender, RoutedEventArgs e) => ShowPage("jobs");
@@ -886,11 +886,11 @@ public partial class MainWindow : Window
             };
         }
         var managed = agentSettings?.Mode == AgentMode.Managed;
-        JobsEmptyTitle.Text = filtered ? "Задания не найдены"
-            : managed ? "Нет серверных заданий" : "Добавьте первое задание";
-        JobsEmptyHint.Text = filtered ? "Выберите «Все» и очистите строку поиска."
-            : managed ? "Назначенные задания появятся после получения настроек с сервера."
-            : "Начните с пробной копии обычной папки.";
+        JobsEmptyTitle.Text = filtered ? DesktopLanguage.Text("UiNoJobsFound")
+            : managed ? DesktopLanguage.Text("UiNoServerJobs") : DesktopLanguage.Text("UiAddYourFirstJob");
+        JobsEmptyHint.Text = filtered ? DesktopLanguage.Text("UiSelectAllAndClearTheSearchField")
+            : managed ? DesktopLanguage.Text("UiAssignedJobsWillAppearAfterReceivingServer")
+            : DesktopLanguage.Text("UiStartWithATestBackupOfA");
         UpdateRunControls();
     }
 
@@ -912,8 +912,8 @@ public partial class MainWindow : Window
             {
                 var dialog = new OpenFileDialog
                 {
-                    Title = target == "SourceFile" ? "Выберите файл для копирования" : fileSource ? "Выберите файл базы 1Cv8.1CD" : "Выберите исполняемый файл",
-                    Filter = target == "SourceFile" ? "Все файлы|*.*" : fileSource ? "Файл базы 1С (1Cv8.1CD)|1Cv8.1CD" : "Программы (*.exe)|*.exe",
+                    Title = target == "SourceFile" ? DesktopLanguage.Text("UiSelectFileToBackUp") : fileSource ? DesktopLanguage.Text("UiSelect1Cv81CdDatabaseFile") : DesktopLanguage.Text("UiSelectExecutable"),
+                    Filter = target == "SourceFile" ? DesktopLanguage.Text("UiAllFiles2") : fileSource ? DesktopLanguage.Text("Ui1CDatabaseFile1Cv81Cd1Cv81Cd") : DesktopLanguage.Text("UiProgramsExeExe"),
                     CheckFileExists = true,
                     Multiselect = false
                 };
@@ -921,11 +921,11 @@ public partial class MainWindow : Window
             }
             else
             {
-                var dialog = new OpenFolderDialog { Title = target == "TemporaryFolder" ? "Выберите временную папку на HDD" : "Выберите каталог", Multiselect = false };
+                var dialog = new OpenFolderDialog { Title = target == "TemporaryFolder" ? DesktopLanguage.Text("UiSelectATemporaryFolderOnTheHard") : DesktopLanguage.Text("UiSelectFolder"), Multiselect = false };
                 if (dialog.ShowDialog(this) == true) field.Text = dialog.FolderName;
             }
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось выбрать путь: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotSelectPath") + " ") + ex.Message; }
     }
     private void HistoryNavigation_Click(object sender, RoutedEventArgs e) => ShowPage("history");
     private async void CopiesNavigation_Click(object sender, RoutedEventArgs e)
@@ -986,7 +986,7 @@ public partial class MainWindow : Window
             RunHistory.ItemsSource = historyRuns;
             UpdateConsoleHistory([]);
             ApplyHistoryFilter();
-            HistorySummary.Text = "Не удалось прочитать историю. Нажмите «Обновить», чтобы повторить.";
+            HistorySummary.Text = DesktopLanguage.Text("UiCannotReadHistoryClickRefreshToRetry");
             throw;
         }
         finally { historyRefreshing = false; UpdateRunControls(); }
@@ -1035,27 +1035,27 @@ public partial class MainWindow : Window
     private async void RefreshHistory_Click(object sender, RoutedEventArgs e)
     {
         try { if (ready) await RefreshHistoryAsync(); }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось обновить историю: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotRefreshHistory") + " ") + ex.Message; }
     }
 
     private void RunHistory_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         RunDetails.Text = RunHistory.SelectedItem is BackupRun run ?
-            $"Задание: {run.JobName}\nРезультат: {run.StatusDescription}\n"
+            (string.Format(DesktopLanguage.Text("UiJobResult"), run.JobName, run.StatusDescription) + "\n")
             + (JobRunOverview.Timing(run) is { Length: > 0 } timing ? timing + "\n" : "")
             + (GuidanceFor(run) is { Length: > 0 } advice ? advice + "\n" : "")
-            + (run.Error is null ? "" : "Ошибка: " + run.Error + "\n")
-            + (run.HasWarnings ? "Предупреждения:\n" + string.Join("\n", run.Warnings!) + "\n" : "")
-            + ((run.OpenDatabaseNote ? OneCFileArchiveExecutor.OpenDatabaseComment : run.Comment) is { } comment ? "Комментарий: " + comment + "\n" : "")
-            + (run.Destinations is not { Count: > 0 } ? "" : "Доставка по хранилищам:\n"
+            + (run.Error is null ? "" : (DesktopLanguage.Text("UiError2") + " ") + run.Error + "\n")
+            + (run.HasWarnings ? (DesktopLanguage.Text("UiWarnings2") + "\n") + string.Join("\n", run.Warnings!) + "\n" : "")
+            + ((run.OpenDatabaseNote ? OneCFileArchiveExecutor.CommentText : run.Comment) is { } comment ? (DesktopLanguage.Text("UiComment") + " ") + comment + "\n" : "")
+            + (run.Destinations is not { Count: > 0 } ? "" : (DesktopLanguage.Text("UiDeliveryByLocation") + "\n")
                 + string.Join("\n", run.Destinations.Select(JobRunOverview.DestinationDetails)) + "\n")
-            + (run.Backup is null ? "" : (run.Destinations is { Count: > 0 } ? "" : $"Копия: {run.Backup.Location}\n")
-                + $"Размер основной копии: {run.Backup.Length} байт\n")
-            + $"Начало: {run.StartedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}\n"
-            + $"Окончание: {run.FinishedUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? "ещё выполняется"}\n"
-            + $"Рабочая папка: {run.WorkDirectory}\nID запуска: {run.RunId}\n"
+            + (run.Backup is null ? "" : (run.Destinations is { Count: > 0 } ? "" : (string.Format(DesktopLanguage.Text("UiBackup5"), run.Backup.Location) + "\n"))
+                + (string.Format(DesktopLanguage.Text("UiPrimaryBackupSizeBytes"), run.Backup.Length) + "\n"))
+            + (string.Format(DesktopLanguage.Text("UiStarted2"), run.StartedUtc.ToLocalTime()) + "\n")
+            + (string.Format(DesktopLanguage.Text("UiFinished2"), run.FinishedUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? DesktopLanguage.Text("UiStillRunning")) + "\n")
+            + (string.Format(DesktopLanguage.Text("UiWorkingFolderRunId"), run.WorkDirectory, run.RunId) + "\n")
             + (run.Backup is null ? "" : $"SHA256: {run.Backup.Sha256}\n")
-            : "Выберите запуск в таблице.";
+            : DesktopLanguage.Text("UiSelectARunInTheTable");
         UpdateRunControls();
     }
 
@@ -1064,7 +1064,7 @@ public partial class MainWindow : Window
         var profile = Path.GetFullPath(DesktopPaths.DataDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var target = Path.GetFullPath(path);
         if (target.StartsWith(profile, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Выберите папку вне рабочего профиля приложения, чтобы не перезаписать его настройки или журналы.");
+            throw new InvalidOperationException(DesktopLanguage.Text("UiSelectAFolderOutsideTheApplicationProfile2"));
         var snapshot = RunHistory.Items.OfType<BackupRun>().ToArray();
         var document = new { Application = "SP Backup", FormatVersion = 1, ExportedUtc = DateTimeOffset.UtcNow,
             TimeZone = "UTC", Runs = snapshot };
@@ -1079,11 +1079,11 @@ public partial class MainWindow : Window
 
     private async void ExportHistory_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Title = "Экспорт истории запусков", Filter = "Журнал JSON (*.json)|*.json",
+        var dialog = new SaveFileDialog { Title = DesktopLanguage.Text("UiExportRunHistory"), Filter = DesktopLanguage.Text("UiJsonLogJsonJson"),
             FileName = $"SP-Backup-history-{DateTime.Now:yyyyMMdd-HHmmss}.json", DefaultExt = ".json", AddExtension = true };
         if (dialog.ShowDialog(this) != true) return;
-        try { await ExportHistoryAsync(dialog.FileName); Status.Text = "История экспортирована: " + dialog.FileName; }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось экспортировать историю: " + ex.Message; }
+        try { await ExportHistoryAsync(dialog.FileName); Status.Text = (DesktopLanguage.Text("UiHistoryExported") + " ") + dialog.FileName; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotExportHistory") + " ") + ex.Message; }
     }
 
     private async void OpenRunDirectory_Click(object sender, RoutedEventArgs e)
@@ -1092,12 +1092,12 @@ public partial class MainWindow : Window
         try
         {
             if (!await Task.Run(() => Directory.Exists(run.WorkDirectory)))
-            { Status.Text = "Рабочая папка недоступна. После успешного копирования временные файлы удаляются: " + run.WorkDirectory; return; }
+            { Status.Text = (DesktopLanguage.Text("UiWorkingFolderUnavailableTemporaryFilesAreRemoved") + " ") + run.WorkDirectory; return; }
             var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
             start.ArgumentList.Add(run.WorkDirectory);
             Process.Start(start)?.Dispose();
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось открыть рабочую папку: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotOpenWorkingFolder") + " ") + ex.Message; }
     }
 
     private readonly JobStore archivedStore = new(Path.Combine(DesktopPaths.DataDirectory, "archive", "jobs.json"), useLocalTime: true);
@@ -1124,17 +1124,17 @@ public partial class MainWindow : Window
             if (agentSettings?.Mode == AgentMode.Standalone)
             {
                 try { archived = await archivedStore.LoadAsync(); }
-                catch (Exception ex) { archiveError = "Не удалось прочитать архив заданий. " + ex.Message; }
+                catch (Exception ex) { archiveError = (DesktopLanguage.Text("UiCannotReadArchivedJobs") + " ") + ex.Message; }
             }
             if (version != copiesRefreshVersion) return false;
             archivedJobs = archived;
-            var names = archived.ToDictionary(job => job.Id, job => job.Name + " (архив)");
+            var names = archived.ToDictionary(job => job.Id, job => job.Name + (" " + DesktopLanguage.Text("UiArchived")));
             foreach (var active in jobs) names[active.Id] = active.Name;
             copyCheckReadError = checkReadError;
             var indexedChecks = checks.GroupBy(c => c.BackupId).ToDictionary(g => g.Key, g => g.MaxBy(c => c.CheckedUtc)!);
             var rows = records.OrderByDescending(record => record.CompletedUtc).Select(record =>
                 new BackupCopyRow(record, names.GetValueOrDefault(record.JobId)
-                    ?? $"Задание недоступно ({record.JobId.ToString("N")[..8]})",
+                    ?? string.Format(DesktopLanguage.Text("UiJobUnavailable"), record.JobId.ToString("N")[..8]),
                     indexedChecks.TryGetValue(record.Id, out var check) && check.Matches(record) ? check : null, copyCheckReadError is not null)).ToList();
             var selectedId = (Copies.SelectedItem as BackupCopyRow)?.Record.Id;
             catalogUnavailable = false;
@@ -1158,7 +1158,7 @@ public partial class MainWindow : Window
             checksById = new Dictionary<Guid, BackupVerificationEntry>();
             copyCatalogOrder = []; copyRows = [];
             UpdateCopyFilterChoices();
-            CopiesSummary.Text = "Не удалось прочитать журнал копий: " + ex.Message;
+            CopiesSummary.Text = (DesktopLanguage.Text("UiCannotReadBackupLog") + " ") + ex.Message;
             Status.Text = CopiesSummary.Text;
             return false;
         }
@@ -1178,12 +1178,12 @@ public partial class MainWindow : Window
         if (copyVerification is null) CopyVerificationStatus.Text = "";
         CopyDetails.Visibility = Copies.SelectedItem is BackupCopyRow ? Visibility.Visible : Visibility.Collapsed;
         SelectedCopyPath.Text = Copies.SelectedItem is BackupCopyRow selectedCopy ? selectedCopy.Record.Backup.FileSnapshot is { } fileSnapshot
-            ? (fileSnapshot.IsIncomplete ? "Неполная копия · " : "") + (fileSnapshot.IsFull ? "Полная копия · 1 архив"
-                : $"Инкрементная копия · архивов для восстановления: {fileSnapshot.Depth + 1}") + " · " + selectedCopy.DisplayLocation
+            ? (fileSnapshot.IsIncomplete ? (DesktopLanguage.Text("UiIncompleteBackup") + " ") : "") + (fileSnapshot.IsFull ? DesktopLanguage.Text("UiFullBackup1Archive")
+                : string.Format(DesktopLanguage.Text("UiIncrementalBackupArchivesNeededForRecovery"), fileSnapshot.Depth + 1)) + " · " + selectedCopy.DisplayLocation
             : selectedCopy.DisplayLocation : "";
         UpdateCopyRestoreChain(Copies.SelectedItem as BackupCopyRow);
         CopyDetails.Text = Copies.SelectedItem is BackupCopyRow row
-            ? $"{row.JobName}\n{row.DisplayLocation}\nРазмер: {row.Record.Backup.Length} байт\nШифрование: {row.EncryptionDescription}\nSHA256: {row.Sha256}\n{FileSnapshotDetails(row.Record.Backup.FileSnapshot)}\n{row.CheckHelp}" : "";
+            ? string.Format(DesktopLanguage.Text("UiSizeBytesEncryptionSha256"), row.JobName, row.DisplayLocation, row.Record.Backup.Length, row.EncryptionDescription, row.Sha256, FileSnapshotDetails(row.Record.Backup.FileSnapshot), row.CheckHelp) : "";
         UpdateRunControls();
     }
 
@@ -1192,14 +1192,14 @@ public partial class MainWindow : Window
         if (!ready || activeRun is not null || manualPending || schedulingTask is not null ||
             copyVerification is not null || Copies.SelectedItem is not BackupCopyRow row) return;
         var job = RecoveryJobs.FirstOrDefault(job => job.Id == row.Record.JobId);
-        if (job is null) { CopyVerificationStatus.Text = "Настройки задания недоступны. Проверить копию нельзя."; return; }
+        if (job is null) { CopyVerificationStatus.Text = DesktopLanguage.Text("UiJobSettingsUnavailableCannotVerifyBackup"); return; }
         using var lease = AcquireEngineOrReport();
         if (lease is null) { CopyVerificationStatus.Text = Status.Text; return; }
         using var cancellation = new CancellationTokenSource();
         copyVerification = cancellation;
         UpdateRunControls();
-        CopyVerificationStatus.Text = row.Record.Backup.FileSnapshot is null ? "Проверяется размер и SHA256: " + row.DisplayLocation
-            : "Проверяется размер и SHA-256 всех архивов файловой цепочки: " + row.DisplayLocation;
+        CopyVerificationStatus.Text = row.Record.Backup.FileSnapshot is null ? (DesktopLanguage.Text("UiCheckingSizeAndSha256") + " ") + row.DisplayLocation
+            : (DesktopLanguage.Text("UiCheckingSizeAndSha256OfAll") + " ") + row.DisplayLocation;
         BackupVerificationOutcome outcome;
         string? error = null;
         try
@@ -1207,15 +1207,15 @@ public partial class MainWindow : Window
             var checkedArchives = await Task.Run(() => new BackupPointVerifier(backupStorage, EffectiveCatalog).VerifyAsync(row.Record, job, cancellation.Token));
             outcome = BackupVerificationOutcome.Verified;
             CopyVerificationStatus.Text = row.Record.Backup.FileSnapshot is null
-                ? "Размер и SHA256 совпадают с журналом: " + row.DisplayLocation + ". Проверка не заменяет пробное восстановление базы."
-                : $"Файловая цепочка проверена: архивов {checkedArchives}, размер и SHA-256 совпадают. {row.JobName} · {row.DisplayLocation}. Для проверки содержимого используйте «Восстановить файлы…».";
+                ? (DesktopLanguage.Text("UiSizeAndSha256MatchTheLog") + " ") + row.DisplayLocation + DesktopLanguage.Text("UiTestDatabaseRecoverySeparately")
+                : string.Format(DesktopLanguage.Text("UiFileChainVerifiedArchivesSizeAndSha"), checkedArchives, row.JobName, row.DisplayLocation);
             if (row.Record.Backup.FileSnapshot?.IsIncomplete == true)
                 CopyVerificationStatus.Text += "\n" + BackupCopyRow.IncompleteWarning;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        { outcome = BackupVerificationOutcome.Cancelled; CopyVerificationStatus.Text = "Проверка отменена: " + row.DisplayLocation; }
+        { outcome = BackupVerificationOutcome.Cancelled; CopyVerificationStatus.Text = (DesktopLanguage.Text("UiCheckCanceled") + " ") + row.DisplayLocation; }
         catch (Exception ex)
-        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); outcome = BackupVerificationOutcome.Failed; error = ex.Message; CopyVerificationStatus.Text = "Проверка не пройдена: " + row.DisplayLocation + ". " + ex.Message; }
+        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); outcome = BackupVerificationOutcome.Failed; error = ex.Message; CopyVerificationStatus.Text = (DesktopLanguage.Text("UiVerificationFailed2") + " ") + row.DisplayLocation + ". " + ex.Message; }
         try
         {
             var message = CopyVerificationStatus.Text;
@@ -1230,8 +1230,8 @@ public partial class MainWindow : Window
         copyVerification?.Cancel();
         if (checkingStorages)
             StorageCheckResults.Header = Status.Text = checkingLatestCopies
-                ? "Отмена проверки копий. Дождитесь остановки чтения и очистки временных файлов FTP."
-                : "Отмена проверки. Дождитесь очистки тестовых файлов.";
+                ? DesktopLanguage.Text("UiCancelingVerificationWaitForReadsToStop")
+                : DesktopLanguage.Text("UiCancelingCheckWaitForTestFileCleanup");
         UpdateRunControls();
     }
 
@@ -1247,15 +1247,15 @@ public partial class MainWindow : Window
         if (lease is null) { CopyVerificationStatus.Text = Status.Text; return; }
         using var cancellation = new CancellationTokenSource();
         copyVerification = cancellation; UpdateRunControls();
-        CopyVerificationStatus.Text = "Проверяется архив и извлекается файл базы в новую папку внутри: " + parentDirectory;
+        CopyVerificationStatus.Text = (DesktopLanguage.Text("UiVerifyingArchiveAndExtractingDatabaseToA") + " ") + parentDirectory;
         try
         {
             var extracted = await Task.Run(() => new OneCArchiveExtractor().ExtractAsync(row.Record, job, parentDirectory, cancellation.Token, passwordOverride));
-            CopyVerificationStatus.Text = "Файл базы извлечён: " + extracted.Path + ". Добавьте эту папку как отдельную файловую базу в списке 1С и проверьте её работу.";
+            CopyVerificationStatus.Text = (DesktopLanguage.Text("UiDatabaseFileExtracted") + " ") + extracted.Path + DesktopLanguage.Text("UiAddThisFolderAsASeparateFile");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        { CopyVerificationStatus.Text = "Извлечение отменено. Исходный архив сохранён."; }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); CopyVerificationStatus.Text = "Не удалось извлечь базу: " + ex.Message; }
+        { CopyVerificationStatus.Text = DesktopLanguage.Text("UiExtractionCanceledOriginalArchiveRetained"); }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); CopyVerificationStatus.Text = (DesktopLanguage.Text("UiCannotExtractDatabase") + " ") + ex.Message; }
         finally { copyVerification = null; UpdateRunControls(); }
     }
 
@@ -1266,12 +1266,12 @@ public partial class MainWindow : Window
         {
             var directory = Path.GetDirectoryName(row.Location)!;
             if (!await Task.Run(() => Directory.Exists(directory)))
-            { CopyVerificationStatus.Text = "Папка недоступна: " + directory; return; }
+            { CopyVerificationStatus.Text = (DesktopLanguage.Text("UiFolderUnavailable") + " ") + directory; return; }
             var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
             start.ArgumentList.Add(directory);
             Process.Start(start)?.Dispose();
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); CopyVerificationStatus.Text = "Не удалось открыть папку: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); CopyVerificationStatus.Text = (DesktopLanguage.Text("UiCannotOpenFolder") + " ") + ex.Message; }
     }
 
     private async void Run_Click(object sender, RoutedEventArgs e)
@@ -1280,7 +1280,7 @@ public partial class MainWindow : Window
         if (Jobs.SelectedItem is ExternalBackupTask task) { await OpenObservationTaskAsync(task.Id, collect: true); return; }
         if (Jobs.SelectedItem is not BackupJob job) return;
         if (job.Kind == DatabaseKind.OneCFile && job.OneCMethod == OneCBackupMethod.PlatformDump && job.OneC is null)
-        { Status.Text = "Укажите путь к 1cv8.exe и сохраните задание перед запуском."; return; }
+        { Status.Text = DesktopLanguage.Text("UiEnterThePathTo1Cv8ExeAnd"); return; }
         ShowConsolePane(PropertiesTab);
         await RunManualAsync(job);
     }
@@ -1293,17 +1293,17 @@ public partial class MainWindow : Window
         activeRun = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         UpdateRunControls();
         CancelRunButton.IsEnabled = true;
-        Status.Text = "Создаётся резервная копия: " + job.Name + ". Используются сохранённые настройки.";
+        Status.Text = (DesktopLanguage.Text("UiCreatingBackup2") + " ") + job.Name + DesktopLanguage.Text("UiUsingSavedSettings");
         try
         {
             // File hashing/ZIP may do synchronous work before their first await.
             var result = await Task.Run(() => runner.RunAsync(job, activeRun.Token));
             Status.Text = result.StatusDescription + ": " + result.Details;
-            if (result.Status != BackupRunStatus.Succeeded) Status.Text += " Рабочий каталог: " + result.WorkDirectory;
+            if (result.Status != BackupRunStatus.Succeeded) Status.Text += (" " + DesktopLanguage.Text("UiWorkingDirectory2") + " ") + result.WorkDirectory;
             await RefreshHistoryAsync();
             await RefreshCopiesAsync();
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось выполнить или записать результат: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotRunOrRecordResult") + " ") + ex.Message; }
         finally
         {
             activeRun.Dispose(); activeRun = null;
@@ -1325,19 +1325,19 @@ public partial class MainWindow : Window
         try
         {
             await dispatcher.LoadScheduledJobsAsync(schedulerCancellation.Token);
-            SchedulerStatus.Text = "Планировщик работает, пока программа открыта. Проверка расписания каждые 30 секунд.";
+            SchedulerStatus.Text = DesktopLanguage.Text("UiSchedulerChecksEvery30SecondsWhileThe");
             schedulingTask = Task.Run(() => dispatcher.RunScheduleAsync(results =>
                 Dispatcher.InvokeAsync(() =>
                 {
                     var failures = results.Where(r => r.Error is not null).ToArray();
-                    if (failures.Length != 0) Status.Text = "Ошибки запуска: " + string.Join("; ", failures.Select(r => r.Error!.Message));
+                    if (failures.Length != 0) Status.Text = (DesktopLanguage.Text("UiStartupErrors") + " ") + string.Join("; ", failures.Select(r => r.Error!.Message));
                     UpdateSchedulePreview();
                 }).Task, schedulerCancellation.Token, redeliveryRunner: runner));
             await schedulingTask;
         }
         catch (OperationCanceledException) when (schedulerCancellation.IsCancellationRequested)
-        { SchedulerStatus.Text = "Планировщик остановлен."; }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); SchedulerStatus.Text = "Планировщик остановлен с ошибкой: " + ex.Message; }
+        { SchedulerStatus.Text = DesktopLanguage.Text("UiSchedulerStopped"); }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); SchedulerStatus.Text = (DesktopLanguage.Text("UiSchedulerStoppedWithAnError") + " ") + ex.Message; }
         finally
         {
             schedulerCancellation.Dispose(); schedulerCancellation = null;
@@ -1350,7 +1350,7 @@ public partial class MainWindow : Window
     {
         if (schedulerCancellation is null || schedulerStopping) return;
         schedulerStopping = true;
-        SchedulerStatus.Text = "Планировщик останавливается; текущая автоматическая операция отменяется.";
+        SchedulerStatus.Text = DesktopLanguage.Text("UiStoppingSchedulerAndCancelingTheCurrentScheduled");
         schedulerCancellation.Cancel();
         UpdateRunControls();
     }
@@ -1359,7 +1359,7 @@ public partial class MainWindow : Window
     {
         activeRun?.Cancel();
         CancelRunButton.IsEnabled = false;
-        Status.Text = "Останавливается операция. Дождитесь записи результата.";
+        Status.Text = DesktopLanguage.Text("UiStoppingOperationWaitForTheResultTo");
     }
 
     private async void ExternalMonitoring_Click(object sender, RoutedEventArgs e)
@@ -1488,7 +1488,7 @@ public partial class MainWindow : Window
         EditorFieldChanged(sender, e);
         EncryptArchive.IsChecked = true;
         UpdateArchivePasswordStatus();
-        Status.Text = "Новый пароль сохранён в Windows. Сохраните задание, чтобы использовать его для новых копий.";
+        Status.Text = DesktopLanguage.Text("UiNewPasswordSavedInWindowsSaveThe");
     }
 
     internal Action<DeleteJobWindow>? DeleteJobDialogOpened { get; set; }
@@ -1505,11 +1505,11 @@ public partial class MainWindow : Window
         {
             if (schedulingTask is not null || engine.IsHeldElsewhere())
             {
-                Status.Text = "Чтобы удалить копии, остановите автоматическое копирование и повторите действие.";
+                Status.Text = DesktopLanguage.Text("UiStopAutomaticBackupsAndRetryDeletion");
                 return;
             }
-            if (MessageBox.Show(this, $"Удалить зарегистрированные копии задания «{selected.Name}» без возможности восстановления? История запусков сохранится.",
-                "Подтвердите удаление копий", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(this, string.Format(DesktopLanguage.Text("UiPermanentlyDeleteRegisteredBackupsForRunHistory"), selected.Name),
+                DesktopLanguage.Text("UiConfirmBackupDeletion"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         }
         // Publish recovery settings before removing the runnable job. A failed save leaves the active job authoritative.
         var original = jobs;
@@ -1520,9 +1520,9 @@ public partial class MainWindow : Window
             var previous = await archivedStore.LoadAsync();
             await archivedStore.SaveAsync(previous.Where(j => j.Id != id).Append(selected with { Enabled = false }).ToList());
         }
-        catch (Exception ex) { Status.Text = "Задание оставлено в списке. Архив недоступен. " + ex.Message; return; }
+        catch (Exception ex) { Status.Text = (DesktopLanguage.Text("UiArchiveUnavailableJobRemainsInList") + " ") + ex.Message; return; }
         finally { persisting = false; UpdateRunControls(); }
-        if (jobs != original || !canSave) { Status.Text = "Настройки изменились. Повторите архивирование."; return; }
+        if (jobs != original || !canSave) { Status.Text = DesktopLanguage.Text("UiSettingsChangedRetryArchiving"); return; }
         if (await PersistAsync(jobs.Where(j => j.Id != id).ToList()))
         {
             if (jobs.Count == 0 && observationTasks.Count == 0) ResetJobSearch();
@@ -1530,7 +1530,7 @@ public partial class MainWindow : Window
             editingId = null;
             CloseEditor();
             if (dialog.DeleteCopies) await DeleteArchivedJobCopiesAsync(selected);
-            else Status.Text = $"Задание «{selected.Name}» удалено из списка. Копии доступны для восстановления.";
+            else Status.Text = string.Format(DesktopLanguage.Text("UiJobRemovedBackupsAvailableForRecovery"), selected.Name);
         }
     }
 
@@ -1552,12 +1552,12 @@ public partial class MainWindow : Window
                 await catalog.RemoveAsync(record.Id);
                 deleted++;
             }
-            Status.Text = $"Задание «{job.Name}» удалено. Копий удалено: {deleted}.";
+            Status.Text = string.Format(DesktopLanguage.Text("UiJobDeletedBackupsDeleted"), job.Name, deleted);
         }
         catch (Exception error)
         {
             DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, error, jobId: job.Id);
-            Status.Text = $"Задание удалено. Копий удалено: {deleted}. Очистка остановлена: {error.Message}";
+            Status.Text = string.Format(DesktopLanguage.Text("UiJobDeletedBackupsDeletedCleanupStopped"), deleted, error.Message);
         }
         finally
         {

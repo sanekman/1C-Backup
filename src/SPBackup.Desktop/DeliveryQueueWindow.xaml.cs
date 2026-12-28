@@ -22,7 +22,7 @@ public partial class DeliveryQueueWindow : Window
         {
             var job = jobs.FirstOrDefault(j => j.Id == run.JobId);
             var reason = run.Configuration is { } config && config.Revision != revision
-                ? "Ревизия изменилась" : run.DeliveryBlockReason(job, work);
+                ? DesktopLanguage.Text("UiRevisionChanged") : run.DeliveryBlockReason(job, work);
             var due = run.NextDeliveryUtc ?? run.NextCleanupUtc;
             var next = reason ?? (!running ? DesktopLanguage.Text("UiQueueStopped") :
                 due <= DateTimeOffset.UtcNow ? DesktopLanguage.Text("UiQueueIdle") :
@@ -38,7 +38,7 @@ public partial class DeliveryQueueWindow : Window
             {
                 var error = target.RetryError ?? (destinations.Count == 1 ? run.Error : target.Error) ?? run.Error;
                 var detail = target.Destination + Environment.NewLine + error;
-                if (target.LastRetryUtc is { } last) detail += $" · Последняя попытка {last.ToLocalTime():dd.MM HH:mm:ss}";
+                if (target.LastRetryUtc is { } last) detail += (" " + string.Format(DesktopLanguage.Text("UiLastAttempt"), last.ToLocalTime()));
                 rows.Add(new(run, StorageDelivery.WithoutRetention(target.Destination), next, detail));
             }
         }
@@ -79,6 +79,6 @@ public partial class MainWindow
                 if (RetryDeliveryButton.IsEnabled) RetryDeliveryButton.Focus();
             }
         }
-        catch (Exception error) { Status.Text = "Не удалось открыть очередь. " + error.Message; }
+        catch (Exception error) { Status.Text = (DesktopLanguage.Text("UiCouldNotOpenTheQueue") + " ") + error.Message; }
     }
 }

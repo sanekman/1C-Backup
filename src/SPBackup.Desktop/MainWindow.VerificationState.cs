@@ -15,7 +15,7 @@ public partial class MainWindow
         catch (Exception ex)
         { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex);
             await RefreshCopiesAsync();
-            return " Результат проверки не сохранён: " + ex.Message;
+            return (" " + DesktopLanguage.Text("UiCouldNotSaveCheckResult") + " ") + ex.Message;
         }
     }
 }

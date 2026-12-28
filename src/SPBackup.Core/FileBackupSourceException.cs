@@ -10,7 +10,7 @@ internal sealed class FileBackupSourceException(string message, Exception? inner
     {
         try { return read(); }
         catch (Exception error) when (IsReadFailure(error) && error is not FileBackupSourceException)
-        { throw new FileBackupSourceException("Не удалось прочитать исходный файл или папку.", error); }
+        { throw new FileBackupSourceException(AgentText.Get("Не удалось прочитать исходный файл или папку."), error); }
     }
 }
 
@@ -30,7 +30,7 @@ internal sealed class FileBackupSourceStream(Stream input, string relativePath, 
     {
         read += count;
         if (read > expectedLength || count == 0 && read != expectedLength)
-            throw new FileBackupSourceException("Файл изменился во время чтения: " + relativePath);
+            throw new FileBackupSourceException(AgentText.Get("Файл изменился во время чтения: ") + relativePath);
         return count;
     }
     public override int Read(byte[] buffer, int offset, int count)
@@ -41,7 +41,7 @@ internal sealed class FileBackupSourceStream(Stream input, string relativePath, 
         int count;
         try { count = await input.ReadAsync(buffer, token); }
         catch (Exception error) when (FileBackupSourceException.IsReadFailure(error) && error is not FileBackupSourceException)
-        { throw new FileBackupSourceException("Не удалось прочитать файл: " + relativePath, error); }
+        { throw new FileBackupSourceException(AgentText.Get("Не удалось прочитать файл: ") + relativePath, error); }
         return Check(count);
     }
     public override long Seek(long offset, SeekOrigin origin)

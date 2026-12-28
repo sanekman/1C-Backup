@@ -34,7 +34,7 @@ internal sealed class CalendarScheduleState(string path)
         var cursors = await file.ReadAsync(token) ?? [];
         if (cursors.Any(entry => entry.Key == Guid.Empty || entry.Value is not { Schedule.Length: 64, Next.Ticks: > 0 }
             || entry.Value.LastMissed is { } missed && (missed.ScheduledAt == default || missed.ScheduledAt >= entry.Value.Next)))
-            throw new InvalidDataException("Повреждено состояние календарного расписания.");
+            throw new InvalidDataException(AgentText.Get("Повреждено состояние календарного расписания."));
         return cursors;
     }
 

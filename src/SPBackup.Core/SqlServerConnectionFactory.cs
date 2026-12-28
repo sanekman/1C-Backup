@@ -8,19 +8,19 @@ internal static class SqlServerConnectionFactory
 {
     internal static string? ValidateServer(string? server)
     {
-        if (string.IsNullOrWhiteSpace(server)) return "Укажите адрес MS SQL: например SQL-SERVER, SQL-SERVER\\SQLEXPRESS или 192.168.1.10,1433.";
+        if (string.IsNullOrWhiteSpace(server)) return AgentText.Get("Укажите адрес MS SQL: например SQL-SERVER, SQL-SERVER\\SQLEXPRESS или 192.168.1.10,1433.");
         if (server.Contains("://", StringComparison.Ordinal) || server.Contains(';') || server.Any(char.IsControl))
-            return "Укажите только адрес MS SQL, без https:// и строки подключения. Например SQL-SERVER\\SQLEXPRESS или 192.168.1.10,1433 (порт через запятую).";
+            return AgentText.Get("Укажите только адрес MS SQL, без https:// и строки подключения. Например SQL-SERVER\\SQLEXPRESS или 192.168.1.10,1433 (порт через запятую).");
         return null;
     }
 
     internal static IReadOnlyList<string> ValidateAuthentication(SqlServerAuthentication authentication, string? key)
     {
         var errors = new List<string>();
-        if (!Enum.IsDefined(authentication)) errors.Add("Выберите способ входа в MS SQL.");
+        if (!Enum.IsDefined(authentication)) errors.Add(AgentText.Get("Выберите способ входа в MS SQL."));
         if (authentication == SqlServerAuthentication.SqlServer &&
             (string.IsNullOrWhiteSpace(key) || key.Length > 512 || key.Any(char.IsControl)))
-            errors.Add("Сохраните логин и пароль MS SQL в настройках подключения.");
+            errors.Add(AgentText.Get("Сохраните логин и пароль MS SQL в настройках подключения."));
         return errors;
     }
 
@@ -43,12 +43,12 @@ internal static class SqlServerConnectionFactory
         if (!sqlLogin) return new SqlConnection(builder.ConnectionString);
         if (credentials is null)
         {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Для входа в MS SQL по логину нужно хранилище учётных данных.");
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(AgentText.Get("Для входа в MS SQL по логину нужно хранилище учётных данных."));
             credentials = new WindowsSqlServerCredentialStore();
         }
         var value = await credentials.GetAsync(key!, token);
         token.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(value.UserName)) throw new InvalidDataException("В сохранённых учётных данных MS SQL отсутствует логин.");
+        if (string.IsNullOrWhiteSpace(value.UserName)) throw new InvalidDataException(AgentText.Get("В сохранённых учётных данных MS SQL отсутствует логин."));
         var password = value.SecurePassword;
         password.MakeReadOnly();
         return new SqlConnection(builder.ConnectionString, new SqlCredential(value.UserName, password));

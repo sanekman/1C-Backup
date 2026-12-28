@@ -13,14 +13,14 @@ public sealed class WindowsRemoteGatewayConnections(string directory)
         var pairing = await RemoteConfiguration.ReadAsync<ClientPairing>(path);
         RemoteConfiguration.CheckEndpoint(pairing.Endpoint);
         if (pairing.GatewayId == Guid.Empty || pairing.CertificatePassword.Length < 32 || pairing.AccessToken.Length < 32
-            || pairing.AccessToken.Length > 512 || pairing.AccessToken.Any(char.IsControl)) throw new InvalidDataException("Некорректный файл подключения.");
+            || pairing.AccessToken.Length > 512 || pairing.AccessToken.Any(char.IsControl)) throw new InvalidDataException(AgentText.Get("Некорректный файл подключения."));
         var bytes = Convert.FromBase64String(pairing.Certificate);
         using var certificate = X509CertificateLoader.LoadPkcs12(bytes, pairing.CertificatePassword, X509KeyStorageFlags.EphemeralKeySet);
-        if (!certificate.HasPrivateKey || certificate.NotAfter <= DateTime.Now) throw new InvalidDataException("Некорректный сертификат подключения.");
+        if (!certificate.HasPrivateKey || certificate.NotAfter <= DateTime.Now) throw new InvalidDataException(AgentText.Get("Некорректный сертификат подключения."));
         var key = Guid.NewGuid().ToString("N");
         var settings = new RemoteGatewaySettings { GatewayId = pairing.GatewayId, CredentialKey = key,
             Endpoint = pairing.Endpoint, PeerCertificate = pairing.PeerCertificate };
-        if (settings.Validate().Count != 0) throw new InvalidDataException("Некорректный файл подключения.");
+        if (settings.Validate().Count != 0) throw new InvalidDataException(AgentText.Get("Некорректный файл подключения."));
         Directory.CreateDirectory(Path.Combine(directory, "remote-keys"));
         await File.WriteAllBytesAsync(KeyPath(key), bytes);
         secrets.Save(key, pairing.AccessToken, pairing.CertificatePassword);
@@ -28,15 +28,15 @@ public sealed class WindowsRemoteGatewayConnections(string directory)
     }
     private string KeyPath(string key)
     {
-        if (!Guid.TryParseExact(key, "N", out _)) throw new InvalidDataException("Некорректный идентификатор подключения.");
+        if (!Guid.TryParseExact(key, "N", out _)) throw new InvalidDataException(AgentText.Get("Некорректный идентификатор подключения."));
         return Path.Combine(directory, "remote-keys", key + ".pfx");
     }
     public async Task<ClientPairing> GetAsync(RemoteGatewaySettings settings, CancellationToken token)
     {
-        if (settings.Validate().Count != 0) throw new InvalidDataException("Некорректное подключение шлюза.");
+        if (settings.Validate().Count != 0) throw new InvalidDataException(AgentText.Get("Некорректное подключение шлюза."));
         var secret = await secrets.GetAsync(settings.CredentialKey, token);
         var path = KeyPath(settings.CredentialKey);
-        if (new FileInfo(path).Length > 32768) throw new InvalidDataException("Некорректный размер сертификата.");
+        if (new FileInfo(path).Length > 32768) throw new InvalidDataException(AgentText.Get("Некорректный размер сертификата."));
         var endpoint = settings.Endpoint;
         var hubPath = Path.Combine(directory, "remote-hub.json");
         if (File.Exists(hubPath))

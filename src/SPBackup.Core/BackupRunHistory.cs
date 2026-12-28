@@ -35,13 +35,13 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
 
     public string? DeliveryBlockReason(BackupJob? job, string workRoot)
     {
-        if (job is null) return "Задание недоступно";
+        if (job is null) return AgentText.Get("Задание недоступно");
         if (Configuration != job.ExecutionConfiguration && (Configuration is null || job.ExecutionConfiguration is not null))
-            return "Ревизия изменилась";
-        if (!ManagedJobBindings.Ready(job)) return "Требуется доступ";
-        if (PendingDelivery is null && !CleanupPending) return "Только вручную";
-        if (PendingDelivery?.Matches(this, job, workRoot) == false) return "Настройки изменились";
-        return job.Enabled ? null : "Задание выключено";
+            return AgentText.Get("Ревизия изменилась");
+        if (!ManagedJobBindings.Ready(job)) return AgentText.Get("Требуется доступ");
+        if (PendingDelivery is null && !CleanupPending) return AgentText.Get("Только вручную");
+        if (PendingDelivery?.Matches(this, job, workRoot) == false) return AgentText.Get("Настройки изменились");
+        return job.Enabled ? null : AgentText.Get("Задание выключено");
     }
 
     [System.Text.Json.Serialization.JsonIgnore]
@@ -75,13 +75,13 @@ public sealed record BackupRun(Guid RunId, Guid JobId, string JobName, DateTimeO
     [System.Text.Json.Serialization.JsonIgnore]
     public string StatusDescription => Status switch
     {
-        BackupRunStatus.Running => "Выполняется", BackupRunStatus.Succeeded => HasWarnings ? "С предупреждениями" : "Успешно",
-        BackupRunStatus.Cancelled => "Отменено", BackupRunStatus.Interrupted => "Прервано",
-        BackupRunStatus.PartiallySucceeded => "Частично", _ => "Ошибка"
+        BackupRunStatus.Running => AgentText.Get("Выполняется"), BackupRunStatus.Succeeded => HasWarnings ? AgentText.Get("С предупреждениями") : AgentText.Get("Успешно"),
+        BackupRunStatus.Cancelled => AgentText.Get("Отменено"), BackupRunStatus.Interrupted => AgentText.Get("Прервано"),
+        BackupRunStatus.PartiallySucceeded => AgentText.Get("Частично"), _ => AgentText.Get("Ошибка")
     };
     [System.Text.Json.Serialization.JsonIgnore]
     public string? Comment => Issues?.Any(issue => issue is { Code: "OneCOpenDatabase", Severity: "Info" }) == true
-        ? OneCFileArchiveExecutor.OpenDatabaseComment : null;
+        ? AgentText.Get(OneCFileArchiveExecutor.OpenDatabaseComment) : null;
     [System.Text.Json.Serialization.JsonIgnore]
     public string Details => Error ?? (Warnings?.Count > 0 ? string.Join(" ", Warnings) : Comment ?? Backup?.Location ?? "");
 }
@@ -110,7 +110,7 @@ public sealed class BackupRunHistory(string path)
         await foreach (var run in System.Text.Json.JsonSerializer.DeserializeAsyncEnumerable<BackupRun>(stream,
             AgentJsonFile<List<BackupRun>>.Options, token))
         {
-            if (!ValidRun(run) || !ids.Add(run!.RunId)) throw new InvalidDataException("История содержит некорректные или повторяющиеся запуски.");
+            if (!ValidRun(run) || !ids.Add(run!.RunId)) throw new InvalidDataException(AgentText.Get("История содержит некорректные или повторяющиеся запуски."));
             var priority = (run.StartedUtc, -ids.Count);
             if (recent.Count < count) recent.Enqueue(run, priority);
             else recent.EnqueueDequeue(run, priority);
@@ -144,7 +144,7 @@ public sealed class BackupRunHistory(string path)
             if (position < 0 || runs[position].Destinations is not { } deliveries || index >= deliveries.Count
                 || deliveries[index].Record is not null || deliveries[index].Destination != previous.Destination
                 || deliveries[index].RetryIdentity != previous.RetryIdentity || runs[position].Configuration != configuration)
-                throw new InvalidOperationException("Запуск изменился. Обновите историю перед повтором.");
+                throw new InvalidOperationException(AgentText.Get("Запуск изменился. Обновите историю перед повтором."));
             var amended = deliveries.ToArray();
             amended[index] = result;
             runs[position] = runs[position] with { Destinations = amended, Backup = runs[position].Backup ?? result.Record?.Backup };
@@ -271,7 +271,7 @@ public sealed class BackupRunHistory(string path)
                     Status = BackupRunStatus.Interrupted,
                     FinishedUtc = finished < run.StartedUtc ? run.StartedUtc : finished,
                     Issues = [new("Interrupted", "Error", "Backup")],
-                    Error = "Предыдущее исполнение не завершилось. Проверьте рабочий каталог и результаты по хранилищам.",
+                    Error = AgentText.Get("Предыдущее исполнение не завершилось. Проверьте рабочий каталог и результаты по хранилищам."),
                     Destinations = recovered.Count == 0 ? run.Destinations : recovered,
                     Backup = recovered.FirstOrDefault(item => item.Record is not null)?.Record?.Backup ?? run.Backup
                 };
@@ -312,6 +312,6 @@ public sealed class BackupRunHistory(string path)
     private static void Validate(List<BackupRun> runs)
     {
         if (runs.Any(run => !ValidRun(run)) || runs.Select(run => run.RunId).Distinct().Count() != runs.Count)
-            throw new InvalidDataException("История содержит некорректные или повторяющиеся запуски.");
+            throw new InvalidDataException(AgentText.Get("История содержит некорректные или повторяющиеся запуски."));
     }
 }

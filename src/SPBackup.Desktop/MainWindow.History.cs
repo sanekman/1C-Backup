@@ -11,7 +11,7 @@ public sealed class RunDeliveryConverter : IValueConverter
         ? run.Destinations switch
         {
             { Count: 1 } targets => targets[0].Destination,
-            { Count: > 1 } targets => $"Сохранено в {targets.Count(target => target.Record is not null)} из {targets.Count}",
+            { Count: > 1 } targets => string.Format(DesktopLanguage.Text("UiSavedToOf"), targets.Count(target => target.Record is not null), targets.Count),
             _ => run.Backup?.Location ?? run.Error ?? "—"
         } : "—";
 
@@ -33,26 +33,26 @@ public partial class MainWindow
             ? Visibility.Visible : Visibility.Collapsed;
         OpenHistoryCopyButton.IsEnabled = ready && !editorOpen && !persisting && !copiesRefreshing;
         OpenHistoryJobButton.IsEnabled = ready && !editorOpen && !persisting && available;
-        OpenHistoryJobButton.ToolTip = run is null ? "Выберите запуск в таблице."
-            : !available ? "Задание сейчас недоступно. История запуска сохранена."
-            : editorOpen || persisting ? "Сначала сохраните или отмените настройку задания."
-            : "Открыть текущее задание выбранного запуска.";
+        OpenHistoryJobButton.ToolTip = run is null ? DesktopLanguage.Text("UiSelectARunInTheTable")
+            : !available ? DesktopLanguage.Text("UiJobUnavailableRunHistoryRetained")
+            : editorOpen || persisting ? DesktopLanguage.Text("UiSaveOrCancelJobChangesFirst")
+            : DesktopLanguage.Text("UiOpenTheCurrentJobForThisRun");
         RunNextStep.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
         RunNextStep.Text = run?.Status switch
         {
-            BackupRunStatus.Failed => "Запуск завершился с ошибкой. Прочитайте причину ниже и проверьте настройки задания перед повтором.",
-            BackupRunStatus.PartiallySucceeded => "Копия сохранена в части хранилищ. Проверьте ошибки доставки ниже. Повторный запуск создаст новую копию для всех хранилищ.",
-            BackupRunStatus.Cancelled => "Запуск отменён. Уже доставленные копии сохранены; рабочая папка может содержать незавершённые файлы. Проверьте результат перед повтором.",
-            BackupRunStatus.Interrupted => "Завершение запуска не записано. Проверьте хранилища и рабочую папку перед повтором.",
-            BackupRunStatus.Succeeded when run.HasWarnings => "Копия создана с предупреждениями. Прочитайте их ниже: могли быть пропущены файлы или не выполнена очистка старых копий. Устраните причину и повторите копирование при необходимости.",
-            BackupRunStatus.Succeeded => "Запуск завершён успешно. Проверка файла доступна в разделе «Резервные копии»; возможность восстановления проверяйте отдельно.",
-            BackupRunStatus.Running => "Запуск ещё не имеет результата. Нажмите «Обновить» или дождитесь завершения.",
+            BackupRunStatus.Failed => DesktopLanguage.Text("UiRunFailedReviewTheReasonBelowAnd"),
+            BackupRunStatus.PartiallySucceeded => DesktopLanguage.Text("UiBackupSavedToSomeLocationsCheckDelivery"),
+            BackupRunStatus.Cancelled => DesktopLanguage.Text("UiRunCanceledDeliveredBackupsRetainedTheWorking"),
+            BackupRunStatus.Interrupted => DesktopLanguage.Text("UiRunCompletionWasNotRecordedCheckStorage"),
+            BackupRunStatus.Succeeded when run.HasWarnings => DesktopLanguage.Text("UiBackupCreatedWithWarningsCheckBelowFor"),
+            BackupRunStatus.Succeeded => DesktopLanguage.Text("UiRunSuccessfulVerifyTheFileUnderBackups"),
+            BackupRunStatus.Running => DesktopLanguage.Text("UiNoResultYetClickRefreshOrWait"),
             _ => ""
         };
         if (run?.CanRetryDelivery == true)
-            RunNextStep.Text = "Проверьте доступ к хранилищам. «Повторить доставку» отправит готовую копию только туда, где доставка не подтверждена. Повторный запуск задания создаст новую копию для всех хранилищ.";
+            RunNextStep.Text = DesktopLanguage.Text("UiCheckStorageAccessRetryDeliverySendsThe");
         if (run is not null && RunDiagnosis.Recovered(run)) RunNextStep.Text = RunDiagnosis.Explain(run);
-        if (run is not null && !available) RunNextStep.Text += " Задание сейчас недоступно; история сохранена.";
+        if (run is not null && !available) RunNextStep.Text += (" " + DesktopLanguage.Text("UiJobUnavailableHistoryRetained"));
     }
 
     private void OpenHistoryJob_Click(object sender, RoutedEventArgs e)
@@ -64,7 +64,7 @@ public partial class MainWindow
         ShowPage("jobs");
         Jobs.SelectedItem = job;
         Jobs.ScrollIntoView(job);
-        Status.Text = $"Открыто текущее задание «{job.Name}».";
+        Status.Text = string.Format(DesktopLanguage.Text("UiOpenedCurrentJob"), job.Name);
     }
 
     private async void OpenHistoryCopy_Click(object sender, RoutedEventArgs e)
@@ -80,7 +80,7 @@ public partial class MainWindow
                     && row.Record.Backup.Length == backup.Length && row.Record.Backup.Sha256 == backup.Sha256));
         if (copy is null)
         {
-            Status.Text = "Копия этого запуска больше не найдена в каталоге.";
+            Status.Text = DesktopLanguage.Text("UiThisBackupIsNoLongerInThe");
             return;
         }
 

@@ -12,7 +12,7 @@ internal sealed class AgentRuntimeWarnings
         lock (gate)
         {
             if (error is null) { warnings.Remove(category); fingerprints.Remove(category); return; }
-            var text = category + ": " + error.Message;
+            var text = AgentText.Get(category) + ": " + error.Message;
             var fingerprint = (error.GetType(), error.HResult);
             if (!fingerprints.TryGetValue(category, out var previous) || previous != fingerprint)
                 DiagnosticLog.Current.Write(DiagnosticEvent.AgentWarning, DiagnosticLevel.Warning, error);

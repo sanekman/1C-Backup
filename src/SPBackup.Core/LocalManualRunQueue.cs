@@ -15,9 +15,9 @@ public sealed class LocalManualRunQueue(string directory)
     private string Receipt(Guid id) => Path.Combine(ReceiptDirectory,id.ToString("N")+".json");
     public async Task<LocalManualRunRequest> EnqueueAsync(Guid sessionId,Guid jobId,CancellationToken token=default)
     {
-        if(sessionId==Guid.Empty || jobId==Guid.Empty) throw new ArgumentException("Не указан сеанс агента или задание.");
+        if(sessionId==Guid.Empty || jobId==Guid.Empty) throw new ArgumentException(AgentText.Get("Не указан сеанс агента или задание."));
         Directory.CreateDirectory(PendingDirectory);
-        if(Directory.EnumerateFiles(PendingDirectory,"*.json").Take(1000).Count()>=1000) throw new InvalidOperationException("Очередь ручных запусков заполнена.");
+        if(Directory.EnumerateFiles(PendingDirectory,"*.json").Take(1000).Count()>=1000) throw new InvalidOperationException(AgentText.Get("Очередь ручных запусков заполнена."));
         var request=new LocalManualRunRequest(Guid.NewGuid(),sessionId,jobId,DateTimeOffset.UtcNow);
         await new AgentJsonFile<LocalManualRunRequest>(Pending(request.RequestId)).WriteAsync(request,token);
         return request;
@@ -43,7 +43,7 @@ public sealed class LocalManualRunQueue(string directory)
     /// <summary>Recover live requests after reopening the window, including commands consumed by the host.</summary>
     public async Task<IReadOnlyList<LocalManualRunHandle>> OutstandingAsync(Guid sessionId,CancellationToken token=default)
     {
-        if(sessionId==Guid.Empty) throw new ArgumentException("Не указан сеанс агента.");
+        if(sessionId==Guid.Empty) throw new ArgumentException(AgentText.Get("Не указан сеанс агента."));
         var result=(await PendingAsync(token)).Where(r=>r.SessionId==sessionId)
             .ToDictionary(r=>r.RequestId,r=>new LocalManualRunHandle(r.RequestId,r.SessionId,r.JobId));
         if(!Directory.Exists(ReceiptDirectory)) return result.Values.ToArray();
@@ -69,14 +69,14 @@ public sealed class LocalManualRunQueue(string directory)
         // between File.Exists and FileInfo.Length while the service publishes its result.
         var value=await new AgentJsonFile<LocalManualRunReceipt>(path).ReadBoundedAsync(8192,token);
         if(value is not null && (value.RequestId!=id || value.SessionId==Guid.Empty || value.JobId==Guid.Empty || !Enum.IsDefined(value.Phase)))
-            throw new InvalidDataException("Некорректное подтверждение ручного запуска.");
+            throw new InvalidDataException(AgentText.Get("Некорректное подтверждение ручного запуска."));
         return value;
     }
     public Task WriteReceiptAsync(LocalManualRunReceipt value,CancellationToken token=default) => new AgentJsonFile<LocalManualRunReceipt>(Receipt(value.RequestId)).WriteAsync(value,token);
     /// <summary>Called only by the new exclusive host. Accepted commands from a dead session must never remain live or be replayed.</summary>
     public async Task<IReadOnlyList<LocalManualRunReceipt>> AbandonedAsync(Guid sessionId,CancellationToken token=default)
     {
-        if(sessionId==Guid.Empty) throw new ArgumentException("Не указан сеанс агента.");
+        if(sessionId==Guid.Empty) throw new ArgumentException(AgentText.Get("Не указан сеанс агента."));
         if(!Directory.Exists(ReceiptDirectory)) return [];
         var result=new List<LocalManualRunReceipt>();
         foreach(var path in Directory.EnumerateFiles(ReceiptDirectory,"*.json"))
@@ -88,7 +88,7 @@ public sealed class LocalManualRunQueue(string directory)
                 var receipt=await ReadReceiptAsync(id,token);
                 if(receipt is { Phase: LocalManualRunPhase.Accepted } && receipt.SessionId!=sessionId)
                     result.Add(receipt with { Phase=LocalManualRunPhase.Interrupted,
-                        Error="Предыдущий сеанс агента завершён. Проверьте историю перед новым запуском." });
+                        Error=AgentText.Get("Предыдущий сеанс агента завершён. Проверьте историю перед новым запуском.") });
             }
             catch(Exception error) when(error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { }
         }

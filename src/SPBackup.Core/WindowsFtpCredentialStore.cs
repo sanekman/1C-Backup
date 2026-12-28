@@ -13,7 +13,7 @@ public sealed class WindowsFtpCredentialStore : IFtpCredentialStore
 {
     private readonly string prefix;
     private readonly bool exportNewSecrets;
-    private string CredentialLabel => prefix switch { "WebDAV" => "WebDAV", "SqlServer" => "MS SQL", "PostgreSQL" => "PostgreSQL", "OneCInfobase" => "пользователя ИБ 1С", "NetworkShare" => "сетевого хранилища", _ => "FTP" };
+    private string CredentialLabel => prefix switch { "WebDAV" => "WebDAV", "SqlServer" => "MS SQL", "PostgreSQL" => "PostgreSQL", "OneCInfobase" => AgentText.Get("пользователя ИБ 1С"), "NetworkShare" => AgentText.Get("сетевого хранилища"), _ => "FTP" };
     private static WindowsServiceCredentialCache? serviceCache;
     public static void SetServiceCache(WindowsServiceCredentialCache? cache) => serviceCache = cache;
     private bool HasServiceCache => (prefix is "FTP" or "Archive" or "WebDAV" or "GoogleDrive" or "Notifications" or "RemoteGateway" or "SqlServer" or "PostgreSQL" or "OneCInfobase" or "NetworkShare") && serviceCache is not null;
@@ -63,7 +63,7 @@ public sealed class WindowsFtpCredentialStore : IFtpCredentialStore
     private string Target(string key)
     {
         if (string.IsNullOrWhiteSpace(key) || key.Length > 512 || key.Any(char.IsControl))
-            throw new ArgumentException("Идентификатор учётных данных должен содержать от 1 до 512 символов без управляющих символов.");
+            throw new ArgumentException(AgentText.Get("Идентификатор учётных данных должен содержать от 1 до 512 символов без управляющих символов."));
         return "OneCBackup/" + prefix + "/" + key;
     }
 
@@ -82,19 +82,19 @@ public sealed class WindowsFtpCredentialStore : IFtpCredentialStore
         cancellationToken.ThrowIfCancellationRequested();
         _ = Target(key);
         if (HasServiceCache && serviceCache!.PreferCache)
-            return Task.FromResult(serviceCache.Read(prefix, key) ?? throw new InvalidOperationException("Не экспортирован пароль для службы: " + key));
+            return Task.FromResult(serviceCache.Read(prefix, key) ?? throw new InvalidOperationException(AgentText.Get("Не экспортирован пароль для службы: ") + key));
         if (!Native.CredRead(Target(key), Generic, 0, out var pointer))
         {
             var code = Marshal.GetLastWin32Error();
             if (HasServiceCache && serviceCache!.Read(prefix, key) is { } cached) return Task.FromResult(cached);
-            if (code == 1168) throw new InvalidOperationException($"Не сохранены учётные данные {CredentialLabel}: " + key);
-            throw new Win32Exception(code, $"Не удалось прочитать учётные данные {CredentialLabel} из Windows.");
+            if (code == 1168) throw new InvalidOperationException(AgentText.Format("Не сохранены учётные данные {0}: ", CredentialLabel) + key);
+            throw new Win32Exception(code, AgentText.Format("Не удалось прочитать учётные данные {0} из Windows.", CredentialLabel));
         }
         try
         {
             var credential = Marshal.PtrToStructure<NativeCredential>(pointer);
             if (credential.BlobSize > MaximumBlobSize || credential.BlobSize % 2 != 0)
-                throw new InvalidOperationException($"Некорректный формат учётных данных {CredentialLabel}.");
+                throw new InvalidOperationException(AgentText.Format("Некорректный формат учётных данных {0}.", CredentialLabel));
             var bytes = new byte[(int)credential.BlobSize];
             try
             {
@@ -111,21 +111,21 @@ public sealed class WindowsFtpCredentialStore : IFtpCredentialStore
     {
         var target = Target(key);
         if (string.IsNullOrWhiteSpace(username) || username.Length > 512 || username.Any(char.IsControl))
-            throw new ArgumentException($"Укажите логин {CredentialLabel} длиной до 512 символов.");
+            throw new ArgumentException(AgentText.Format("Укажите логин {0} длиной до 512 символов.", CredentialLabel));
         if (password.IndexOfAny(['\r', '\n', '\0']) >= 0)
-            throw new ArgumentException($"Пароль {CredentialLabel} не должен содержать переводы строк или нулевые символы.");
+            throw new ArgumentException(AgentText.Format("Пароль {0} не должен содержать переводы строк или нулевые символы.", CredentialLabel));
         var bytes = Encoding.Unicode.GetBytes(password);
         IntPtr blob = IntPtr.Zero, name = IntPtr.Zero, user = IntPtr.Zero;
         try
         {
-            if (bytes.Length > MaximumBlobSize) throw new ArgumentException($"Пароль {CredentialLabel} слишком длинный для диспетчера учётных данных Windows.");
+            if (bytes.Length > MaximumBlobSize) throw new ArgumentException(AgentText.Format("Пароль {0} слишком длинный для диспетчера учётных данных Windows.", CredentialLabel));
             name = Marshal.StringToCoTaskMemUni(target);
             user = Marshal.StringToCoTaskMemUni(username);
             if (bytes.Length != 0) { blob = Marshal.AllocHGlobal(bytes.Length); Marshal.Copy(bytes, 0, blob, bytes.Length); }
             var credential = new NativeCredential { Type = Generic, TargetName = name, Username = user,
                 Blob = blob, BlobSize = (uint)bytes.Length, Persist = 2 /* local machine, current user */ };
             if (!Native.CredWrite(ref credential, 0))
-                throw new Win32Exception(Marshal.GetLastWin32Error(), $"Не удалось сохранить учётные данные {CredentialLabel} в Windows.");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), AgentText.Format("Не удалось сохранить учётные данные {0} в Windows.", CredentialLabel));
             if (HasServiceCache && (exportNewSecrets || serviceCache!.Read(prefix, key) is not null))
                 serviceCache!.Save(prefix, key, new NetworkCredential(username, password));
         }
@@ -149,7 +149,7 @@ public sealed class WindowsFtpCredentialStore : IFtpCredentialStore
         if (Native.CredDelete(Target(key), Generic, 0)) return true;
         var code = Marshal.GetLastWin32Error();
         if (code == 1168) return false;
-        throw new Win32Exception(code, $"Не удалось удалить учётные данные {CredentialLabel} из Windows.");
+        throw new Win32Exception(code, AgentText.Format("Не удалось удалить учётные данные {0} из Windows.", CredentialLabel));
     }
 
     [StructLayout(LayoutKind.Sequential)]

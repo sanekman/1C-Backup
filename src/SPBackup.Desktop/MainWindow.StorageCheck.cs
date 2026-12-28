@@ -8,10 +8,10 @@ public partial class MainWindow
 {
     private static string ReadinessTime(DateTimeOffset? started, DateTimeOffset? finished)
     {
-        if (started is null || finished is null) return "Время проверки не получено от исполнителя.";
-        return "Начало: " + started.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
-            + " · окончание: " + finished.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
-            + " · длительность: " + Math.Max(0, (finished.Value - started.Value).TotalSeconds).ToString("0.0") + " с";
+        if (started is null || finished is null) return DesktopLanguage.Text("UiAgentDidNotReportCheckTime");
+        return (DesktopLanguage.Text("UiStart") + " ") + started.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
+            + (" " + DesktopLanguage.Text("UiFinished3") + " ") + finished.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")
+            + (" " + DesktopLanguage.Text("UiDuration") + " ") + Math.Max(0, (finished.Value - started.Value).TotalSeconds).ToString("0.0") + (" " + DesktopLanguage.Text("UiS"));
     }
 
     private bool BackgroundAcceptsStorageChecks => backgroundBusy && !backgroundStarting
@@ -72,10 +72,10 @@ public partial class MainWindow
         BeginReadinessReport(job, ReadinessKind.Storages, throughAgent);
         StorageCheckResults.Visibility = Visibility.Visible;
         StorageCheckResults.IsExpanded = false;
-        StorageCheckResults.Header = "Проверяются хранилища: " + job.Name;
-        StorageCheckDetails.Text = throughAgent ? "Запрос передаётся работающему агенту. Будут проверены временная папка и доступ к хранилищам от его пользователя."
-            : "Проверка выполняется из окна программы: временная папка и запись, чтение и удаление тестового файла.";
-        Status.Text = "Проверяются хранилища: " + job.Name;
+        StorageCheckResults.Header = (DesktopLanguage.Text("UiCheckingStorage") + " ") + job.Name;
+        StorageCheckDetails.Text = throughAgent ? DesktopLanguage.Text("UiTheRunningAgentWillCheckTheTemporary")
+            : DesktopLanguage.Text("UiTheDesktopAppChecksTheTemporaryFolder");
+        Status.Text = (DesktopLanguage.Text("UiCheckingStorage") + " ") + job.Name;
         UpdateRunControls();
         try
         {
@@ -97,27 +97,27 @@ public partial class MainWindow
             var all = report.TemporaryError is null && report.Destinations.Count == job.StorageJobs.Count
                 && passed == job.StorageJobs.Count && !report.Cancelled;
             readinessOutcome = report.Cancelled ? ReadinessOutcome.Cancelled : all ? ReadinessOutcome.Success : ReadinessOutcome.Failed;
-            StorageCheckResults.Header = report.Cancelled ? "Проверка отменена: " + job.Name
-                : all ? "Все хранилища доступны (" + (throughAgent ? "агент" : "окно") + "): " + job.Name
-                    : $"Проверено хранилищ: {passed} из {job.StorageJobs.Count} — {job.Name}";
-            var details = new List<string> { "Задание: " + job.Name,
-                (throughAgent ? "Проверка через работающего агента." : "Проверка из окна программы.")
-                    + " Пользователь: " + (report.ExecutionIdentity?.Account ?? "не определён") };
+            StorageCheckResults.Header = report.Cancelled ? (DesktopLanguage.Text("UiCheckCanceled") + " ") + job.Name
+                : all ? DesktopLanguage.Text("UiAllStorageAccessible") + (throughAgent ? DesktopLanguage.Text("UiAgent") : DesktopLanguage.Text("UiApp")) + "): " + job.Name
+                    : string.Format(DesktopLanguage.Text("UiStorageVerifiedOf"), passed, job.StorageJobs.Count, job.Name);
+            var details = new List<string> { (DesktopLanguage.Text("UiJob2") + " ") + job.Name,
+                (throughAgent ? DesktopLanguage.Text("UiCheckedByRunningAgent") : DesktopLanguage.Text("UiCheckedInDesktopApp"))
+                    + (" " + DesktopLanguage.Text("UiUser2") + " ") + (report.ExecutionIdentity?.Account ?? DesktopLanguage.Text("UiUnknown2")) };
             details.Add(ReadinessTime(report.StartedUtc, report.FinishedUtc));
-            if (report.Cancelled) details.Add("Проверка отменена. Успешные результаты относятся только к перечисленным хранилищам; остальные не подтверждены.");
-            if (!throughAgent) details.Add("Доступ службы Windows может отличаться. Для проверки её доступа запустите службу и нажмите эту кнопку ещё раз.");
+            if (report.Cancelled) details.Add(DesktopLanguage.Text("UiCheckCanceledOnlyLocationsListedAsSuccessful"));
+            if (!throughAgent) details.Add(DesktopLanguage.Text("UiWindowsServicePermissionsMayDifferStartThe"));
             if (report.TemporaryError is not null)
-                details.Add("Ошибка временной папки: " + report.TemporaryDirectory + "\n" + report.TemporaryError);
+                details.Add((DesktopLanguage.Text("UiTemporaryFolderError") + " ") + report.TemporaryDirectory + "\n" + report.TemporaryError);
             details.AddRange(report.Destinations.Where(result => !result.Succeeded)
-                .Select(result => result.Destination + "\nЭтап: " + result.FailureStageDescription
-                    + "\nОшибка: " + result.Error
-                    + (result.CleanupFailed ? "\nПроверьте указанный тестовый файл: автоматическая очистка не завершилась. Не удаляйте резервные копии ради повторной проверки." : "")));
+                .Select(result => result.Destination + ("\n" + DesktopLanguage.Text("UiStage") + " ") + result.FailureStageDescription
+                    + ("\n" + DesktopLanguage.Text("UiError2") + " ") + result.Error
+                    + (result.CleanupFailed ? ("\n" + DesktopLanguage.Text("UiCheckTheSpecifiedTestFileAutomaticCleanup")) : "")));
             if (report.TemporaryError is null)
-                details.Add("Временная папка: " + report.TemporaryDirectory + "\nЗапись и чтение временного файла проверены.\nСвободное место: " + report.TemporaryAvailableSpaceDescription);
+                details.Add((DesktopLanguage.Text("UiTemporaryFolder") + " ") + report.TemporaryDirectory + ("\n" + DesktopLanguage.Text("UiTemporaryFileWriteAndReadVerifiedFree") + " ") + report.TemporaryAvailableSpaceDescription);
             details.AddRange(report.Destinations.Where(result => result.Succeeded)
-                .Select(result => result.Destination + "\nЗапись, чтение и удаление проверены.\nСвободное место: " + result.AvailableSpaceDescription));
-            if (report.Destinations.Count == 0) details.Add("Хранилища не проверены.");
-            details.Add("Это проверка доступа. Свободное место может измениться; размер будущего архива заранее неизвестен. Создание копии базы проверяется отдельным запуском.");
+                .Select(result => result.Destination + ("\n" + DesktopLanguage.Text("UiWriteReadAndDeleteVerifiedFreeSpace") + " ") + result.AvailableSpaceDescription));
+            if (report.Destinations.Count == 0) details.Add(DesktopLanguage.Text("UiStorageUnchecked"));
+            details.Add(DesktopLanguage.Text("UiAccessCheckOnlyFreeSpaceMayChange"));
             StorageCheckDetails.Text = string.Join("\n\n", details);
             StorageCheckResults.IsExpanded = !all;
             Status.Text = StorageCheckResults.Header.ToString();
@@ -126,13 +126,13 @@ public partial class MainWindow
         {
             readinessOutcome = ReadinessOutcome.Cancelled;
             StorageCheckResults.IsExpanded = true;
-            StorageCheckResults.Header = Status.Text = (throughAgent ? "Ожидание проверки отменено: " : "Проверка отменена: ") + job.Name;
-            StorageCheckDetails.Text = ReadinessFailureDetails(job, throughAgent ? "Ожидание отменено. Исполнитель может ещё убирать свои тестовые файлы. Проверьте его состояние перед повтором; расписание продолжает работать."
-                : "Проверка отменена. Часть операций могла быть выполнена; полный доступ к хранилищам не подтверждён.");
+            StorageCheckResults.Header = Status.Text = (throughAgent ? (DesktopLanguage.Text("UiStoppedWaitingForVerification") + " ") : (DesktopLanguage.Text("UiCheckCanceled") + " ")) + job.Name;
+            StorageCheckDetails.Text = ReadinessFailureDetails(job, throughAgent ? DesktopLanguage.Text("UiStoppedWaitingTheAgentMayStillBe")
+                : DesktopLanguage.Text("UiCheckCanceledSomeOperationsMayHaveCompleted"));
         }
         catch (Exception ex)
         { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex);
-            StorageCheckResults.Header = Status.Text = "Проверка не выполнена: " + job.Name;
+            StorageCheckResults.Header = Status.Text = (DesktopLanguage.Text("UiCheckIncomplete") + " ") + job.Name;
             readinessOutcome = ReadinessOutcome.Failed;
             StorageCheckDetails.Text = ReadinessFailureDetails(job, ex.Message);
             StorageCheckResults.IsExpanded = true;

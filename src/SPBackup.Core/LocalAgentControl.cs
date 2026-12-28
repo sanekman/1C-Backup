@@ -41,7 +41,7 @@ public sealed class LocalAgentControlStore(string directory)
         if (value.SessionId == Guid.Empty || value.ProcessId <= 0 || value.StartedUtc == default ||
             value.ExecutionMode is { } mode && !Enum.IsDefined(mode) || value.ConfigurationRevision is <= 0 ||
             value.UpdatedUtc < value.StartedUtc || !Enum.IsDefined(value.Phase))
-            throw new InvalidDataException("Некорректное состояние фонового агента.");
+            throw new InvalidDataException(AgentText.Get("Некорректное состояние фонового агента."));
     }
     public async Task<LocalAgentState?> ReadAsync(CancellationToken cancellationToken = default)
     {
@@ -56,21 +56,21 @@ public sealed class LocalAgentControlStore(string directory)
     }
     public Task RequestStopAsync(Guid sessionId, CancellationToken cancellationToken = default)
     {
-        if (sessionId == Guid.Empty) throw new ArgumentException("Не указан сеанс агента.");
+        if (sessionId == Guid.Empty) throw new ArgumentException(AgentText.Get("Не указан сеанс агента."));
         return stop.WriteAsync(new LocalAgentStopRequest(sessionId), cancellationToken);
     }
     public async Task<bool> StopRequestedAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
         (await stop.ReadAsync(cancellationToken))?.SessionId == sessionId;
     public Task RequestCancelRunAsync(Guid sessionId, Guid runId, CancellationToken token = default)
     {
-        if (sessionId == Guid.Empty || runId == Guid.Empty) throw new ArgumentException("Не указан сеанс агента или запуск задания.");
+        if (sessionId == Guid.Empty || runId == Guid.Empty) throw new ArgumentException(AgentText.Get("Не указан сеанс агента или запуск задания."));
         return cancelRun.WriteAsync(new(sessionId, runId), token);
     }
     public async Task<LocalAgentCancelRunRequest?> ReadCancelRunAsync(CancellationToken token = default)
     {
         var request = await cancelRun.ReadAsync(token);
         if (request is not null && (request.SessionId == Guid.Empty || request.RunId == Guid.Empty))
-            throw new InvalidDataException("Некорректная команда остановки задания.");
+            throw new InvalidDataException(AgentText.Get("Некорректная команда остановки задания."));
         return request;
     }
 }

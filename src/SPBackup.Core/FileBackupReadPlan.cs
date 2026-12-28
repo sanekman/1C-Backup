@@ -10,7 +10,7 @@ internal sealed class FileBackupReadPlan
     internal FileBackupReadPlan(BackupRecord selected, BackupJob job, IReadOnlyList<BackupRecord> records, bool allowOtherDestinations)
     {
         BackupCopyVerifier.GetStorageJob(selected, job);
-        if (!records.Contains(selected)) throw new InvalidDataException("Выбранная копия больше не зарегистрирована.");
+        if (!records.Contains(selected)) throw new InvalidDataException(AgentText.Get("Выбранная копия больше не зарегистрирована."));
         Chain = allowOtherDestinations
             ? FileBackupChains.ResolveAcrossStorages(selected, job, records, checkLocalAvailability: true)
             : FileBackupChains.Resolve(selected, records);

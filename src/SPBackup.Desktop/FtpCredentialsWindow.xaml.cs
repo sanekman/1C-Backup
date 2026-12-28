@@ -35,12 +35,12 @@ public partial class FtpCredentialsWindow : Window
     public FtpCredentialsWindow(string key, Action<string, string, string> save, string title)
     {
         this.key = key; this.save = save;
-        InitializeComponent(); Title = title; BindingName.Text = "Идентификатор: " + key;
+        InitializeComponent(); Title = title; BindingName.Text = (DesktopLanguage.Text("UiId") + " ") + key;
         Closed += (_, _) => Password.Clear();
     }
     private void BrowseCertificate_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new Microsoft.Win32.OpenFileDialog { Title = "Корневой сертификат PostgreSQL", Filter = "Сертификаты PEM|*.pem;*.crt|Все файлы|*.*" };
+        var picker = new Microsoft.Win32.OpenFileDialog { Title = DesktopLanguage.Text("UiPostgresqlRootCertificate"), Filter = DesktopLanguage.Text("UiPemCertificatesPemCrtAllFiles") };
         if (picker.ShowDialog(this) == true) CertificatePath.Text = picker.FileName;
     }
 

@@ -18,7 +18,7 @@ public sealed class LocalAgentStopper(string directory)
                 deadline.Token.ThrowIfCancellationRequested();
                 var state = await control.ReadAsync(deadline.Token);
                 if (requested is not null && state is not null && state.SessionId != requested.SessionId)
-                    throw new InvalidOperationException("Во время остановки запущен другой сеанс агента. Проверьте его состояние и повторите остановку.");
+                    throw new InvalidOperationException(AgentText.Get("Во время остановки запущен другой сеанс агента. Проверьте его состояние и повторите остановку."));
                 if (requested is null && state?.Phase is LocalAgentPhase.Running or LocalAgentPhase.Stopping)
                 {
                     requested = state;
@@ -30,7 +30,7 @@ public sealed class LocalAgentStopper(string directory)
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException("Исполнитель ещё не освободил рабочий профиль. Остановка не подтверждена; дождитесь завершения текущей операции и повторите попытку.");
+            throw new TimeoutException(AgentText.Get("Исполнитель ещё не освободил рабочий профиль. Остановка не подтверждена; дождитесь завершения текущей операции и повторите попытку."));
         }
     }
 }

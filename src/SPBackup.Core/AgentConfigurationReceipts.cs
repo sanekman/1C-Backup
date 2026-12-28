@@ -20,16 +20,16 @@ internal sealed class ConfigurationReceiptOutbox(string directory)
     private string[] Files()
     {
         if (!Directory.Exists(directory)) return [];
-        if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Недопустимый каталог подтверждений.");
+        if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint)) throw new IOException(AgentText.Get("Недопустимый каталог подтверждений."));
         var files = Directory.EnumerateFiles(directory, "*.json").Where(p => Guid.TryParseExact(Path.GetFileNameWithoutExtension(p), "D", out _)).Take(65).ToArray();
-        if (files.Length > 64) throw new IOException("Очередь подтверждений переполнена.");
+        if (files.Length > 64) throw new IOException(AgentText.Get("Очередь подтверждений переполнена."));
         return files;
     }
     internal async Task SaveAsync(AgentSettings settings, ConfigurationReceipt receipt, CancellationToken token)
     {
-        if (!receipt.Valid() || receipt.AgentId != settings.AgentId) throw new InvalidDataException("Некорректное подтверждение.");
+        if (!receipt.Valid() || receipt.AgentId != settings.AgentId) throw new InvalidDataException(AgentText.Get("Некорректное подтверждение."));
         var path = PathFor(receipt.OfferId);
-        if (Files().Length >= 64 && !File.Exists(path)) throw new IOException("Очередь подтверждений переполнена.");
+        if (Files().Length >= 64 && !File.Exists(path)) throw new IOException(AgentText.Get("Очередь подтверждений переполнена."));
         await new AgentJsonFile<PendingConfigurationReceipt>(path).WriteAsync(new(settings.NormalizedServerAddress, receipt), token);
     }
     internal async Task<bool> FlushAsync(AgentSettings settings, IAgentConfigurationReceiptApi api, CancellationToken token)

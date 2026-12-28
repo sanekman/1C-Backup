@@ -17,9 +17,9 @@ public sealed record WindowsServiceProfile(string OwnerSid, string UserProfile, 
     public void Validate()
     {
         if (new[] { OwnerSid, EffectiveServiceSid }.Any(sid => !Regex.IsMatch(sid ?? "", @"^S-1-\d+(?:-\d+){1,15}$") || sid is "S-1-5-18" or "S-1-5-19" or "S-1-5-20"))
-            throw new InvalidDataException("Для службы нужна учётная запись пользователя Windows.");
+            throw new InvalidDataException(AgentText.Get("Для службы нужна учётная запись пользователя Windows."));
         if (new[] { UserProfile, AppData, LocalAppData }.Any(path => path is null || !Path.IsPathFullyQualified(path) || path.Any(char.IsControl)))
-            throw new InvalidDataException("Некорректные папки профиля службы.");
+            throw new InvalidDataException(AgentText.Get("Некорректные папки профиля службы."));
     }
     public static async Task<WindowsServiceProfile?> LoadAsync(string directory, CancellationToken token = default)
     {
@@ -33,14 +33,14 @@ public sealed record WindowsServiceProfile(string OwnerSid, string UserProfile, 
     {
         Validate();
         if (WindowsIdentity.GetCurrent().User?.Value != OwnerSid)
-            throw new InvalidOperationException("Служба должна работать под учётной записью владельца заданий. Проверьте вход службы в services.msc.");
+            throw new InvalidOperationException(AgentText.Get("Служба должна работать под учётной записью владельца заданий. Проверьте вход службы в services.msc."));
     }
     [SupportedOSPlatform("windows")]
     public void ApplyEnvironment()
     {
         Validate();
         if (WindowsIdentity.GetCurrent().User?.Value != EffectiveServiceSid)
-            throw new InvalidOperationException("Учётная запись службы не совпадает с настроенной. Переустановите службу с нужным пользователем.");
+            throw new InvalidOperationException(AgentText.Get("Учётная запись службы не совпадает с настроенной. Переустановите службу с нужным пользователем."));
         Environment.SetEnvironmentVariable("USERPROFILE", UserProfile);
         Environment.SetEnvironmentVariable("APPDATA", AppData);
         Environment.SetEnvironmentVariable("LOCALAPPDATA", LocalAppData);
@@ -61,16 +61,16 @@ public sealed class WindowsServiceCredentialCache
         sid = ownerSid; serviceSid = serviceAccountSid ?? ownerSid;
         var current = WindowsIdentity.GetCurrent().User?.Value;
         PreferCache = current != ownerSid;
-        if (current != ownerSid && current != serviceSid) throw new UnauthorizedAccessException("Другой владелец профиля службы.");
+        if (current != ownerSid && current != serviceSid) throw new UnauthorizedAccessException(AgentText.Get("Другой владелец профиля службы."));
         directory = Path.Combine(Path.GetFullPath(profile), "service-secrets");
     }
     private byte[] Entropy(string prefix, string key) => SHA256.HashData(Encoding.UTF8.GetBytes("OneCBackup.Service.v1\0" + sid + "\0" + prefix + "\0" + key));
     private string FilePath(string prefix, string key) => Path.Combine(directory, Convert.ToHexString(Entropy(prefix, key)).ToLowerInvariant() + ".bin");
     private void SecureDirectory()
     {
-        if (PreferCache) throw new UnauthorizedAccessException("Пароли изменяет владелец заданий через интерфейс программы.");
+        if (PreferCache) throw new UnauthorizedAccessException(AgentText.Get("Пароли изменяет владелец заданий через интерфейс программы."));
         Directory.CreateDirectory(directory);
-        if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Папка паролей службы не должна быть ссылкой.");
+        if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint)) throw new IOException(AgentText.Get("Папка паролей службы не должна быть ссылкой."));
         var acl = new DirectorySecurity(); acl.SetAccessRuleProtection(true, false);
         acl.SetOwner(new SecurityIdentifier(sid));
         foreach (var account in new[] { new SecurityIdentifier(sid), new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
@@ -100,15 +100,15 @@ public sealed class WindowsServiceCredentialCache
     {
         var file = FilePath(prefix, key); if (!File.Exists(file)) return null;
         if (File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint) || File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)
-            || new FileInfo(file).Length > 16384) throw new InvalidDataException("Некорректный файл пароля службы.");
+            || new FileInfo(file).Length > 16384) throw new InvalidDataException(AgentText.Get("Некорректный файл пароля службы."));
         var plain = ProtectedData.Unprotect(File.ReadAllBytes(file), Entropy(prefix, key), DataProtectionScope.LocalMachine);
         try
         {
-            var secret = JsonSerializer.Deserialize<Secret>(plain) ?? throw new InvalidDataException("Некорректный пароль службы.");
+            var secret = JsonSerializer.Deserialize<Secret>(plain) ?? throw new InvalidDataException(AgentText.Get("Некорректный пароль службы."));
             return new NetworkCredential(secret.Username, secret.Password);
         }
         finally { CryptographicOperations.ZeroMemory(plain); }
     }
     public void Delete(string prefix, string key)
-    { if (PreferCache) throw new UnauthorizedAccessException("Пароли удаляет владелец заданий."); var file = FilePath(prefix, key); if (File.Exists(file)) File.Delete(file); }
+    { if (PreferCache) throw new UnauthorizedAccessException(AgentText.Get("Пароли удаляет владелец заданий.")); var file = FilePath(prefix, key); if (File.Exists(file)) File.Delete(file); }
 }

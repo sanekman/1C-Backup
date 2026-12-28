@@ -28,13 +28,13 @@ internal static class StorageAddress
                 uri.Scheme != (settings.UseTls ? "ftps" : "ftp") ||
                 !string.Equals(uri.Host, settings.Host, StringComparison.OrdinalIgnoreCase) || uri.Port != settings.Port ||
                 uri.UserInfo.Length != 0 || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-                throw new InvalidDataException("Копия не принадлежит текущему FTP-хранилищу.");
+                throw new InvalidDataException(AgentText.Get("Копия не принадлежит текущему FTP-хранилищу."));
             var remote = Uri.UnescapeDataString(uri.AbsolutePath);
             var prefix = job.DestinationDirectory.TrimEnd('/') + "/";
             if (!remote.StartsWith(prefix, StringComparison.Ordinal) || remote[prefix.Length..].Length == 0 ||
                 remote[prefix.Length..].Contains('/') || remote[prefix.Length..].Contains('\\')
                 || remote[prefix.Length..] is "." or ".." || remote.Any(char.IsControl))
-                throw new InvalidDataException("Копия находится вне каталога задания.");
+                throw new InvalidDataException(AgentText.Get("Копия находится вне каталога задания."));
             return remote;
         }
         var fullPath = Path.GetFullPath(backup.Location);
@@ -42,7 +42,7 @@ internal static class StorageAddress
         var directory = Path.GetDirectoryName(fullPath);
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (!string.Equals(directory, root, comparison))
-            throw new InvalidDataException("Копия находится вне каталога задания.");
+            throw new InvalidDataException(AgentText.Get("Копия находится вне каталога задания."));
         return fullPath;
     }
 
@@ -51,6 +51,6 @@ internal static class StorageAddress
         await using var input = File.OpenRead(path);
         var hash = await SHA256.HashDataAsync(input, cancellationToken);
         if (input.Length != backup.Length || !string.Equals(Convert.ToHexString(hash), backup.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Размер или SHA256 копии не совпадает с журналом; файл изменён после сохранения.");
+            throw new InvalidDataException(AgentText.Get("Размер или SHA256 копии не совпадает с журналом; файл изменён после сохранения."));
     }
 }

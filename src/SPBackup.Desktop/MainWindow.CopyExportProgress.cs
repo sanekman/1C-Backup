@@ -22,7 +22,7 @@ public partial class MainWindow
         exportClock.Restart();
         CopyExportProgressPanel.Visibility = Visibility.Visible;
         CopyExportProgressBar.IsIndeterminate = true;
-        CopyExportProgressLabel.Text = "Подключение к хранилищу…";
+        CopyExportProgressLabel.Text = DesktopLanguage.Text("UiConnectingToStorage2");
         exportProgressTimer.Tick -= ExportProgressTimer_Tick;
         exportProgressTimer.Tick += ExportProgressTimer_Tick;
         exportProgressTimer.Start();
@@ -45,15 +45,15 @@ public partial class MainWindow
         var time = elapsed.TotalHours >= 1 ? elapsed.ToString(@"h\:mm\:ss") : elapsed.ToString(@"mm\:ss");
         var phase = value?.Phase switch
         {
-            BackupExportPhase.Transferring => "Копирование файла",
-            BackupExportPhase.Verifying => "Проверка SHA-256",
-            BackupExportPhase.Publishing => "Сохранение готового файла",
-            BackupExportPhase.Completed => "Файл сохранён",
-            _ => "Подключение к хранилищу"
+            BackupExportPhase.Transferring => DesktopLanguage.Text("UiCopyingFile"),
+            BackupExportPhase.Verifying => DesktopLanguage.Text("UiVerifyingSha256"),
+            BackupExportPhase.Publishing => DesktopLanguage.Text("UiSavingFinalFile"),
+            BackupExportPhase.Completed => DesktopLanguage.Text("UiFileSaved"),
+            _ => DesktopLanguage.Text("UiConnectingToStorage")
         };
         var cancelled = copyVerification?.IsCancellationRequested == true;
-        CopyExportProgressLabel.Text = cancelled ? "Отмена: ожидается остановка передачи и удаление временного файла · " + time
-            : phase + (value is null ? "" : $" · {ExportSize(value.BytesCompleted)} из {ExportSize(value.TotalBytes)}") + " · " + time;
+        CopyExportProgressLabel.Text = cancelled ? (DesktopLanguage.Text("UiCancelingWaitingForTransferToStopAnd") + " ") + time
+            : phase + (value is null ? "" : (" " + string.Format(DesktopLanguage.Text("UiOf"), ExportSize(value.BytesCompleted), ExportSize(value.TotalBytes)))) + " · " + time;
         CopyExportProgressBar.IsIndeterminate = cancelled || value is null || value.TotalBytes == 0
             || value.Phase is BackupExportPhase.Preparing or BackupExportPhase.Publishing;
         CopyExportProgressBar.Value = value is null || value.TotalBytes == 0 ? 0
@@ -67,6 +67,6 @@ public partial class MainWindow
         CopyExportProgressPanel.Visibility = Visibility.Collapsed;
     }
 
-    private static string ExportSize(long size) => size >= 1024L * 1024 * 1024 ? $"{size / (1024d * 1024 * 1024):N1} ГБ"
-        : size >= 1024L * 1024 ? $"{size / (1024d * 1024):N1} МБ" : size >= 1024 ? $"{size / 1024d:N1} КБ" : $"{size} Б";
+    private static string ExportSize(long size) => size >= 1024L * 1024 * 1024 ? string.Format(DesktopLanguage.Text("UiGb"), size / (1024d * 1024 * 1024))
+        : size >= 1024L * 1024 ? string.Format(DesktopLanguage.Text("UiMb"), size / (1024d * 1024)) : size >= 1024 ? string.Format(DesktopLanguage.Text("UiKb"), size / 1024d) : string.Format(DesktopLanguage.Text("UiB"), size);
 }

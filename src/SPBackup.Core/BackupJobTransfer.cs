@@ -19,12 +19,12 @@ public sealed class BackupJobTransfer
     public static async Task ExportAsync(BackupJob job, string path, CancellationToken cancellationToken = default)
     {
         Validate(job);
-        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("Выберите полный путь файла настроек.");
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException(AgentText.Get("Выберите полный путь файла настроек."));
         var target = Path.GetFullPath(path);
-        if (!Directory.Exists(Path.GetDirectoryName(target))) throw new DirectoryNotFoundException("Выбранная папка не существует.");
-        if (File.Exists(target) || Directory.Exists(target)) throw new IOException("Файл или папка уже существует. Выберите другое имя.");
+        if (!Directory.Exists(Path.GetDirectoryName(target))) throw new DirectoryNotFoundException(AgentText.Get("Выбранная папка не существует."));
+        if (File.Exists(target) || Directory.Exists(target)) throw new IOException(AgentText.Get("Файл или папка уже существует. Выберите другое имя."));
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new Document("1C-Backup", 1, job), Options);
-        if (bytes.Length > MaximumBytes) throw new InvalidDataException("Настройки задания превышают допустимый размер (1 МБ).");
+        if (bytes.Length > MaximumBytes) throw new InvalidDataException(AgentText.Get("Настройки задания превышают допустимый размер (1 МБ)."));
         var temporary = target + "." + Guid.NewGuid().ToString("N") + ".partial";
         var ownsTemporary = false;
         try
@@ -46,14 +46,14 @@ public sealed class BackupJobTransfer
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var length = stream.Length;
-        if (length is < 1 or > MaximumBytes) throw new InvalidDataException("Выберите файл настроек задания размером до 1 МБ.");
+        if (length is < 1 or > MaximumBytes) throw new InvalidDataException(AgentText.Get("Выберите файл настроек задания размером до 1 МБ."));
         var bytes = new byte[(int)length];
         await stream.ReadExactlyAsync(bytes, cancellationToken);
-        if (stream.ReadByte() != -1) throw new InvalidDataException("Файл настроек изменился во время чтения.");
+        if (stream.ReadByte() != -1) throw new InvalidDataException(AgentText.Get("Файл настроек изменился во время чтения."));
         var document = JsonSerializer.Deserialize<Document>(bytes, Options)
-            ?? throw new InvalidDataException("Файл настроек содержит null.");
+            ?? throw new InvalidDataException(AgentText.Get("Файл настроек содержит null."));
         if (document.Application != "1C-Backup" || document.FormatVersion != 1)
-            throw new InvalidDataException("Неизвестный формат настроек задания.");
+            throw new InvalidDataException(AgentText.Get("Неизвестный формат настроек задания."));
         Validate(document.Job);
         // Imported settings always create a new disabled job; no incoming ID may replace an existing job.
         return document.Job with { Id = Guid.NewGuid(), Enabled = false };
@@ -61,7 +61,7 @@ public sealed class BackupJobTransfer
 
     private static void Validate(BackupJob job)
     {
-        if (job is null) throw new InvalidDataException("В файле нет задания.");
+        if (job is null) throw new InvalidDataException(AgentText.Get("В файле нет задания."));
         var errors = job.Validate();
         if (errors.Count != 0) throw new InvalidDataException(string.Join(" ", errors));
     }

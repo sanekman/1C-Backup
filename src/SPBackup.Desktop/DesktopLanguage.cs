@@ -9,7 +9,9 @@ internal static class DesktopLanguage
     private static string SettingsPath => Path.Combine(DesktopPaths.DataDirectory, "desktop-language.txt");
     public static string Preference { get; private set; } = "ru";
 
-    public static string Text(string key) => (string)Application.Current.FindResource(key);
+    // Workers format reports and errors without accessing WPF objects off the UI thread.
+    private static volatile IReadOnlyDictionary<string, string> messages = new Dictionary<string, string>();
+    public static string Text(string key) => messages[key];
 
     public static void Initialize()
     {
@@ -33,11 +35,14 @@ internal static class DesktopLanguage
     private static void Apply(string language)
     {
         var next = new ResourceDictionary { Source = new Uri($"UiStrings.{language}.xaml", UriKind.Relative) };
+        var labels = next.Keys.Cast<string>().ToDictionary(key => key, key => (string)next[key]);
+        SPBackup.Core.AgentText.Select(language);
+        messages = labels;
+        Preference = language;
         var dictionaries = Application.Current.Resources.MergedDictionaries;
         if (current is null) dictionaries.Add(next);
         else dictionaries[dictionaries.IndexOf(current)] = next;
         current = next;
-        Preference = language;
         ((ColumnLabels)Application.Current.Resources["ColumnLabels"]).Refresh();
     }
 }

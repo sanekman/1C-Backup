@@ -41,7 +41,7 @@ public sealed class AgentConfigurationCache(string path)
         await using var stream = await AtomicProfileFile.OpenReadAsync(path, cancellationToken);
         if (stream is null) return null;
         var cached = await JsonSerializer.DeserializeAsync<CachedAgentConfiguration>(stream, ReadOptions, cancellationToken)
-            ?? throw new InvalidDataException("Кэш конфигурации сервера содержит null.");
+            ?? throw new InvalidDataException(AgentText.Get("Кэш конфигурации сервера содержит null."));
         Validate(cached.Configuration);
         ValidateReceiptBinding(cached);
         return cached;
@@ -58,14 +58,14 @@ public sealed class AgentConfigurationCache(string path)
     {
         if (cached.OfferId is null && cached.ConfigurationHash is null) return; // Legacy cache remains readable.
         if (cached.OfferId is null || cached.OfferId == Guid.Empty
-            || cached.ConfigurationHash != Digest(cached.Configuration)) throw new InvalidDataException("Повреждена привязка кэша к предложению сервера.");
+            || cached.ConfigurationHash != Digest(cached.Configuration)) throw new InvalidDataException(AgentText.Get("Повреждена привязка кэша к предложению сервера."));
     }
 
     internal static void Validate(ServerConfiguration configuration)
     {
         if (configuration is null || configuration.ProtocolVersion != 1 || configuration.AgentId == Guid.Empty ||
             configuration.Revision < 1 || configuration.Jobs is null || configuration.Jobs.Count > 10000)
-            throw new InvalidDataException("Некорректная конфигурация сервера.");
+            throw new InvalidDataException(AgentText.Get("Некорректная конфигурация сервера."));
         JobStore.ValidateJobs(configuration.Jobs);
     }
 }
@@ -114,7 +114,7 @@ public sealed class AgentConfiguration(JobStore localJobs, AgentConfigurationCac
     {
         ValidateSettings(settings);
         if (settings.Mode == AgentMode.Standalone) return Task.CompletedTask;
-        if (api is null) throw new InvalidOperationException("Адаптер API сервера ещё не подключён.");
+        if (api is null) throw new InvalidOperationException(AgentText.Get("Адаптер API сервера ещё не подключён."));
         return api.SendHeartbeatAsync(settings, heartbeat, cancellationToken);
     }
 
@@ -135,7 +135,7 @@ public sealed class AgentConfiguration(JobStore localJobs, AgentConfigurationCac
             {
                 var cached = await cache.LoadAsync(cancellationToken);
                 if (Matches(cached, settings)) revision = cached!.Configuration.Revision;
-                if (api is null) throw new InvalidOperationException("Адаптер API сервера ещё не подключён.");
+                if (api is null) throw new InvalidOperationException(AgentText.Get("Адаптер API сервера ещё не подключён."));
                 offer = receiptApi is null ? null : await receiptApi.GetConfigurationOfferAsync(settings, revision, cancellationToken);
                 if (offer?.NotModified == true && offer.OfferId is not null && (cached?.OfferId != offer.OfferId || offer.Revision != revision))
                 {
@@ -144,14 +144,14 @@ public sealed class AgentConfiguration(JobStore localJobs, AgentConfigurationCac
                 }
                 if (offer?.Error is not null) throw offer.Error;
                 if (offer?.OfferId is not null && (offer.OfferId == Guid.Empty || offer.Revision is null or <= 0))
-                { offer = null; throw new InvalidDataException("Не удалось привязать предложение конфигурации."); }
+                { offer = null; throw new InvalidDataException(AgentText.Get("Не удалось привязать предложение конфигурации.")); }
                 var configuration = receiptApi is null ? await api.GetConfigurationAsync(settings, revision, cancellationToken) : offer!.Configuration;
                 if (configuration is null)
                 {
-                    if (revision is null) throw new InvalidDataException("Сервер не прислал конфигурацию для первого подключения.");
-                    if (offer is { NotModified: false }) throw new InvalidDataException("Сервер не прислал конфигурацию.");
+                    if (revision is null) throw new InvalidDataException(AgentText.Get("Сервер не прислал конфигурацию для первого подключения."));
+                    if (offer is { NotModified: false }) throw new InvalidDataException(AgentText.Get("Сервер не прислал конфигурацию."));
                     if (offer?.OfferId is not null && (offer.Revision != revision || offer.OfferId != cached?.OfferId))
-                        throw new InvalidDataException("Предложение не относится к сохранённому кэшу.");
+                        throw new InvalidDataException(AgentText.Get("Предложение не относится к сохранённому кэшу."));
                     reason = "CacheWriteFailed";
                     await cache.SaveAsync(cached! with { ReceivedUtc = now.ToUniversalTime() }, cancellationToken);
                     result = new(true, true, revision, null);
@@ -159,14 +159,14 @@ public sealed class AgentConfiguration(JobStore localJobs, AgentConfigurationCac
                 else
                 {
                     if (offer?.OfferId is not null && offer.Revision != configuration.Revision)
-                        throw new InvalidDataException("Ревизия предложения не совпадает с конфигурацией.");
+                        throw new InvalidDataException(AgentText.Get("Ревизия предложения не совпадает с конфигурацией."));
                     AgentConfigurationCache.Validate(configuration);
                     if (configuration.AgentId != settings.AgentId)
-                        throw new InvalidDataException("Сервер вернул настройки другого агента.");
+                        throw new InvalidDataException(AgentText.Get("Сервер вернул настройки другого агента."));
                     if (revision is not null && configuration.Revision < revision)
-                        throw new InvalidDataException("Сервер вернул устаревшую конфигурацию.");
+                        throw new InvalidDataException(AgentText.Get("Сервер вернул устаревшую конфигурацию."));
                     if (revision == configuration.Revision && AgentConfigurationCache.Digest(cached!.Configuration) != AgentConfigurationCache.Digest(configuration))
-                        throw new InvalidDataException("Содержимое конфигурации изменилось без новой ревизии.");
+                        throw new InvalidDataException(AgentText.Get("Содержимое конфигурации изменилось без новой ревизии."));
                     reason = "CacheWriteFailed";
                     await cache.SaveAsync(new(settings.NormalizedServerAddress, configuration, now.ToUniversalTime())
                         { OfferId = offer?.OfferId, ConfigurationHash = offer?.OfferId is null ? null : AgentConfigurationCache.Digest(configuration) }, cancellationToken);

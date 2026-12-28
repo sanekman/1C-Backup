@@ -56,29 +56,29 @@ public partial class MainWindow
         if (SqlCredentialStatus is null || SqlAuthenticationHelp is null || SqlBackupServer is null) return;
         UpdateSqlAuthenticationHelp();
         var available = SqlCredentialForServer is not null;
-        SqlCredentialsButton.Content = available ? "Изменить пароль…" : "Задать логин и пароль MS SQL…";
-        var account = sqlUsername is null ? "" : $"Логин MS SQL: {sqlUsername}. ";
+        SqlCredentialsButton.Content = available ? DesktopLanguage.Text("UiWizardChangeFtp") : DesktopLanguage.Text("UiSetMsSqlCredentials");
+        var account = sqlUsername is null ? "" : (string.Format(DesktopLanguage.Text("UiSqlServerLogin"), sqlUsername) + " ");
         SqlCredentialStatus.Text = available
-            ? account + (sqlCredentialsChanged ? "Данные входа изменены в черновике." : "Пароль сохранён. Проверьте источник после сохранения задания.")
-            : sqlCredentialKey is not null ? "Сервер изменён. Задайте логин и пароль для нового сервера."
-            : "Логин и пароль ещё не заданы.";
+            ? account + (sqlCredentialsChanged ? DesktopLanguage.Text("UiCredentialsChangedInDraft2") : DesktopLanguage.Text("UiPasswordSavedCheckSourceAfterSavingThe"))
+            : sqlCredentialKey is not null ? DesktopLanguage.Text("UiServerChangedSetCredentialsForTheNew")
+            : DesktopLanguage.Text("UiNoCredentialsYet");
     }
 
     private void UpdateSqlAuthenticationHelp()
     {
         if (SqlAuthenticationHelp is null) return;
         SqlAuthenticationHelp.Text = SelectedSqlAuthentication == SqlServerAuthentication.SqlServer
-            ? "Для этого сервера используется учётная запись MS SQL."
-            : $"При запуске из окна или через фоновый агент используется {Environment.UserDomainName}\\{Environment.UserName}. "
-                + (serviceExecutionAccount is { Length: > 0 } account ? $"Учётная запись службы: {account}."
-                    : "Учётная запись службы задаётся в «Настройки → Фоновая работа».")
-                + " В отчёте проверки будет указан фактический исполнитель.";
+            ? DesktopLanguage.Text("UiThisServerUsesASqlServerAccount")
+            : (string.Format(DesktopLanguage.Text("UiDesktopAndBackgroundAgentRunsUse"), Environment.UserDomainName, Environment.UserName) + " ")
+                + (serviceExecutionAccount is { Length: > 0 } account ? string.Format(DesktopLanguage.Text("UiServiceAccount"), account)
+                    : DesktopLanguage.Text("UiSetTheServiceAccountUnderSettingsBackground"))
+                + (" " + DesktopLanguage.Text("UiTheReportIdentifiesTheActualAccountUsed"));
     }
 
     private void SqlCredentials_Click(object sender, RoutedEventArgs e)
     {
         var server = SqlBackupServer.Text.Trim();
-        var error = server.Length == 0 ? "Сначала укажите сервер или экземпляр MS SQL."
+        var error = server.Length == 0 ? DesktopLanguage.Text("UiEnterASqlServerHostOrInstance")
             : BackupSetupGuidance.DatabaseServerError(DatabaseKind.SqlServer, server);
         if (error is not null)
         {
@@ -87,9 +87,9 @@ public partial class MainWindow
         }
         var key = Guid.NewGuid().ToString("N");
         var store = new WindowsSqlServerCredentialStore();
-        var dialog = new FtpCredentialsWindow(key, store.Save, "Логин и пароль MS SQL") { Owner = this };
-        dialog.DescribeJobDraft("Сервер MS SQL: " + server, SqlCredentialForServer is null ? null : sqlUsername, "Логин MS SQL",
-            "Пароль хранится в Windows. Доступ применяется после сохранения задания. Затем нажмите «Проверить источник».");
+        var dialog = new FtpCredentialsWindow(key, store.Save, DesktopLanguage.Text("UiMsSqlCredentials")) { Owner = this };
+        dialog.DescribeJobDraft((DesktopLanguage.Text("UiSqlServerHost") + " ") + server, SqlCredentialForServer is null ? null : sqlUsername, DesktopLanguage.Text("UiSqlServerUsername"),
+            DesktopLanguage.Text("UiPasswordStoredInWindowsSaveTheJob"));
         SqlCredentialsDialogOpened?.Invoke(dialog);
         if (dialog.ShowDialog() == true)
         {

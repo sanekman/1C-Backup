@@ -20,8 +20,8 @@ public partial class GoogleDriveWindow : Window
         InitializeComponent();
         if (existingFolder is not null)
         {
-            FolderInstructions.Text = $"Войдите через браузер и подтвердите доступ к папке Google Drive с ID {existingFolder}. Папка должна быть доступна этому OAuth-приложению.";
-            ConnectButton.Content = "Войти и подтвердить доступ к папке";
+            FolderInstructions.Text = string.Format(DesktopLanguage.Text("UiSignInThroughYourBrowserAndAllow"), existingFolder);
+            ConnectButton.Content = DesktopLanguage.Text("UiSignInAndConfirmFolderAccess");
         }
         Closed += (_, _) => cancellation.Cancel();
         if (credentialKey is not null) Loaded += async (_, _) =>
@@ -32,37 +32,37 @@ public partial class GoogleDriveWindow : Window
                 if (client is null && !cancellation.IsCancellationRequested)
                 {
                     client = new(saved.ClientId, saved.ClientSecret);
-                    ClientStatus.Text = "Используется прежний OAuth-клиент. Повторно выбирать JSON не нужно.";
+                    ClientStatus.Text = DesktopLanguage.Text("UiUsingTheExistingOauthClientYouCan");
                     ConnectButton.IsEnabled = true;
                 }
             }
-            catch (Exception) { if (!cancellation.IsCancellationRequested) ClientStatus.Text = "Прежние настройки недоступны. Выберите исходный OAuth JSON."; }
+            catch (Exception) { if (!cancellation.IsCancellationRequested) ClientStatus.Text = DesktopLanguage.Text("UiPreviousSettingsUnavailableSelectTheOriginalOauth"); }
         };
     }
     private void Import_Click(object sender, RoutedEventArgs e)
     {
-        var picker = new OpenFileDialog { Title = "OAuth-клиент Google (Desktop app)", Filter = "OAuth JSON (*.json)|*.json" };
+        var picker = new OpenFileDialog { Title = DesktopLanguage.Text("UiGoogleOauthClientDesktopApp"), Filter = "OAuth JSON (*.json)|*.json" };
         if (picker.ShowDialog(this) != true) return;
         try
         {
-            if (new FileInfo(picker.FileName).Length > 65536) throw new InvalidDataException("Файл настроек слишком большой.");
+            if (new FileInfo(picker.FileName).Length > 65536) throw new InvalidDataException(DesktopLanguage.Text("UiSettingsFileTooLarge"));
             client = GoogleDriveAuthorization.ParseDesktopClient(File.ReadAllText(picker.FileName));
-            ClientStatus.Text = "OAuth-клиент выбран. Можно открыть вход Google."; ConnectButton.IsEnabled = true; Status.Text = "";
+            ClientStatus.Text = DesktopLanguage.Text("UiOauthClientSelectedYouCanSignIn"); ConnectButton.IsEnabled = true; Status.Text = "";
         }
         catch (Exception ex)
-        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex); client = null; ConnectButton.IsEnabled = false; Status.Text = "Не удалось прочитать OAuth JSON. Выберите файл клиента Desktop app."; }
+        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex); client = null; ConnectButton.IsEnabled = false; Status.Text = DesktopLanguage.Text("UiCouldNotReadOauthJsonSelectA"); }
     }
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
         if (client is null) return;
         ConnectButton.IsEnabled = ImportButton.IsEnabled = false;
-        Status.Text = "Завершите вход и подтвердите разрешение в браузере. Ожидание — до 5 минут.";
+        Status.Text = DesktopLanguage.Text("UiFinishSigningInAndGrantAccessIn");
         try
         {
             using var http = GoogleDriveClient.CreateHttpClient();
             var credentials = await GoogleDriveAuthorization.ConnectAsync(client, http,
                 url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }), cancellation.Token);
-            Status.Text = existingFolder == null ? "Создание папки для копий…" : "Проверка доступа к папке…";
+            Status.Text = existingFolder == null ? DesktopLanguage.Text("UiCreatingBackupFolder") : DesktopLanguage.Text("UiCheckingFolderAccess");
             var drive = new GoogleDriveClient(http, credentials);
             var folder = existingFolder ?? await drive.CreateFolderAsync(cancellation.Token);
             await drive.CheckFolderAsync(folder, cancellation.Token);
@@ -72,9 +72,9 @@ public partial class GoogleDriveWindow : Window
             Settings = new GoogleDriveSettings { CredentialKey = key }; FolderId = folder;
             DialogResult = true;
         }
-        catch (OperationCanceledException) { if (!cancellation.IsCancellationRequested) Status.Text = "Время ожидания истекло. Повторите вход."; }
+        catch (OperationCanceledException) { if (!cancellation.IsCancellationRequested) Status.Text = DesktopLanguage.Text("UiTimedOutSignInAgain"); }
         catch (Exception ex)
-        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex); Status.Text = "Подключение не завершено. Проверьте OAuth-клиент, разрешение аккаунту и доступ к Google."; }
+        { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Warning, ex); Status.Text = DesktopLanguage.Text("UiConnectionIncompleteCheckYourOauthClientAccount"); }
         finally { if (!cancellation.IsCancellationRequested) { ImportButton.IsEnabled = true; ConnectButton.IsEnabled = client is not null; } }
     }
 }

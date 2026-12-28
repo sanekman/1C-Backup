@@ -16,7 +16,7 @@ public sealed class ExternalBackupPollingStatusStore(string directory)
         if (values.Any(value => value is null || value.MonitorId == Guid.Empty || string.IsNullOrWhiteSpace(value.MonitorName) ||
             value.PolledUtc == default || value.Observations < 0 || value.Added < 0 || !ExternalBackupSourceIdentity.Valid(value.SourceFingerprint)) ||
             values.Select(value => value.MonitorId).Distinct().Count() != values.Count)
-            throw new InvalidDataException("Некорректный журнал опроса источников.");
+            throw new InvalidDataException(AgentText.Get("Некорректный журнал опроса источников."));
         return values;
     }
     internal Task WriteAsync(IReadOnlyList<ExternalBackupPollResult> values, CancellationToken cancellationToken) =>
@@ -26,7 +26,7 @@ public sealed class ExternalBackupPollingStatusStore(string directory)
     public async Task RecordAsync(ExternalBackupPollResult result, CancellationToken cancellationToken = default)
     {
         if (result.MonitorId == Guid.Empty || string.IsNullOrWhiteSpace(result.MonitorName) || result.PolledUtc == default
-            || result.Observations < 0 || result.Added < 0 || !ExternalBackupSourceIdentity.Valid(result.SourceFingerprint)) throw new InvalidDataException("Некорректный результат опроса.");
+            || result.Observations < 0 || result.Added < 0 || !ExternalBackupSourceIdentity.Valid(result.SourceFingerprint)) throw new InvalidDataException(AgentText.Get("Некорректный результат опроса."));
         var previous = await ReadAsync(cancellationToken);
         await WriteAsync(previous.Where(value => value.MonitorId != result.MonitorId).Append(result).ToList(), cancellationToken);
     }

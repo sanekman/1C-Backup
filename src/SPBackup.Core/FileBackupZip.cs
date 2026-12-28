@@ -24,9 +24,9 @@ internal static class FileBackupZip
     internal static async Task<FileBackupManifest> ReadManifestAsync(ZipFile zip, string? password, CancellationToken token)
     {
         var entry = zip.GetEntry(FileBackupManifest.ArchiveEntryName)
-            ?? throw new InvalidDataException("В ZIP отсутствует индекс файловой копии.");
+            ?? throw new InvalidDataException(AgentText.Get("В ZIP отсутствует индекс файловой копии."));
         if (entry.Size < 1 || entry.Size > FileBackupManifest.MaximumBytes)
-            throw new InvalidDataException("Некорректный размер индекса файловой копии.");
+            throw new InvalidDataException(AgentText.Get("Некорректный размер индекса файловой копии."));
         await using var input = zip.GetInputStream(entry);
         var manifest = await FileBackupManifest.ReadAsync(input, token);
         ValidateStructure(zip, manifest, password); return manifest;
@@ -40,9 +40,9 @@ internal static class FileBackupZip
         {
             if (!entry.IsFile || !expected.Contains(entry.Name) || !seen.Add(entry.Name)
                 || (password is null ? entry.IsCrypted : !entry.IsCrypted || entry.AESKeySize != 256))
-                throw new InvalidDataException("ZIP содержит неожиданные, повторяющиеся или неправильно защищённые записи.");
+                throw new InvalidDataException(AgentText.Get("ZIP содержит неожиданные, повторяющиеся или неправильно защищённые записи."));
         }
-        if (seen.Count != expected.Count) throw new InvalidDataException("В ZIP отсутствует изменённый файл.");
+        if (seen.Count != expected.Count) throw new InvalidDataException(AgentText.Get("В ZIP отсутствует изменённый файл."));
     }
     internal static async Task VerifyAsync(string path, string? password, CancellationToken token)
     {
@@ -62,10 +62,10 @@ internal static class FileBackupZip
         while ((count = await input.ReadAsync(buffer, token)) != 0)
         {
             bytes = checked(bytes + count);
-            if (bytes > expected.Length) throw new InvalidDataException("Размер файла в архиве не совпадает с индексом: " + expected.Path);
+            if (bytes > expected.Length) throw new InvalidDataException(AgentText.Get("Размер файла в архиве не совпадает с индексом: ") + expected.Path);
             hash.AppendData(buffer, 0, count); await output.WriteAsync(buffer.AsMemory(0, count), token);
         }
         if (bytes != expected.Length || !Convert.ToHexStringLower(hash.GetHashAndReset()).Equals(expected.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("SHA-256 или размер файла не совпадает с индексом: " + expected.Path);
+            throw new InvalidDataException(AgentText.Get("SHA-256 или размер файла не совпадает с индексом: ") + expected.Path);
     }
 }

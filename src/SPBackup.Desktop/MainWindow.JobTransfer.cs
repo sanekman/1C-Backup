@@ -14,30 +14,30 @@ public partial class MainWindow
     private async void ExportJobSettings_Click(object sender, RoutedEventArgs e)
     {
         if (!ExportJobSettingsMenuItem.IsEnabled || Jobs.SelectedItem is not BackupJob job) return;
-        var dialog = new SaveFileDialog { Title = "Сохранить настройки задания", FileName = "backup-job.json",
-            DefaultExt = ".json", Filter = "Настройки задания (*.json)|*.json", AddExtension = true, OverwritePrompt = false, CheckPathExists = true };
+        var dialog = new SaveFileDialog { Title = DesktopLanguage.Text("UiSaveJobSettings"), FileName = "backup-job.json",
+            DefaultExt = ".json", Filter = DesktopLanguage.Text("UiJobSettingsJsonJson"), AddExtension = true, OverwritePrompt = false, CheckPathExists = true };
         if ((JobExportDialogOverride is null ? dialog.ShowDialog(this) : JobExportDialogOverride(dialog)) != true) return;
         jobFileTransfer = true; UpdateRunControls();
-        Status.Text = "Сохраняются настройки задания…";
+        Status.Text = DesktopLanguage.Text("UiSavingJobSettings");
         try
         {
             var profile = Path.GetFullPath(DesktopPaths.DataDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (Path.GetFullPath(dialog.FileName).StartsWith(profile, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Выберите папку вне рабочего профиля приложения.");
+                throw new InvalidOperationException(DesktopLanguage.Text("UiSelectAFolderOutsideTheApplicationProfile"));
             await Task.Run(() => BackupJobTransfer.ExportAsync(job, dialog.FileName));
-            Status.Text = "Настройки сохранены: " + dialog.FileName + ". Значения паролей в файл не записываются; на другом компьютере задайте их заново.";
+            Status.Text = (DesktopLanguage.Text("UiSettingsSaved") + " ") + dialog.FileName + DesktopLanguage.Text("UiPasswordsAreExcludedReEnterThemOn");
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось сохранить настройки задания: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotSaveJobSettings") + " ") + ex.Message; }
         finally { jobFileTransfer = false; UpdateRunControls(); }
     }
 
     private async void ImportJobSettings_Click(object sender, RoutedEventArgs e)
     {
         if (!ImportJobSettingsMenuItem.IsEnabled) return;
-        var dialog = new OpenFileDialog { Title = "Загрузить настройки задания", Filter = "Настройки задания (*.json)|*.json", CheckFileExists = true };
+        var dialog = new OpenFileDialog { Title = DesktopLanguage.Text("UiLoadJobSettings"), Filter = DesktopLanguage.Text("UiJobSettingsJsonJson"), CheckFileExists = true };
         if ((JobImportDialogOverride is null ? dialog.ShowDialog(this) : JobImportDialogOverride(dialog)) != true) return;
         jobFileTransfer = true; UpdateRunControls();
-        Status.Text = "Читаются настройки задания…";
+        Status.Text = DesktopLanguage.Text("UiReadingJobSettings");
         try
         {
             var imported = await Task.Run(() => BackupJobTransfer.ImportAsync(dialog.FileName));
@@ -103,10 +103,10 @@ public partial class MainWindow
             LoadJobEditor(imported);
             if (requiresPostgreSqlPassword) PgAuthenticationPicker.SelectedIndex = 0;
             editingId = null;
-            var name = imported.Name + " — импорт";
+            var name = imported.Name + (" " + DesktopLanguage.Text("UiImport"));
             var suffix = 2;
             while (jobs.Any(job => string.Equals(job.Name, name, StringComparison.OrdinalIgnoreCase)))
-                name = imported.Name + " — импорт " + suffix++;
+                name = imported.Name + (" " + DesktopLanguage.Text("UiImport") + " ") + suffix++;
             JobName.Text = name; Enabled.IsChecked = false;
             if (passwordUnavailable)
             {
@@ -115,11 +115,11 @@ public partial class MainWindow
                 UpdateArchivePasswordStatus();
             }
             OpenEditor(NewTaskOptionsButton);
-            WizardHint.Text = "Настройки загружены в новое задание и ещё не сохранены. Проверьте пути и учётные данные. Автоматические запуски отключены."
-                + (passwordUnavailable ? " Пароль архива недоступен: задайте его заново на шаге «Хранилища» или явно выключите шифрование." : "");
-            Status.Text = "Проверьте импортированное задание в мастере. Изменения ещё не сохранены.";
+            WizardHint.Text = DesktopLanguage.Text("UiSettingsLoadedIntoANewUnsavedJob")
+                + (passwordUnavailable ? (" " + DesktopLanguage.Text("UiArchivePasswordUnavailableSetItAgainUnder")) : "");
+            Status.Text = DesktopLanguage.Text("UiReviewTheImportedJobInTheWizard");
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось загрузить настройки задания: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotLoadJobSettings") + " ") + ex.Message; }
         finally { jobFileTransfer = false; UpdateRunControls(); }
     }
 }

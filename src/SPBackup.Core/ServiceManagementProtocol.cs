@@ -16,7 +16,7 @@ public static class ServiceManagementProtocol
         var bytes = JsonSerializer.SerializeToUtf8Bytes(message);
         try
         {
-            if (bytes.Length > MaximumMessageBytes) throw new InvalidDataException("Сообщение службы слишком большое.");
+            if (bytes.Length > MaximumMessageBytes) throw new InvalidDataException(AgentText.Get("Сообщение службы слишком большое."));
             var header = new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(header, bytes.Length);
             await stream.WriteAsync(header, token); await stream.WriteAsync(bytes, token); await stream.FlushAsync(token);
         }
@@ -26,9 +26,9 @@ public static class ServiceManagementProtocol
     {
         var header = new byte[4]; await stream.ReadExactlyAsync(header, token);
         var length = BinaryPrimitives.ReadInt32LittleEndian(header);
-        if (length is <= 0 or > MaximumMessageBytes) throw new InvalidDataException("Некорректная длина сообщения службы.");
+        if (length is <= 0 or > MaximumMessageBytes) throw new InvalidDataException(AgentText.Get("Некорректная длина сообщения службы."));
         var bytes = new byte[length];
-        try { await stream.ReadExactlyAsync(bytes, token); return JsonSerializer.Deserialize<T>(bytes) ?? throw new InvalidDataException("Пустое сообщение службы."); }
+        try { await stream.ReadExactlyAsync(bytes, token); return JsonSerializer.Deserialize<T>(bytes) ?? throw new InvalidDataException(AgentText.Get("Пустое сообщение службы.")); }
         finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(bytes); }
     }
 }

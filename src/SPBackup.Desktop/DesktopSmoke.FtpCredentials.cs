@@ -70,6 +70,11 @@ internal static partial class DesktopSmoke
             Click("NextStepButton");
             Control<ComboBox>("Storage").SelectedValue = StorageKind.Ftp;
             Control<TextBox>("Destination").Text = "/copies";
+            window.LanguagePicker.SelectedValue = "ru";
+            window.LanguagePicker.SelectedValue = "en";
+            Require(window.Storage.SelectedValue is StorageKind.Ftp && window.Destination.Text == "/copies"
+                && window.JobName.Text == "FTP credential draft fixture" && window.Source.Text == DesktopPaths.DataDirectory,
+                "Language change modified the draft.");
             window.FtpPort.Text = "0";
             Require(window.FtpAccessStatus.Text.Contains("FTP port"), "FTP validation is not in English.");
             window.FtpPort.Text = "21";
@@ -95,6 +100,8 @@ internal static partial class DesktopSmoke
             {
                 window.ThemePicker.SelectedValue = theme;
                 window.UpdateLayout();
+                CheckEnglishLabels(window.ReviewSchedule.Text, window.FtpAccessStatus.Text, window.ReviewFormat.Text,
+                    window.ReviewStorages.Text, window.EditorTitle.Text);
                 screenshot("ftp-english-review-" + theme);
             }
             window.ThemePicker.SelectedValue = originalTheme;

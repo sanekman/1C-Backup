@@ -36,23 +36,23 @@ public sealed record JobRunOverview(IReadOnlyDictionary<Guid, BackupRun>? Runs, 
     {
         if (!RunDiagnosis.Recovered(run)) return "";
         var confirmed = run.Destinations!.Max(d => d.RedeliveredUtc);
-        return $"Копия от {run.StartedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss} подтверждена во всех хранилищах после повтора {confirmed?.ToLocalTime():dd.MM.yyyy HH:mm:ss}.";
+        return string.Format(DesktopLanguage.Text("UiBackupFromConfirmedInAllLocationsAfter"), run.StartedUtc.ToLocalTime(), confirmed?.ToLocalTime());
     }
 
     internal static string Timing(BackupRun run)
     {
         var lines = new List<string>();
         if (run.ScheduledForUtc is { } scheduled)
-            lines.Add($"План · {scheduled.ToLocalTime():dd.MM.yyyy HH:mm:ss}  Фактическое начало · {run.StartedUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}");
+            lines.Add(string.Format(DesktopLanguage.Text("UiScheduledStarted"), scheduled.ToLocalTime(), run.StartedUtc.ToLocalTime()));
         if (RunDiagnosis.Recovered(run)) lines.Add(DeliveryTime(run));
         return string.Join("\n", lines);
     }
 
     internal static string DestinationDetails(DestinationResult target) => target.Destination + " — "
-        + (target.Record is { } saved ? "Сохранено · " + saved.Backup.Location
-            : "Доставка не подтверждена" + (string.IsNullOrWhiteSpace(target.Error) ? "" : " · " + target.Error))
-        + (target.RetryError is { } retryError ? $" · Ошибка повтора {target.LastRetryUtc?.ToLocalTime():dd.MM HH:mm}: {retryError}" : "")
-        + (target.RedeliveredUtc is { } retried ? $" · Повторная доставка {retried.ToLocalTime():dd.MM.yyyy HH:mm:ss}" : "")
+        + (target.Record is { } saved ? (DesktopLanguage.Text("UiSaved") + " ") + saved.Backup.Location
+            : DesktopLanguage.Text("UiDeliveryUnconfirmed") + (string.IsNullOrWhiteSpace(target.Error) ? "" : " · " + target.Error))
+        + (target.RetryError is { } retryError ? (" " + string.Format(DesktopLanguage.Text("UiRetryFailed"), target.LastRetryUtc?.ToLocalTime(), retryError)) : "")
+        + (target.RedeliveredUtc is { } retried ? (" " + string.Format(DesktopLanguage.Text("UiRedelivered2"), retried.ToLocalTime())) : "")
         + (target.Warnings is { Count: > 0 } warnings ? " · " + string.Join(" · ", warnings) : "");
 }
 
@@ -67,42 +67,42 @@ public sealed class JobRunOverviewConverter : IMultiValueConverter
             if (values.Length != 2 || values[0] is not BackupJob copyJob || values[1] is not JobRunOverview copyOverview)
                 return new JobRunBadge("—", StatusTone.Neutral, "");
             if (copyOverview.IsLoading || copyOverview.Runs is null)
-                return new JobRunBadge(copyOverview.IsLoading ? "Загрузка…" : "Нет данных", StatusTone.Neutral, "История ещё недоступна.");
+                return new JobRunBadge(copyOverview.IsLoading ? DesktopLanguage.Text("UiLoading") : DesktopLanguage.Text("UiNoData"), StatusTone.Neutral, DesktopLanguage.Text("UiHistoryUnavailable"));
             if (!copyOverview.Delivered.TryGetValue(copyJob.Id, out var delivered))
-                return new JobRunBadge("—", StatusTone.Neutral, "В истории нет подтверждённой доставки для текущего источника. Прежние копии доступны в разделе «Резервные копии».");
+                return new JobRunBadge("—", StatusTone.Neutral, DesktopLanguage.Text("UiNoConfirmedDeliveriesForThisSourceOlder"));
             var locations = delivered.Destinations is { } targets
                 ? targets.Where(target => target.Record is not null).Select(target => target.Record!.Backup.Location)
                 : new[] { delivered.Backup!.Location };
             var date = delivered.FinishedUtc!.Value.ToLocalTime();
             return new JobRunBadge(date.ToString("dd.MM HH:mm", culture), StatusTone.Neutral,
-                "Последний завершённый запуск с подтверждённой доставкой · " + date.ToString("dd.MM.yyyy HH:mm", culture)
-                + "\n" + string.Join("\n", locations) + "\nНаличие файла сейчас можно проверить в разделе «Резервные копии».");
+                (DesktopLanguage.Text("UiLastCompletedRunWithConfirmedDelivery") + " ") + date.ToString("dd.MM.yyyy HH:mm", culture)
+                + "\n" + string.Join("\n", locations) + ("\n" + DesktopLanguage.Text("UiCheckWhetherTheFileStillExistsUnder")));
         }
         if (values.Length == 2 && values[0] is ExternalBackupTask task)
             return new JobRunBadge(task.ResultDescription, task.Poll?.Error is not null || task.Latest?.Observation.Outcome == ExternalBackupOutcome.Failed
                 ? StatusTone.Error : task.FreshnessWarning ? StatusTone.Warning : task.Latest is null ? StatusTone.Neutral : StatusTone.Success, task.ResultDetails);
         var identity = values.Length == 2 && values[0] is BackupJob job ? job.Id : values.FirstOrDefault();
         if (values.Length != 2 || identity is not Guid id || values[1] is not JobRunOverview overview || overview.IsLoading)
-            return new JobRunBadge("Загрузка…", StatusTone.Neutral, "Загружается история запусков.");
+            return new JobRunBadge(DesktopLanguage.Text("UiLoading"), StatusTone.Neutral, DesktopLanguage.Text("UiLoadingRunHistory"));
         if (overview.Runs is null)
-            return new JobRunBadge("Нет данных", StatusTone.Warning, "Не удалось прочитать историю. Обновите её в разделе «История запусков»; прежний результат не подтверждён.");
+            return new JobRunBadge(DesktopLanguage.Text("UiNoData"), StatusTone.Warning, DesktopLanguage.Text("UiCannotReadHistoryRefreshRunHistoryPrevious"));
         if (!overview.Runs.TryGetValue(id, out var run))
-            return new JobRunBadge("Не запускалось", StatusTone.Neutral, "Для этого задания нет записей в истории. Создайте пробную копию, чтобы проверить настройки.");
+            return new JobRunBadge(DesktopLanguage.Text("UiNeverRun"), StatusTone.Neutral, DesktopLanguage.Text("UiNoHistoryForThisJobCreateA"));
         if (RunDiagnosis.Recovered(run))
-            return new JobRunBadge("Доставлено повторно", run.HasWarnings || run.Backup?.FileSnapshot?.IsIncomplete == true
+            return new JobRunBadge(DesktopLanguage.Text("UiRedelivered"), run.HasWarnings || run.Backup?.FileSnapshot?.IsIncomplete == true
                 ? StatusTone.Warning : StatusTone.Success, RunDiagnosis.Explain(run));
         var warnings = run.Status == BackupRunStatus.Succeeded && run.HasWarnings;
         var label = run.Status == BackupRunStatus.PartiallySucceeded && run.Destinations is { } destinations
-            ? $"Частично · {destinations.Count(target => target.Record is not null)} из {destinations.Count}"
-            : warnings ? "Предупреждения" : run.StatusDescription;
+            ? string.Format(DesktopLanguage.Text("UiPartialOf"), destinations.Count(target => target.Record is not null), destinations.Count)
+            : warnings ? DesktopLanguage.Text("UiWarnings") : run.StatusDescription;
         var tone = RunResultToneConverter.Tone(run);
-        var help = label + "\nНачало: " + run.StartedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
-        if (run.FinishedUtc is { } finished) help += "\nЗавершение: " + finished.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
+        var help = label + ("\n" + DesktopLanguage.Text("UiStart") + " ") + run.StartedUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
+        if (run.FinishedUtc is { } finished) help += ("\n" + DesktopLanguage.Text("UiFinish") + " ") + finished.ToLocalTime().ToString("dd.MM.yyyy HH:mm", culture);
         if (run.Destinations is { Count: > 0 } deliveries)
             help += "\n" + string.Join("\n", deliveries.Select(JobRunOverview.DestinationDetails));
         if (RunDiagnosis.Explain(run) is { Length: > 0 } advice) help += "\n" + advice;
         if (!string.IsNullOrWhiteSpace(run.Details)) help += "\n" + run.Details;
-        help += "\nВыберите задание и нажмите «Подробнее», чтобы открыть последний запуск. Проверка запуска не заменяет пробное восстановление базы.";
+        help += ("\n" + DesktopLanguage.Text("UiSelectAJobAndClickDetailsFor"));
         return new JobRunBadge(label, tone, help);
     }
 
@@ -132,13 +132,13 @@ public sealed class JobNextRunConverter : IMultiValueConverter
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
         if (values.FirstOrDefault() is ExternalBackupTask task)
-            return task.Enabled ? task.ScheduleDescription : "Выключен";
+            return task.Enabled ? task.ScheduleDescription : DesktopLanguage.Text("UiOff2");
         if (values.Length != 2 || values[0] is not BackupJob job || values[1] is not DateTimeOffset now) return "—";
-        if (job.ScheduleKind == ScheduleKind.Manual) return "Вручную";
-        if (!job.Enabled) return "Выключен";
-        if (job.ScheduleKind == ScheduleKind.SystemStartup) return "При запуске";
+        if (job.ScheduleKind == ScheduleKind.Manual) return DesktopLanguage.Text("UiManual");
+        if (!job.Enabled) return DesktopLanguage.Text("UiOff2");
+        if (job.ScheduleKind == ScheduleKind.SystemStartup) return DesktopLanguage.Text("UiAtStartup");
         try { return BackupSchedule.NextRun(job, now)?.ToLocalTime().ToString("dd.MM HH:mm", culture) ?? "—"; }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return "Проверьте план"; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return DesktopLanguage.Text("UiCheckSchedule"); }
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

@@ -17,12 +17,12 @@ public partial class MainWindow
     {
         if (OneCCredentialStatus is null || Source is null) return;
         var available = OneCCredentialForSource is not null;
-        OneCCredentialsButton.Content = available ? "Изменить доступ к базе 1С…" : "Задать пользователя и пароль 1С…";
+        OneCCredentialsButton.Content = available ? DesktopLanguage.Text("UiChange1CCredentials") : DesktopLanguage.Text("UiSet1CCredentials");
         OneCCredentialStatus.Text = available
-            ? $"Пользователь информационной базы: {oneCUsername}. "
-                + (oneCCredentialsChanged ? "Доступ изменён в черновике." : "Пароль задан. Вход подтверждается выгрузкой DT.")
-            : oneCUsername is not null ? "Задайте пользователя и пароль для этой базы заново."
-            : "Доступ не задан. Для базы без пользователей реквизиты не требуются.";
+            ? (string.Format(DesktopLanguage.Text("UiInfobaseUser2"), oneCUsername) + " ")
+                + (oneCCredentialsChanged ? DesktopLanguage.Text("UiCredentialsChangedInDraft") : DesktopLanguage.Text("UiPasswordSetADtExportWillConfirm"))
+            : oneCUsername is not null ? DesktopLanguage.Text("UiReEnterCredentialsForThisDatabase")
+            : DesktopLanguage.Text("UiNoCredentialsDatabasesWithoutUsersDoNot");
     }
 
     private void OneCCredentials_Click(object sender, RoutedEventArgs e)
@@ -30,13 +30,13 @@ public partial class MainWindow
         var source = Source.Text.Trim();
         if (!Path.IsPathFullyQualified(source))
         {
-            RejectWizard("Сначала укажите полный путь к базе 1С.", 0, Source);
+            RejectWizard(DesktopLanguage.Text("UiEnterTheFull1CDatabasePathFirst"), 0, Source);
             return;
         }
         var key = Guid.NewGuid().ToString("N");
-        var dialog = new FtpCredentialsWindow(key, new WindowsOneCCredentialStore().Save, "Доступ к информационной базе 1С") { Owner = this };
-        dialog.DescribeJobDraft("База 1С: " + source, OneCCredentialForSource is null ? null : oneCUsername, "Пользователь информационной базы",
-            "Укажите пользователя 1С с правом выгрузки. Доступ применяется после сохранения задания. Вход подтверждается выгрузкой DT.");
+        var dialog = new FtpCredentialsWindow(key, new WindowsOneCCredentialStore().Save, DesktopLanguage.Text("Ui1CInfobaseAccess")) { Owner = this };
+        dialog.DescribeJobDraft((DesktopLanguage.Text("Ui1CDatabase") + " ") + source, OneCCredentialForSource is null ? null : oneCUsername, DesktopLanguage.Text("UiInfobaseUser"),
+            DesktopLanguage.Text("UiSpecifyA1CUserWithExportRights"));
         OneCCredentialsDialogOpened?.Invoke(dialog);
         if (dialog.ShowDialog() == true)
         {

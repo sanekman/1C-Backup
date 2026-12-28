@@ -27,7 +27,7 @@ public sealed class ManagedAgentProfile
 
     public ManagedAgentProfile(string directory, AgentSettings settings)
     {
-        if (!Path.IsPathFullyQualified(directory)) throw new ArgumentException("Укажите полный путь профиля агента.", nameof(directory));
+        if (!Path.IsPathFullyQualified(directory)) throw new ArgumentException(AgentText.Get("Укажите полный путь профиля агента."), nameof(directory));
         root = Path.GetFullPath(directory);
         Settings = settings;
         ConnectionId = Identity(settings);
@@ -39,14 +39,14 @@ public sealed class ManagedAgentProfile
         connection.Validate();
         if (ConnectionId != Identity(new AgentSettings { Mode = AgentMode.Managed, AgentId = connection.AgentId,
             ServerAddress = connection.Address, CredentialKey = connection.CredentialKey }))
-            throw new InvalidDataException("Настройки агента не совпадают с сохранённым подключением. Повторите подключение при остановленном агенте.");
+            throw new InvalidDataException(AgentText.Get("Настройки агента не совпадают с сохранённым подключением. Повторите подключение при остановленном агенте."));
     }
 
     internal static string Identity(AgentSettings settings)
     {
         if (settings.Mode != AgentMode.Managed || settings.Validate().Count != 0
             || settings.CredentialKey.Length > 512 || settings.CredentialKey.Any(char.IsControl))
-            throw new ArgumentException("Требуется настроенное серверное подключение.", nameof(settings));
+            throw new ArgumentException(AgentText.Get("Требуется настроенное серверное подключение."), nameof(settings));
         var identity = JsonSerializer.Serialize(new[] { new Uri(settings.NormalizedServerAddress).AbsoluteUri,
             settings.AgentId.ToString("D"), settings.CredentialKey });
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));

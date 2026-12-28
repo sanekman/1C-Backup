@@ -56,11 +56,11 @@ internal static class EncryptedZipArchiver
             {
                 var entry = zip[0];
                 if (zip.Count != 1 || entry.Name != name || entry.Size != length || !entry.IsCrypted || entry.AESKeySize != 256)
-                    throw new InvalidDataException("Структура зашифрованного ZIP не соответствует копии.");
+                    throw new InvalidDataException(AgentText.Get("Структура зашифрованного ZIP не соответствует копии."));
                 await using var content = zip.GetInputStream(entry);
                 var verified = await SHA256.HashDataAsync(content, cancellationToken);
                 if (!CryptographicOperations.FixedTimeEquals(digest, verified))
-                    throw new InvalidDataException("Проверка зашифрованного ZIP не пройдена.");
+                    throw new InvalidDataException(AgentText.Get("Проверка зашифрованного ZIP не пройдена."));
             }
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, destination, overwrite: false);

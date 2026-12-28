@@ -19,7 +19,7 @@ public sealed record ServerMonitoringSettings(string Address, Guid AgentId, stri
             || uri.Query.Length != 0 || uri.Fragment.Length != 0 || AgentId == Guid.Empty || string.IsNullOrWhiteSpace(CredentialKey)
             || CredentialKey.Length > 512 || CredentialKey.Any(char.IsControl)
             || CertificateSha256 is null || CertificateSha256.Length != 0 && (CertificateSha256.Length != 64 || !CertificateSha256.All(Uri.IsHexDigit)))
-            throw new InvalidDataException("Укажите HTTPS-адрес сервера и SHA-256 сертификата из его панели.");
+            throw new InvalidDataException(AgentText.Get("Укажите HTTPS-адрес сервера и SHA-256 сертификата из его панели."));
     }
 }
 
@@ -46,8 +46,8 @@ public sealed class ServerMonitoringClient : IDisposable
     {
         using var response = await client.PostAsJsonAsync("api/v1/enrollment",new { agentId,invitationCode,name },token);
         response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<Enrollment>(token) ?? throw new InvalidDataException("Пустой ответ сервера.");
-        if (result.AgentId != agentId || result.ProtocolVersion != 1 || result.Token.Length != 43) throw new InvalidDataException("Некорректный ответ регистрации.");
+        var result = await response.Content.ReadFromJsonAsync<Enrollment>(token) ?? throw new InvalidDataException(AgentText.Get("Пустой ответ сервера."));
+        if (result.AgentId != agentId || result.ProtocolVersion != 1 || result.Token.Length != 43) throw new InvalidDataException(AgentText.Get("Некорректный ответ регистрации."));
         return result.Token;
     }
     private sealed record Enrollment(Guid AgentId, string Token, int ProtocolVersion);
@@ -124,7 +124,7 @@ public sealed class ServerMonitoringDispatcher(string directory, IFtpCredentialS
             effective = new(profile.CreateConfiguration(), agentSettings);
         }
         if (effective is not null && effective.ConnectionId != connectionId)
-            throw new InvalidDataException("Источник заданий не относится к подключению мониторинга.");
+            throw new InvalidDataException(AgentText.Get("Источник заданий не относится к подключению мониторинга."));
         var selected = effective is null ? null : await effective.LoadSnapshotAsync(token);
         var jobs = selected?.Jobs ?? await new JobStore(Path.Combine(directory,"jobs.json"),useLocalTime:true).LoadAsync(token);
         Dictionary<Guid, IReadOnlyList<MonitoredFileCopyCheck>> fileCopyChecks = [];
@@ -183,7 +183,7 @@ public sealed class ServerMonitoringDispatcher(string directory, IFtpCredentialS
                     FileCopyChecks = fileCopyChecks.GetValueOrDefault(j.Id)
                 })
                 .Concat(monitors.Select(m=>new MonitoredJob(m.Id,Label(m.Name),m.Kind.ToString(),m.Enabled,
-                    "Опрос каждые "+m.PollIntervalSeconds+" с",null,0) { TaskKind = "Observation" })).ToArray(),
+                    AgentText.Get("Опрос каждые ")+m.PollIntervalSeconds+AgentText.Get(" с"),null,0) { TaskKind = "Observation" })).ToArray(),
             progress is { Finished:false } && history.Any(r=>r.RunId==progress.RunId && r.Status==BackupRunStatus.Running) ? new(progress.RunId,progress.JobId,
                 progress.Progress.Stage == BackupStage.RetryingStorage ? "ConnectingStorage" : progress.Progress.Stage.ToString(),progress.Progress.Percent,progress.UpdatedUtc) : null,pending.Length,
             monitors.Select(m=>new MonitoredSource(m.Id,Label(m.Name),m.Kind.ToString(),m.Enabled,observationTasks[m.Id].Poll?.PolledUtc,
@@ -232,16 +232,16 @@ public sealed class ServerMonitoringDispatcher(string directory, IFtpCredentialS
             }
         }
         if (retryAfter.Count != 0 || collectionWarnings != 0)
-            throw new InvalidDataException($"Сервер отклонил отчётов: {retryAfter.Count}. Не удалось подготовить локальных отчётов: {collectionWarnings}. Исходная история сохранена.");
+            throw new InvalidDataException(AgentText.Format("Сервер отклонил отчётов: {0}. Не удалось подготовить локальных отчётов: {1}. Исходная история сохранена.", retryAfter.Count, collectionWarnings));
     }
-    private static string Label(string value) => new string(value.Select(c=>char.IsControl(c) ? ' ' : c).Take(256).ToArray()).Trim() is { Length: >0 } text ? text : "Без имени";
+    private static string Label(string value) => new string(value.Select(c=>char.IsControl(c) ? ' ' : c).Take(256).ToArray()).Trim() is { Length: >0 } text ? text : AgentText.Get("Без имени");
     public static MonitoredRun ToReport(ExternalBackupReport report, IReadOnlyList<ExternalBackupMonitor> monitors)
     {
         var o=report.Observation;
         var zone=TimeZoneInfo.FindSystemTimeZoneById(o.TimeZoneId);
         var start=new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(o.StartedAt,DateTimeKind.Unspecified),zone));
         var finish=new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(o.FinishedAt,DateTimeKind.Unspecified),zone));
-        return new(report.ReportId,report.MonitorId,Label(monitors.FirstOrDefault(m=>m.Id==report.MonitorId)?.Name ?? "Внешняя SQL-копия"),start,finish,
+        return new(report.ReportId,report.MonitorId,Label(monitors.FirstOrDefault(m=>m.Id==report.MonitorId)?.Name ?? AgentText.Get("Внешняя SQL-копия")),start,finish,
             o.Outcome==ExternalBackupOutcome.Completed ? "Succeeded" : "Failed",0,false,null,
             [new(0,o.Outcome==ExternalBackupOutcome.Completed,(long)Math.Clamp(o.SizeBytes ?? 0,0,long.MaxValue),false)],
             o.Evidence is "SqlServerMsdbHistory" or "PgRestoreCatalogChecked" or "PostgreSqlScriptFailure" ? o.Evidence : "ExternalReport")
@@ -250,7 +250,7 @@ public sealed class ServerMonitoringDispatcher(string directory, IFtpCredentialS
     public static MonitoredRun ToReport(BackupRun r)
     {
         var snapshot = r.Backup?.FileSnapshot ?? r.Destinations?.Select(d=>d.Record?.Backup.FileSnapshot).FirstOrDefault(s=>s is not null);
-        var finished = r.FinishedUtc ?? throw new InvalidDataException("Запуск ещё выполняется.");
+        var finished = r.FinishedUtc ?? throw new InvalidDataException(AgentText.Get("Запуск ещё выполняется."));
         var clockMovedBack = finished < r.StartedUtc;
         // Protocol v1 peers require an ordered interval. Preserve the observed time in optional metadata.
         return new(r.RunId,r.JobId,Label(r.JobName),r.StartedUtc,clockMovedBack ? r.StartedUtc : finished,r.Status.ToString(),r.Warnings?.Count ?? 0,

@@ -11,7 +11,7 @@ public sealed class WindowsNetworkShareCredentialStore : IFtpCredentialStore
     {
         try { return await store.GetAsync(key, cancellationToken); }
         catch (InvalidOperationException error)
-        { throw new InvalidOperationException("Не удалось прочитать сетевой логин. В программе владельца откройте хранилище, задайте логин и пароль NAS и сохраните задание.", error); }
+        { throw new InvalidOperationException(AgentText.Get("Не удалось прочитать сетевой логин. В программе владельца откройте хранилище, задайте логин и пароль NAS и сохраните задание."), error); }
     }
     public string? TryReadUsername(string? key) => store.TryReadUsername(key);
     public void Save(string key, string username, string password) => store.Save(key, username, password);

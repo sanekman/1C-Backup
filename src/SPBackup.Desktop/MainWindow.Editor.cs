@@ -94,15 +94,15 @@ public partial class MainWindow
         selectionBeforeEdit = job;
         LoadJobEditor(job);
         editingId = null;
-        var name = job.Name + " — копия";
+        var name = job.Name + (" " + DesktopLanguage.Text("UiCopy"));
         var suffix = 2;
         while (jobs.Any(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
-            name = job.Name + " — копия " + suffix++;
+            name = job.Name + (" " + DesktopLanguage.Text("UiCopy") + " ") + suffix++;
         JobName.Text = name;
         copiedSourceName = name;
         Enabled.IsChecked = false;
         OpenEditor(EditJobButton);
-        WizardHint.Text = "Настройки перенесены из «" + job.Name + "». Выберите другой источник: название подставится автоматически. Его можно изменить вручную. Автоматические запуски новой копии задания отключены.";
+        WizardHint.Text = DesktopLanguage.Text("UiSettingsCopiedFrom") + job.Name + DesktopLanguage.Text("UiSelectADifferentSourceToFillIn");
         JobName.SelectAll();
     }
 
@@ -146,9 +146,9 @@ public partial class MainWindow
         Jobs.SelectedItem = updated;
         Status.Text = updated.Enabled
             ? backgroundBusy || schedulingTask is not null
-                ? "Расписание выбранного задания включено. Планировщик учтёт изменение при следующем обновлении заданий."
-                : "Расписание выбранного задания включено. Для выполнения включите автоматическое копирование."
-            : "Расписание выбранного задания выключено. Ручное копирование доступно; копии, уже принятые к выполнению, не отменяются.";
+                ? DesktopLanguage.Text("UiScheduleEnabledChangesTakeEffectWhenThe")
+                : DesktopLanguage.Text("UiScheduleEnabledTurnOnAutomaticBackupsTo")
+            : DesktopLanguage.Text("UiScheduleDisabledManualBackupsRemainAvailableAlready");
     }
 
     private async void CancelEditor_Click(object sender, RoutedEventArgs e)
@@ -160,7 +160,7 @@ public partial class MainWindow
         // Reload the saved model; draft fields are never used by a manual run.
         if (selectionBeforeEdit is not null) Jobs.SelectedItem = jobs.FirstOrDefault(job => job.Id == selectionBeforeEdit.Id);
         if (Jobs.SelectedItem is BackupJob saved) LoadJobEditor(saved);
-        Status.Text = "Изменения не сохранены.";
+        Status.Text = DesktopLanguage.Text("UiChangesNotSaved");
         if (editorReturnButton is { IsVisible: true, IsEnabled: true }) editorReturnButton.Focus();
         else JobsNavigation.Focus();
     }
@@ -182,17 +182,6 @@ public partial class MainWindow
         WizardHint.Margin = new Thickness(0, 6, 0, compact ? 6 : wizardStep == 3 ? 8 : 16);
     }
 
-    private static string SourceExample(DatabaseKind kind) =>
-        DesktopLanguage.Preference == "ru" ? BackupSetupGuidance.SourceExample(kind) : kind switch
-        {
-            DatabaseKind.OneCFile => @"Example: C:\Bases\Accounting or \\SERVER\Bases\Accounting. Choose the folder containing 1Cv8.1CD.",
-            DatabaseKind.FilesAndFolders => @"Example: D:\Documents or \\NAS\Documents. Select the backup folder in the next step.",
-            DatabaseKind.SqlServer => "Example: Accounting. Enter the exact database name from SSMS. Enter the server below.",
-            DatabaseKind.PostgreSql => "Example: accounting. Enter the database name from pgAdmin. Enter the server, port and user below.",
-            DatabaseKind.WebDav => "Example: https://cloud.example.org/dav/Documents/ — the WebDAV folder URL.",
-            _ => "Choose a source type."
-        };
-
     private void SetWizardStep(int step, bool keepError = false)
     {
         wizardStep = step;
@@ -204,10 +193,9 @@ public partial class MainWindow
         NextStepButton.Visibility = step < 3 ? Visibility.Visible : Visibility.Collapsed;
         SaveButton.Visibility = step == 3 ? Visibility.Visible : Visibility.Collapsed;
         UpdateEditorSpacing();
-        var labels = DesktopLanguage.Preference == "en" ? new[] { "Source", "Storage", "Schedule", "Review" }
-            : new[] { "Источник", "Хранилище", "Расписание", "Проверка" };
+        var labels = new[] { DesktopLanguage.Text("UiSource"), DesktopLanguage.Text("UiStorage"), DesktopLanguage.Text("UiSchedule"), DesktopLanguage.Text("UiReview") };
         WizardProgress.Inlines.Clear();
-        WizardProgress.Inlines.Add(new Run(DesktopLanguage.Preference == "en" ? $"Step {step + 1} of {labels.Length}   ·   " : $"Шаг {step + 1} из {labels.Length}   ·   "));
+        WizardProgress.Inlines.Add(new Run((string.Format(DesktopLanguage.Text("UiStepOf"), step + 1, labels.Length) + "   ")));
         for (var i = 0; i < labels.Length; i++)
         {
             if (i > 0) WizardProgress.Inlines.Add(new Run("   →   "));
@@ -221,7 +209,7 @@ public partial class MainWindow
         }
         (WizardHeading.Text, WizardHint.Text) = step switch
         {
-            0 => (DesktopLanguage.Text("UiSourceQuestion"), SourceExample(Kind.SelectedItem is DatabaseKind kind ? kind : DatabaseKind.OneCFile)),
+            0 => (DesktopLanguage.Text("UiSourceQuestion"), BackupSetupGuidance.SourceExample(Kind.SelectedItem is DatabaseKind kind ? kind : DatabaseKind.OneCFile)),
             1 => (DesktopLanguage.Text("UiStorageQuestion"), DesktopLanguage.Text("UiStorageAdvice")),
             2 => (DesktopLanguage.Text("UiScheduleQuestion"), DesktopLanguage.Text("UiScheduleAdvice")),
             _ => (DesktopLanguage.Text("UiReviewQuestion"), DesktopLanguage.Text("UiReviewAdvice"))
@@ -360,67 +348,67 @@ public partial class MainWindow
                 return RejectWizard(serverError, 0, databaseKind == DatabaseKind.SqlServer ? SqlBackupServer : PgHost);
             if (Kind.SelectedItem is DatabaseKind selectedKind && BackupSetupGuidance.DatabaseNameError(selectedKind, Source.Text) is { } sourceError)
                 return RejectWizard(sourceError, 0, Source);
-            if (string.IsNullOrWhiteSpace(JobName.Text)) return RejectWizard("Введите название, например «Бухгалтерия».", 0, JobName);
+            if (string.IsNullOrWhiteSpace(JobName.Text)) return RejectWizard(DesktopLanguage.Text("UiEnterANameSuchAsAccounting"), 0, JobName);
             if (string.IsNullOrWhiteSpace(Source.Text)) return RejectWizard(Kind.SelectedItem is DatabaseKind.FilesAndFolders
-                ? "Выберите исходный файл или папку." : Kind.SelectedItem is DatabaseKind.WebDav ? "Укажите HTTPS-адрес папки WebDAV." : "Выберите папку базы 1С или введите имя базы SQL.", 0, Source);
+                ? DesktopLanguage.Text("UiSelectASourceFileOrFolder") : Kind.SelectedItem is DatabaseKind.WebDav ? DesktopLanguage.Text("UiEnterTheWebdavFolderHttpsUrl") : DesktopLanguage.Text("UiSelectA1CDatabaseFolderOrEnter"), 0, Source);
             if (Kind.SelectedItem is DatabaseKind.FilesAndFolders)
             {
-                if (!Path.IsPathFullyQualified(Source.Text.Trim())) return RejectWizard("Выберите файл или папку либо укажите полный путь.", 0, Source);
+                if (!Path.IsPathFullyQualified(Source.Text.Trim())) return RejectWizard(DesktopLanguage.Text("UiSelectAFileOrFolderOrEnter"), 0, Source);
                 if (FileBackupModePicker.SelectedValue is FileBackupMode.Incremental && SelectedFullBackupDay is null
                     && (!int.TryParse(FullBackupEvery.Text, out var every) || every is < 1 or > 365))
-                    return RejectWizard("Укажите от 1 до 365 архивов в инкрементной цепочке.", 0, FullBackupEvery);
+                    return RejectWizard(DesktopLanguage.Text("UiEnter1365ArchivesPerIncrementalChain"), 0, FullBackupEvery);
             }
             if (Kind.SelectedItem is DatabaseKind.WebDav)
             {
                 var errors = WebDavSettings.ValidateSource(Source.Text.Trim());
                 if (errors.Count != 0) return RejectWizard(string.Join(" ", errors), 0, Source);
-                if (WebDavKeyForSource is null) return RejectWizard("Нажмите «Логин и пароль…» и сохраните подключение WebDAV.", 0, WebDavCredentialsButton);
+                if (WebDavKeyForSource is null) return RejectWizard(DesktopLanguage.Text("UiClickUsernameAndPasswordToSaveThe"), 0, WebDavCredentialsButton);
                 if (!int.TryParse(WebDavTimeout.Text, out var timeout) || timeout is < 1 or > 1440)
-                    return RejectWizard("Время ожидания WebDAV: от 1 до 1440 минут.", 0, WebDavTimeout);
+                    return RejectWizard(DesktopLanguage.Text("UiWebdavTimeoutMustBe11440Minutes"), 0, WebDavTimeout);
                 if (FileBackupModePicker.SelectedValue is FileBackupMode.Incremental && SelectedFullBackupDay is null
                     && (!int.TryParse(FullBackupEvery.Text, out var every) || every is < 1 or > 365))
-                    return RejectWizard("Укажите от 1 до 365 архивов в цепочке.", 0, FullBackupEvery);
+                    return RejectWizard(DesktopLanguage.Text("UiEnter1365ArchivesPerChain"), 0, FullBackupEvery);
             }
             if (Kind.SelectedItem is DatabaseKind.OneCFile && OneCMethodPicker.SelectedValue is OneCBackupMethod.PlatformDump)
             {
                 if (!Path.IsPathFullyQualified(Source.Text.Trim()))
-                    return RejectWizard("Укажите полный путь к базе 1С.", 0, Source);
+                    return RejectWizard(DesktopLanguage.Text("UiEnterTheFull1CDatabasePath"), 0, Source);
                 if (oneCUsername is not null && OneCCredentialForSource is null)
-                    return RejectWizard("Задайте пользователя и пароль для этой базы 1С заново.", 0, OneCCredentialsButton);
-                if (AutoOneCPlatform.IsChecked != true && string.IsNullOrWhiteSpace(OneCExecutable.Text)) return RejectWizard("Для выгрузки .dt выберите программу 1С (1cv8.exe). Для ZIP файла базы платформа не нужна.", 0, OneCExecutable);
-                if (!int.TryParse(OneCTimeout.Text, out var timeout)) return RejectWizard("Время ожидания должно быть целым числом минут.", 0, OneCTimeout);
+                    return RejectWizard(DesktopLanguage.Text("UiReEnterCredentialsForThis1CDatabase"), 0, OneCCredentialsButton);
+                if (AutoOneCPlatform.IsChecked != true && string.IsNullOrWhiteSpace(OneCExecutable.Text)) return RejectWizard(DesktopLanguage.Text("UiSelect1Cv8ExeForDtExportDatabase"), 0, OneCExecutable);
+                if (!int.TryParse(OneCTimeout.Text, out var timeout)) return RejectWizard(DesktopLanguage.Text("UiEnterAWholeNumberOfMinutesFor"), 0, OneCTimeout);
                 var errors = ReadOneCSettings(timeout).Validate();
                 if (errors.Count != 0) return RejectWizard(string.Join(" ", errors), 0, OneCExecutable);
             }
             if (Kind.SelectedItem is DatabaseKind.OneCFile && !Path.IsPathFullyQualified(Source.Text.Trim()))
-                return RejectWizard("Укажите полный путь к базе, например D:\\Bases\\Accounting, или выберите папку кнопкой справа.", 0, Source);
+                return RejectWizard(DesktopLanguage.Text("UiEnterAFullPathSuchAsD2"), 0, Source);
             if (Kind.SelectedItem is DatabaseKind.SqlServer)
             {
                 if (string.IsNullOrWhiteSpace(SqlBackupServer.Text))
-                    return RejectWizard("Укажите сервер или экземпляр MS SQL.", 0, SqlBackupServer);
-                if (!int.TryParse(SqlBackupTimeout.Text, out var timeout)) return RejectWizard("Время ожидания должно быть целым числом минут.", 0, SqlBackupTimeout);
+                    return RejectWizard(DesktopLanguage.Text("UiEnterTheSqlServerHostOrInstance"), 0, SqlBackupServer);
+                if (!int.TryParse(SqlBackupTimeout.Text, out var timeout)) return RejectWizard(DesktopLanguage.Text("UiEnterAWholeNumberOfMinutesFor"), 0, SqlBackupTimeout);
                 if (SelectedSqlAuthentication == SqlServerAuthentication.SqlServer && string.IsNullOrWhiteSpace(SqlCredentialForServer))
-                    return RejectWizard("Нажмите «Задать логин и пароль MS SQL…» и сохраните данные входа.", 0, SqlCredentialsButton);
+                    return RejectWizard(DesktopLanguage.Text("UiClickSetSqlServerCredentialsAndSave"), 0, SqlCredentialsButton);
                 var errors = ReadSqlSettings(timeout).Validate();
                 if (errors.Count != 0) return RejectWizard(string.Join(" ", errors), 0, SqlBackupServer);
             }
             if (Kind.SelectedItem is DatabaseKind.PostgreSql)
             {
                 if (string.IsNullOrWhiteSpace(PgHost.Text))
-                    return RejectWizard("Укажите сервер PostgreSQL.", 0, PgHost);
+                    return RejectWizard(DesktopLanguage.Text("UiEnterThePostgresqlHost"), 0, PgHost);
                 if (!int.TryParse(PgPort.Text, out var port) || port is < 1 or > 65535)
-                    return RejectWizard("Порт PostgreSQL должен быть числом от 1 до 65535.", 0, PgPort);
+                    return RejectWizard(DesktopLanguage.Text("UiPostgresqlPortMustBe165535"), 0, PgPort);
                 if (string.IsNullOrWhiteSpace(PgUsername.Text))
-                    return RejectWizard("Укажите пользователя PostgreSQL.", 0, PgUsername);
+                    return RejectWizard(DesktopLanguage.Text("UiEnterThePostgresqlUser"), 0, PgUsername);
                 if (UseSavedPostgreSqlPassword && PostgreSqlKeyFor(port) is null)
-                    return RejectWizard("Нажмите «Задать пароль PostgreSQL…» и сохраните пароль выбранного пользователя.", 0, PgCredentialsButton);
+                    return RejectWizard(DesktopLanguage.Text("UiClickSetPostgresqlPasswordAndSaveThis"), 0, PgCredentialsButton);
                 if (string.IsNullOrWhiteSpace(PgDumpPath.Text) || string.IsNullOrWhiteSpace(PgRestorePath.Text))
-                    return RejectWizard("Нажмите «Найти PostgreSQL на этом компьютере» или выберите pg_dump и pg_restore вручную.", 0, FindPostgreSqlToolsButton);
+                    return RejectWizard(DesktopLanguage.Text("UiClickFindPostgresqlOnThisPcOr"), 0, FindPostgreSqlToolsButton);
                 if (!Path.IsPathFullyQualified(PgDumpPath.Text.Trim()))
-                    return RejectWizard("Выберите установленный pg_dump.exe или укажите полный путь к нему.", 0, PgDumpPath);
+                    return RejectWizard(DesktopLanguage.Text("UiSelectPgDumpExeOrEnterIts"), 0, PgDumpPath);
                 if (!Path.IsPathFullyQualified(PgRestorePath.Text.Trim()))
-                    return RejectWizard("Выберите установленный pg_restore.exe или укажите полный путь к нему.", 0, PgRestorePath);
-                if (!int.TryParse(PgTimeout.Text, out var timeout)) return RejectWizard("Время ожидания должно быть целым числом минут.", 0, PgTimeout);
+                    return RejectWizard(DesktopLanguage.Text("UiSelectPgRestoreExeOrEnterIts"), 0, PgRestorePath);
+                if (!int.TryParse(PgTimeout.Text, out var timeout)) return RejectWizard(DesktopLanguage.Text("UiEnterAWholeNumberOfMinutesFor"), 0, PgTimeout);
                 var settings = ReadPostgreSqlSettings(port, timeout);
                 var errors = (new BackupJob { Name = JobName.Text.Trim(), Source = Source.Text.Trim(), Kind = DatabaseKind.PostgreSql,
                     DestinationDirectory = Path.GetTempPath(), PostgreSql = settings }).Validate();
@@ -455,23 +443,23 @@ public partial class MainWindow
                     CredentialKey = FtpKeyFor(ftpPort) ?? "" } : null };
             var errors = job.Validate();
             if (errors.Count != 0) return RejectWizard(string.Join(" ", errors), 1, Destination);
-            if (EncryptArchive.IsChecked == true && archivePasswordKey is null) return RejectWizard("Нажмите «Задать пароль ZIP…», затем введите пароль дважды.", 1, ArchivePasswordButton);
+            if (EncryptArchive.IsChecked == true && archivePasswordKey is null) return RejectWizard(DesktopLanguage.Text("UiClickSetZipPasswordAndEnterThe"), 1, ArchivePasswordButton);
             if (EncryptArchive.IsChecked == true && ArchiveCopies.IsChecked != true && !(Kind.SelectedItem is DatabaseKind.OneCFile && OneCMethodPicker.SelectedValue is OneCBackupMethod.FileArchive))
-                return RejectWizard("Для защиты паролем включите архивацию в ZIP.", 1, ArchiveCopies);
+                return RejectWizard(DesktopLanguage.Text("UiEnableZipCompressionToUseAPassword"), 1, ArchiveCopies);
             storageProbe = job;
         }
         if (step == 2)
         {
-            if (!int.TryParse(KeepLast.Text, out var keep) || keep < 1) return RejectWizard("Укажите число хранимых копий: минимум 1.", 2, KeepLast);
+            if (!int.TryParse(KeepLast.Text, out var keep) || keep < 1) return RejectWizard(DesktopLanguage.Text("UiKeepAtLeastOneBackup"), 2, KeepLast);
             TimeOnly[] times = [new(23, 0)];
-            if (Schedule.SelectedValue is ScheduleKind.Daily or ScheduleKind.Weekly && !TryParseRunTimes(DailyAt.Text, out times)) return RejectWizard("Введите время в формате 23:00. Несколько запусков: 09:00, 13:00, 23:00, без повторов.", 2, DailyAt);
+            if (Schedule.SelectedValue is ScheduleKind.Daily or ScheduleKind.Weekly && !TryParseRunTimes(DailyAt.Text, out times)) return RejectWizard(DesktopLanguage.Text("UiEnterUniqueTimesIn24HourFormat"), 2, DailyAt);
             var job = new BackupJob { ScheduleKind = (ScheduleKind)Schedule.SelectedValue, DaysOfWeek = SelectedDays(), TimeZoneId = BackupSchedule.LocalTimeZone,
                 DailyAt = times[0], AdditionalDailyTimes = times.Skip(1).ToArray(),
                 CatchUpWithinMinutes = ReadCatchUpWindow((ScheduleKind)Schedule.SelectedValue) };
             if (job.CatchUpWithinMinutes is < 1 or > 1440)
             {
                 CatchUpOptions.IsExpanded = true;
-                return RejectWizard("Укажите опоздание от 1 до 1440 минут.", 2, CatchUpMinutes);
+                return RejectWizard(DesktopLanguage.Text("UiEnterADelayOf11440Minutes"), 2, CatchUpMinutes);
             }
             var errors = job.ValidateSchedule();
             if (errors.Count != 0) return RejectWizard(string.Join(" ", errors), 2, DailyAt);
@@ -488,19 +476,19 @@ public partial class MainWindow
         SelectedJobSummary.ToolTip = null;
         SelectedJobSummary.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         JobProgress.Visibility = Visibility.Collapsed;
-        System.Windows.Automation.AutomationProperties.SetName(JobProgress, checkingLatestCopies ? "Проверка последних копий" : checkingSource ? "Проверка источника" : checkingStorages ? "Проверка хранилищ" : "Создание резервной копии");
+        System.Windows.Automation.AutomationProperties.SetName(JobProgress, checkingLatestCopies ? DesktopLanguage.Text("UiVerifyLatestBackups") : checkingSource ? DesktopLanguage.Text("UiSourceCheck") : checkingStorages ? DesktopLanguage.Text("UiStorageCheck") : DesktopLanguage.Text("UiCreatingBackup"));
         if (checkingStorages)
         {
             JobProgress.Visibility = Visibility.Visible;
             SelectedJobSummary.Text = checkingSource
-                ? "Проверяется источник из окна программы. Резервная копия не создаётся; дождитесь результата или отмените проверку."
+                ? DesktopLanguage.Text("UiCheckingTheSourceFromTheAppWithout")
                 : checkingLatestCopies
-                ? "Проверяются последние копии во всех хранилищах. База не копируется; дождитесь результата или отмените проверку."
-                : "Проверяются временная папка и хранилища. Дождитесь результата или отмените проверку.";
+                ? DesktopLanguage.Text("UiCheckingLatestBackupsInAllLocationsWithout")
+                : DesktopLanguage.Text("UiCheckingTemporaryFolderAndStorageWaitOr");
             return;
         }
-        if (Jobs.SelectedItem is ExternalBackupTask task) { SelectedJobSummary.Text = task.ResultDetails + (task.Enabled ? "\nАвтоматический опрос включён; должен работать агент или служба." : "\nАвтоматический опрос выключен."); return; }
-        if (Jobs.SelectedItem is not BackupJob job) { SelectedJobSummary.Text = "Выберите задание, чтобы создать копию или изменить настройки."; return; }
+        if (Jobs.SelectedItem is ExternalBackupTask task) { SelectedJobSummary.Text = task.ResultDetails + (task.Enabled ? ("\n" + DesktopLanguage.Text("UiAutomaticPollingEnabledKeepTheAgentOr")) : ("\n" + DesktopLanguage.Text("UiAutomaticPollingDisabled"))); return; }
+        if (Jobs.SelectedItem is not BackupJob job) { SelectedJobSummary.Text = DesktopLanguage.Text("UiSelectAJobToCreateABackup"); return; }
         var latest = LatestJobRuns.Runs?.GetValueOrDefault(job.Id);
         var summaryKey = (job.Id, latest?.RunId, latest?.Status);
         if (summaryKey != shownJobSummary)
@@ -512,32 +500,32 @@ public partial class MainWindow
         JobProgress.Visibility = running && BackupProgressPanel.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
         DateTimeOffset? next;
         try { next = BackupSchedule.NextRun(job, DateTimeOffset.UtcNow); }
-        catch (ArgumentException) { SelectedJobSummary.Text = "Проверьте расписание задания."; return; }
-        catch (InvalidOperationException) { SelectedJobSummary.Text = "Проверьте расписание задания."; return; }
+        catch (ArgumentException) { SelectedJobSummary.Text = DesktopLanguage.Text("UiCheckTheJobSchedule"); return; }
+        catch (InvalidOperationException) { SelectedJobSummary.Text = DesktopLanguage.Text("UiCheckTheJobSchedule"); return; }
         var scheduleExecution = CurrentScheduleExecution();
         var scheduleRunning = scheduleExecution is AutomationExecution.Service or AutomationExecution.Background or AutomationExecution.Window;
         var executorHint = scheduleRunning ? "" : scheduleExecution == AutomationExecution.Off
-            ? " · включите автоматическое копирование" : " · работа исполнителя пока не подтверждена; проверьте его состояние";
-        var nextText = job.ScheduleKind == ScheduleKind.Manual ? "Запуск только вручную · кнопка «Создать копию» доступна независимо от расписания"
-            : !job.Enabled ? "Расписание задания выключено · ручной запуск доступен"
-            : job.ScheduleKind == ScheduleKind.SystemStartup ? "При загрузке системы: одна попытка после запуска агента"
+            ? (" " + DesktopLanguage.Text("UiEnableAutomaticBackups")) : (" " + DesktopLanguage.Text("UiCheckWhetherTheAgentIsRunning"));
+        var nextText = job.ScheduleKind == ScheduleKind.Manual ? DesktopLanguage.Text("UiManualOnlyCreateBackupIsAvailableRegardless")
+            : !job.Enabled ? DesktopLanguage.Text("UiScheduleDisabledManualRunsAvailable")
+            : job.ScheduleKind == ScheduleKind.SystemStartup ? DesktopLanguage.Text("UiAtSystemStartupOneAttemptAfterThe")
                 + executorHint
-            : next is null ? "Ближайший запуск не определён. Проверьте расписание."
-            : "По расписанию: " + next.Value.ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture)
+            : next is null ? DesktopLanguage.Text("UiNextRunUnknownCheckSchedule")
+            : (DesktopLanguage.Text("UiScheduled3") + " ") + next.Value.ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture)
                 + executorHint;
-        var resultText = running ? "Создаётся копия. Дождитесь результата; отмена доступна в программе, которая запустила копирование."
-            : LatestJobRuns.IsLoading ? "Загружается история запусков."
-            : LatestJobRuns.Runs is null ? "История запусков недоступна. Откройте «История запусков» и нажмите «Обновить»."
-            : latest is null ? "Первая копия ещё не создана. Нажмите «Создать копию», чтобы проверить настройки."
+        var resultText = running ? DesktopLanguage.Text("UiBackupInProgressWaitForTheResult")
+            : LatestJobRuns.IsLoading ? DesktopLanguage.Text("UiLoadingRunHistory")
+            : LatestJobRuns.Runs is null ? DesktopLanguage.Text("UiHistoryUnavailableOpenRunHistoryAndClick")
+            : latest is null ? DesktopLanguage.Text("UiNoBackupYetClickCreateBackupTo")
             : latest.Status switch
             {
-                BackupRunStatus.Succeeded when latest.HasWarnings => "Копия создана, есть предупреждения. Откройте «Подробнее».",
-                BackupRunStatus.Succeeded when latest.Destinations is not null => $"Копия доставлена во все {latest.Destinations.Count} хранилища. Откройте «Подробнее».",
-                BackupRunStatus.Succeeded => "Копия создана. Откройте «Открыть копию», чтобы проверить её или найти файл.",
-                BackupRunStatus.PartiallySucceeded => $"Копия доставлена в {latest.Destinations?.Count(destination => destination.Record is not null)} из {latest.Destinations?.Count} хранилищ. Откройте «Подробнее» для ошибок доставки.",
-                BackupRunStatus.Cancelled => "Последний запуск отменён. Откройте «Подробнее» перед повторным запуском.",
-                BackupRunStatus.Interrupted => "Последний запуск прерван. Откройте «Подробнее» перед повторным запуском.",
-                _ => "Копирование завершилось с ошибкой. Откройте «Подробнее», чтобы узнать причину."
+                BackupRunStatus.Succeeded when latest.HasWarnings => DesktopLanguage.Text("UiBackupCreatedWithWarningsOpenDetails"),
+                BackupRunStatus.Succeeded when latest.Destinations is not null => string.Format(DesktopLanguage.Text("UiBackupDeliveredToAllLocationsOpenDetails"), latest.Destinations.Count),
+                BackupRunStatus.Succeeded => DesktopLanguage.Text("UiBackupCreatedClickOpenBackupToVerify"),
+                BackupRunStatus.PartiallySucceeded => string.Format(DesktopLanguage.Text("UiBackupDeliveredToOfLocationsOpenDetails"), latest.Destinations?.Count(destination => destination.Record is not null), latest.Destinations?.Count),
+                BackupRunStatus.Cancelled => DesktopLanguage.Text("UiLastRunCanceledCheckDetailsBeforeRetrying"),
+                BackupRunStatus.Interrupted => DesktopLanguage.Text("UiLastRunInterruptedCheckDetailsBeforeRetrying"),
+                _ => DesktopLanguage.Text("UiBackupFailedOpenDetailsForTheReason")
             };
         if (!running && latest is not null)
         {
@@ -546,23 +534,23 @@ public partial class MainWindow
                 ? latest.HasWarnings ? "WarningBrush" : "SuccessBrush" : "ErrorBrush";
             SelectedJobSummary.SetResourceReference(TextBlock.ForegroundProperty, brush);
         }
-        var filePlan = !job.IsFileSnapshot ? "" : job.FileBackupMode == FileBackupMode.Full ? "Полная при каждом запуске"
+        var filePlan = !job.IsFileSnapshot ? "" : job.FileBackupMode == FileBackupMode.Full ? DesktopLanguage.Text("UiFullBackupEveryRun")
             : job.FullBackupDayOfWeek is { } day
-                ? "Инкрементная · Полная: " + CultureInfo.GetCultureInfo("ru-RU").DateTimeFormat.GetDayName(day)
-                    + "; при пропуске — при ближайшем запуске"
-                : $"Инкрементная · до {job.FullBackupEvery} архивов в цепочке";
-        var accessHint = job.ManagedSecrets is not null && !ManagedJobBindings.Ready(job) ? "Требуется локальный доступ.\n" : "";
+                ? (DesktopLanguage.Text("UiIncrementalFull") + " ") + CultureInfo.GetCultureInfo(DesktopLanguage.Preference == "en" ? "en-US" : "ru-RU").DateTimeFormat.GetDayName(day)
+                    + DesktopLanguage.Text("UiOrOnTheNextRunIfMissed")
+                : string.Format(DesktopLanguage.Text("UiIncrementalUpToArchivesPerChain"), job.FullBackupEvery);
+        var accessHint = job.ManagedSecrets is not null && !ManagedJobBindings.Ready(job) ? (DesktopLanguage.Text("UiLocalAccessRequired") + "\n") : "";
         var deliveredCopy = LatestJobRuns.Delivered.GetValueOrDefault(job.Id);
-        var availability = deliveredCopy is null ? "" : "\nПоследняя доставка "
+        var availability = deliveredCopy is null ? "" : ("\n" + DesktopLanguage.Text("UiLastDelivery") + " ")
             + deliveredCopy.FinishedUtc!.Value.ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture) + " · "
             + (deliveredCopy.Destinations is { } deliveredTargets
                 ? string.Join(" · ", deliveredTargets.Select(DescribeDestination))
                 : deliveredCopy.Backup!.Location);
         var failedDelivery = latest?.RunId != deliveredCopy?.RunId && latest?.Destinations is { Count: > 0 } latestTargets
-            ? "\nПоследний запуск · " + string.Join(" · ", latestTargets.Select(DescribeDestination)) : "";
+            ? ("\n" + DesktopLanguage.Text("UiLastRun2") + " ") + string.Join(" · ", latestTargets.Select(DescribeDestination)) : "";
         var result = !running && latest is { Status: BackupRunStatus.PartiallySucceeded, Destinations: { } targets }
             && latest.RunId == deliveredCopy?.RunId
-            ? $"Последняя доставка {(latest.FinishedUtc ?? latest.StartedUtc).ToLocalTime():dd.MM HH:mm} · в {targets.Count(target => target.Record is not null)} из {targets.Count} хранилищ\n"
+            ? (string.Format(DesktopLanguage.Text("UiLastDeliveryOfLocations"), (latest.FinishedUtc ?? latest.StartedUtc).ToLocalTime(), targets.Count(target => target.Record is not null), targets.Count) + "\n")
                 + string.Join(" · ", targets.Select(DescribeDestination))
             : resultText + availability + failedDelivery;
         var summary = accessHint + result + "\n" + nextText + (filePlan.Length == 0 ? "" : "\n" + filePlan);
@@ -573,7 +561,7 @@ public partial class MainWindow
     }
 
     private static string DescribeDestination(DestinationResult result) =>
-        ShortDestination(result.Destination) + " — " + (result.Record is not null ? "доставлено" : "доставка не подтверждена");
+        ShortDestination(result.Destination) + " — " + (result.Record is not null ? DesktopLanguage.Text("UiDelivered2") : DesktopLanguage.Text("UiDeliveryUnconfirmed2"));
 
     private static string ShortDestination(string destination)
     {
@@ -597,11 +585,11 @@ public partial class MainWindow
             if (latest is not null)
             {
                 Copies.ScrollIntoView(latest);
-                CopyVerificationStatus.Text = "Выбрана последняя копия задания. Для проверки файла нажмите «Проверить целостность».";
+                CopyVerificationStatus.Text = DesktopLanguage.Text("UiLatestBackupSelectedClickVerifyIntegrityTo");
             }
-            else CopyVerificationStatus.Text = "Для текущего источника и хранилищ нет подтверждённой точки. Проверьте прежние копии в списке. Создайте копию в разделе «Задания».";
+            else CopyVerificationStatus.Text = DesktopLanguage.Text("UiNoConfirmedPointForThisSourceAnd");
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось открыть копию: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotOpenBackup") + " ") + ex.Message; }
     }
 
     private async void ShowLatestRun_Click(object sender, RoutedEventArgs e)
@@ -620,7 +608,7 @@ public partial class MainWindow
             RunHistory.SelectedItem = latest;
             if (latest is not null) RunHistory.ScrollIntoView(latest);
         }
-        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = "Не удалось открыть результат: " + ex.Message; }
+        catch (Exception ex) { DiagnosticLog.Current.Write(DiagnosticEvent.DesktopError, DiagnosticLevel.Error, ex); Status.Text = (DesktopLanguage.Text("UiCouldNotOpenResult") + " ") + ex.Message; }
     }
 }
 

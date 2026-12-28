@@ -40,7 +40,7 @@ public sealed class SqlServerBackupHistorySource(Func<ExternalBackupMonitor, DbC
         CancellationToken cancellationToken)
     {
         monitor.Validate();
-        if (monitor.Kind != ExternalBackupSourceKind.SqlServerHistory) throw new ArgumentException("Нужен источник MS SQL.");
+        if (monitor.Kind != ExternalBackupSourceKind.SqlServerHistory) throw new ArgumentException(AgentText.Get("Нужен источник MS SQL."));
         await using var connection = connectionFactory?.Invoke(monitor) ?? await CreateConnectionAsync(monitor, credentials, cancellationToken);
         await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
@@ -56,7 +56,7 @@ public sealed class SqlServerBackupHistorySource(Func<ExternalBackupMonitor, DbC
             var key = instance + ":" + reader.GetGuid(1).ToString("D");
             if (!observations.TryGetValue(key, out var observation))
             {
-                if (observations.Count >= 10000) throw new InvalidDataException("Слишком много копий: уменьшите период или выберите базу.");
+                if (observations.Count >= 10000) throw new InvalidDataException(AgentText.Get("Слишком много копий: уменьшите период или выберите базу."));
                 observation = new ExternalBackupObservation(key, instance, reader.GetString(2), reader.GetString(3).Trim(),
                     DateTime.SpecifyKind(reader.GetDateTime(4), DateTimeKind.Unspecified),
                     DateTime.SpecifyKind(reader.GetDateTime(5), DateTimeKind.Unspecified), monitor.TimeZoneId,
@@ -75,7 +75,7 @@ public sealed class SqlServerBackupHistorySource(Func<ExternalBackupMonitor, DbC
         ISqlServerCredentialStore? credentials = null, CancellationToken token = default)
     {
         monitor.Validate();
-        if (monitor.Kind != ExternalBackupSourceKind.SqlServerHistory) throw new ArgumentException("Нужен источник MS SQL.");
+        if (monitor.Kind != ExternalBackupSourceKind.SqlServerHistory) throw new ArgumentException(AgentText.Get("Нужен источник MS SQL."));
         return SqlServerConnectionFactory.CreateAsync(monitor.SqlServer, monitor.SqlAuthentication,
             monitor.SqlCredentialKey, "msdb", "SP Backup monitor", credentials, token, monitor.TrustServerCertificate, monitor.AllowUnencryptedConnection);
     }
