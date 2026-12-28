@@ -27,7 +27,7 @@ on:
         default: full
         options: [full, management, recovery, performance, packaging, published-installer, installed-schedule, installed-outage, installed-access, installed-recovery, installed-unc, installed-sql, recent-upgrade, dpi-check, notifications]
       closed_beta_candidate:
-        description: 'Build beta.2 on Windows and check upgrade from alpha.52 without creating a release'
+        description: 'Test beta.2 and upgrade from alpha.52 on a branch. Keep reports and checksums only'
         type: boolean
         default: false
       published_version:
@@ -68,6 +68,8 @@ jobs:
       sql: ${{ steps.plan.outputs.sql }}
       installer: ${{ steps.plan.outputs.installer }}
     steps:
+      - if: inputs.closed_beta_candidate && github.ref_type != 'branch'
+        run: throw 'Run closed candidate acceptance on a branch.'
       - uses: actions/checkout@v4
         with:
           fetch-depth: 50
@@ -579,7 +581,7 @@ jobs:
           ./tests/distribution/retention_upgrade.ps1
           Get-Content artifacts/retention-upgrade/result.json
       - uses: actions/upload-artifact@v4
-        if: github.ref_type != 'tag' || !contains(github.ref_name, '-beta.')
+        if: inputs.closed_beta_candidate != true && (github.ref_type != 'tag' || !contains(github.ref_name, '-beta.'))
         with:
           name: windows-x64-distribution
           path: |
@@ -588,8 +590,18 @@ jobs:
             artifacts/SP-Backup-*-windows-x64-setup.exe
             artifacts/SP-Backup-*-windows-x64-setup.exe.sha256
             artifacts/installer-result.json
-            artifacts/retention-upgrade/result.json
             artifacts/update-manifest.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: inputs.closed_beta_candidate
+        with:
+          name: closed-beta-verification
+          path: |
+            artifacts/installer-result.json
+            artifacts/retention-upgrade/result.json
+            artifacts/SP-Backup-*-windows-x64-setup.exe.sha256
+            artifacts/SP-Backup-*-windows-x64.zip.sha256
+          if-no-files-found: error
           retention-days: 14
       - if: always()
         uses: actions/upload-artifact@v4
