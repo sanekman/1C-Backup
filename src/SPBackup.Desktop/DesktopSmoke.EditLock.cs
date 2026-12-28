@@ -49,6 +49,8 @@ internal static partial class DesktopSmoke
                 opened = true;
                 try
                 {
+                    if (DesktopLanguage.Preference == "en")
+                        CheckEnglishLabels(dialog.Title, dialog.Hint.Text, (string)dialog.Confirm.Content);
                     if (action == EditPasswordAction.Enable)
                         dialog.NewPassword.Password = dialog.Repeat.Password = password;
                     else
@@ -63,6 +65,7 @@ internal static partial class DesktopSmoke
                             if (!dialog.IsVisible || !dialog.Error.IsVisible ||
                                 window.EditShackleRotation.Angle != 0)
                                 throw new InvalidOperationException("Неверный пароль не отклонён.");
+                            if (DesktopLanguage.Preference == "en") CheckEnglishLabels(dialog.Error.Text);
                         }
                         dialog.Current.Password = password;
                     }

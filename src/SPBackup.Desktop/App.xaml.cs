@@ -34,11 +34,19 @@ public partial class App : Application
         StartAgent = e.Args.Contains("--start-agent");
         StartWindowSchedule = e.Args.Contains("--start-window-scheduler");
         string? smokeOutput = null;
-        if (e.Args.Length == 2 && e.Args[0] == "--smoke-ui")
+        var restartSmoke = e.Args.Length == 3 && e.Args[0] == "--smoke-ui-restart";
+        if (restartSmoke || e.Args.Length == 2 && e.Args[0] == "--smoke-ui")
         {
             smokeOutput = Path.GetFullPath(e.Args[1]);
             Directory.CreateDirectory(smokeOutput);
-            DesktopPaths.DataDirectory = Path.Combine(smokeOutput, "profile-" + Guid.NewGuid().ToString("N"));
+            DesktopPaths.DataDirectory = restartSmoke
+                ? Path.GetFullPath(e.Args[2])
+                : Path.Combine(smokeOutput, "profile-" + Guid.NewGuid().ToString("N"));
+            if (restartSmoke && !File.Exists(Path.Combine(DesktopPaths.DataDirectory, DesktopSmoke.EnglishRestartMarker)))
+            {
+                DesktopSmoke.Finish(smokeOutput, false, "Missing isolated English restart fixture.");
+                return;
+            }
             System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
             DispatcherUnhandledException += (_, error) =>
             { error.Handled = true; DesktopSmoke.Finish(smokeOutput, false, error.Exception.ToString()); };
@@ -86,7 +94,7 @@ public partial class App : Application
         DesktopTheme.Initialize();
         base.OnStartup(e);
         // Simulate an upgrade from a profile that hid selective restore and recovery kits.
-        if (smokeOutput is not null)
+        if (smokeOutput is not null && !restartSmoke)
             File.WriteAllText(Path.Combine(DesktopPaths.DataDirectory, "desktop-restore-view.txt"), "classic");
         var window = new MainWindow { SmokeMode = smokeOutput is not null };
         MainWindow = window;
@@ -94,7 +102,11 @@ public partial class App : Application
         window.Show();
         if (smokeOutput is not null)
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle,
-                new Action(async () => await DesktopSmoke.RunAsync(smokeOutput)));
+                new Action(async () =>
+                {
+                    if (restartSmoke) await DesktopSmoke.VerifyEnglishRestartAsync(window, smokeOutput);
+                    else await DesktopSmoke.RunAsync(smokeOutput);
+                }));
     }
 
     protected override void OnExit(ExitEventArgs e)

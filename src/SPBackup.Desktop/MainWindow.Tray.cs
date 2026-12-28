@@ -19,6 +19,7 @@ public partial class MainWindow
     private Guid? trayCancelRequestedRun;
     private bool trayStopping, allowFullClose, trayHintShown;
     internal bool SmokeMode { get; set; }
+    internal (string Title, string Text) TrayHint => (trayIcon?.BalloonTipTitle ?? "", trayIcon?.BalloonTipText ?? "");
     internal bool TrayVisible => trayIcon?.Visible == true;
     internal bool TrayAnimationRunning => trayAnimationTimer?.IsEnabled == true;
     internal bool TrayCurrentRunStopAvailable => trayCancelRun?.Enabled == true;
@@ -88,8 +89,10 @@ public partial class MainWindow
             if (!trayHintShown)
             {
                 trayHintShown = true;
-                trayIcon.ShowBalloonTip(4000, DesktopLanguage.Text("UiSpBackupIsRunningInTheTray"),
-                    DesktopLanguage.Text("UiChooseExitCompletelyFromTheTrayMenu"), Forms.ToolTipIcon.Info);
+                trayIcon.BalloonTipTitle = DesktopLanguage.Text("UiSpBackupIsRunningInTheTray");
+                trayIcon.BalloonTipText = DesktopLanguage.Text("UiChooseExitCompletelyFromTheTrayMenu");
+                trayIcon.BalloonTipIcon = Forms.ToolTipIcon.Info;
+                trayIcon.ShowBalloonTip(4000);
             }
             return;
         }

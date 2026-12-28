@@ -162,6 +162,15 @@ jobs:
             }
             Get-Content artifacts/ui/smoke-result.json
             if ($fixtureProcess.ExitCode -ne 0) { throw 'WPF smoke test failed' }
+            $profile = @(Get-ChildItem artifacts/ui -Directory -Filter 'profile-*')
+            if ($profile.Count -ne 1) { throw 'Expected one isolated WPF profile' }
+            $restart = Start-Process dotnet -ArgumentList @('src/SPBackup.Desktop/bin/Debug/net10.0-windows/SPBackup.Desktop.dll', '--smoke-ui-restart', 'artifacts/ui-english-restart', ('"' + $profile[0].FullName + '"')) -PassThru
+            if (-not $restart.WaitForExit(90000)) {
+              $restart.Kill()
+              throw 'English WPF restart test timed out'
+            }
+            Get-Content artifacts/ui-english-restart/smoke-result.json
+            if ($restart.ExitCode -ne 0) { throw 'English WPF restart test failed' }
             if ($kitLab) {
               $env:SPBACKUP_TEST_OPEN_RECOVERY = $kitLab
               $portable = Start-Process -FilePath dotnet -ArgumentList @('src/SPBackup.Desktop/bin/Debug/net10.0-windows/SPBackup.Desktop.dll', '--smoke-ui', 'artifacts/ui-portable') -PassThru
@@ -201,6 +210,7 @@ jobs:
           path: |
             artifacts/ui/
             artifacts/ui-portable/smoke-result.json
+            artifacts/ui-english-restart/
           retention-days: 14
 
   history-performance:
