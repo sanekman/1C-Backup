@@ -1,0 +1,31 @@
+name: Windows security acceptance
+on:
+  push:
+    branches: [ci/windows-security-072684aff]
+permissions:
+  contents: read
+jobs:
+  windows-security:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.402
+      - name: Verify native Windows credentials and service permissions
+        shell: pwsh
+        run: |
+          dotnet test tests/SPBackup.Core.Tests --filter 'Category=WindowsIntegration' --logger 'trx;LogFileName=windows-security.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content -Raw TestResults/windows-security.trx
+          $counters = $report.TestRun.ResultSummary.Counters
+          if ($counters.total -ne '9' -or $counters.passed -ne '9') {
+            throw "Expected all nine Windows integration tests to pass. Total: $($counters.total). Passed: $($counters.passed)."
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-security-test-results
+          path: TestResults/windows-security.trx
+          retention-days: 14
