@@ -16,12 +16,12 @@ jobs:
       - name: Verify native Windows credentials and service permissions
         shell: pwsh
         run: |
-          dotnet test tests/SPBackup.Core.Tests --filter 'Category=WindowsIntegration' --logger 'trx;LogFileName=windows-security.trx' --results-directory TestResults
+          dotnet test tests/SPBackup.Core.Tests --filter 'Category=WindowsIntegration' --logger 'console;verbosity=detailed' --logger 'trx;LogFileName=windows-security.trx' --results-directory TestResults
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -Raw TestResults/windows-security.trx
           $counters = $report.TestRun.ResultSummary.Counters
-          if ($counters.total -ne '9' -or $counters.passed -ne '9') {
-            throw "Expected all nine Windows integration tests to pass. Total: $($counters.total). Passed: $($counters.passed)."
+          if ($counters.total -ne '10' -or $counters.passed -ne '10') {
+            throw "Expected all ten Windows integration tests to pass. Total: $($counters.total). Passed: $($counters.passed)."
           }
       - uses: actions/upload-artifact@v4
         if: always()
